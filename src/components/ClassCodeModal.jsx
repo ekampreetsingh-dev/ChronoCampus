@@ -73,7 +73,7 @@ export default function ClassCodeModal({ open, onClose, mode = 'verify', onSucce
       pushToast({
         tone: 'success',
         title: mode === 'promote' ? 'Moved to your new class' : 'Class verified',
-        message: `Timetable unlocked for ${result.class_section} · ${result.session_name}.`,
+        message: `Enrolment recorded for ${result.class_section} · ${result.session_name}. Your timetable, homework and class group now read from it.`,
       })
       onSuccess?.(result)
       onClose?.()
@@ -90,10 +90,10 @@ export default function ClassCodeModal({ open, onClose, mode = 'verify', onSucce
       onClose={mandatory ? undefined : onClose}
       icon={ShieldCheck}
       tone="brand"
-      title={mode === 'promote' ? 'Promote / Change Class' : 'Welcome to ChronoCampus'}
+      title={mode === 'promote' ? 'Change class with a school code' : 'Welcome to ChronoCampus'}
       sub={
         mode === 'promote'
-          ? 'Enter the code for your new class. Your previous enrollment stays on your academic record.'
+          ? 'Your class and section are the school’s records, so a student account cannot edit them. The office authorises a move by issuing the code for the new section; entering it here is what records the change.'
           : 'Verify your class and section to access your academic timetable.'
       }
       width="max-w-[460px]"
@@ -110,19 +110,30 @@ export default function ClassCodeModal({ open, onClose, mode = 'verify', onSucce
             </Button>
           ) : null}
           <Button variant="primary" icon={locked ? AlertTriangle : ShieldCheck} loading={busy} disabled={!canSubmit} onClick={submit}>
-            {locked ? 'Locked by the school' : mode === 'promote' ? 'Update my class' : 'Verify and unlock'}
+            {locked ? 'Locked by the school' : mode === 'promote' ? 'Verify code and move class' : 'Verify and unlock'}
           </Button>
         </>
       }
     >
       <form onSubmit={submit} className="flex flex-col gap-4">
-        {profile?.class_section && mode === 'verify' ? (
+        {profile?.class_section ? (
           <div className="card-flat px-3 py-2.5 flex flex-wrap items-center gap-2">
-            <span className="text-sm t2">Currently enrolled in</span>
+            <span className="text-sm t2">{mode === 'promote' ? 'Moving from' : 'Currently enrolled in'}</span>
             <Chip tone="brand" dot>
               {profile.class_section}
             </Chip>
           </div>
+        ) : null}
+
+        {mode === 'promote' ? (
+          <Alert tone="info" icon={ShieldCheck} title="What verifying this code does">
+            <ul className="list-none m-0 p-0 space-y-1 text-sm t2">
+              <li>· Records a new enrolment for you in the session you choose, and marks the previous one superseded — it stays on your academic record.</li>
+              <li>· Moves your timetable, homework and class group membership to the new section.</li>
+              <li>· Writes an entry to the school’s audit log: who moved, from which class, and when.</li>
+              <li>· Nothing else about your record can be changed here — not your name, admission number or previous enrolments.</li>
+            </ul>
+          </Alert>
         ) : null}
 
         <Field label="Academic session" required htmlFor="cc-session">
@@ -163,7 +174,7 @@ export default function ClassCodeModal({ open, onClose, mode = 'verify', onSucce
           label="Class access code"
           required
           htmlFor="cc-code"
-          hint="Issued by the school office. It changes when you are promoted."
+          hint="Issued by the school office, and the only way a class or section changes. It is re-issued when you are promoted."
         >
           <div className="relative">
             <KeyRound size={15} className="absolute left-3 top-1/2 -translate-y-1/2 t3 pointer-events-none" aria-hidden />

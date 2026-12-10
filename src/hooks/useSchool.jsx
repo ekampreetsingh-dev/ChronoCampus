@@ -68,9 +68,26 @@ export function useSchool({ withStudents = false } = {}) {
          are the office's, and the demo store used to hand all three to any
          signed-in teacher because nothing asked. Bell schedules, sections,
          settings and holidays are structural: everyone needs them to read a
-         timetable correctly. */
+         timetable correctly.
+
+         A student reads their own class board and the cover written against it.
+         They used to be handed every class in the school — two and a half
+         thousand rows they may not see and cannot use — because this fallback
+         asked for the whole table and only the search palette filtered it. */
+      const isStudent = role === 'student'
+      const mySection = profile?.class_section || null
       const [slots, teachers, admins, sections, sessions, codes, absences, settings, schedules, holidays] = await Promise.all([
-        isTeacher ? db.mySlots(profile) : db.listSlots(),
+        /* An unverified student has no class, so they are handed no rows at all.
+           Passing an empty filter would have asked for the whole table: a
+           student sitting at the class-code gate held every class's board in
+           memory while the screen showed them nothing. */
+        isTeacher
+          ? db.mySlots(profile)
+          : isStudent
+            ? mySection
+              ? db.listSlots({ class_section: mySection })
+              : Promise.resolve([])
+            : db.listSlots(),
         isAdmin || role === 'student' ? db.teachers() : Promise.resolve([]),
         isAdmin ? db.listAdmins() : Promise.resolve([]),
         db.listSections(true),
@@ -84,10 +101,39 @@ export function useSchool({ withStudents = false } = {}) {
       const [studentDirectory, audit, enrollments, substitutions] = await Promise.all([
         isAdmin ? db.listStudentDirectory() : Promise.resolve([]),
         isAdmin ? db.listAudit(AUDIT_PREVIEW_LIMIT) : Promise.resolve([]),
-        role === 'student' ? db.listEnrollments(profile.id) : Promise.resolve([]),
-        isTeacher ? db.listSubstitutions({ substituteId: profile?.id }) : Promise.resolve([]),
+        isStudent ? db.listEnrollments(profile.id) : Promise.resolve([]),
+        isTeacher
+          ? db.listSubstitutions({ substituteId: profile?.id })
+          : isStudent && mySection
+            ? db.listSubstitutions({ classSection: mySection })
+            : Promise.resolve([]),
       ])
-      setData({ slots, teachers, admins, studentDirectory, sections, sessions, codes, absences, settings, schedules, substitutions, holidays, audit, enrollments })
+      /* The staff directory is the office's. A student needs a handful of names
+         from it — the teachers on their own board, whoever is covering a period,
+         and the class teacher on their section record — and used to be handed
+         every teacher in the school, email and phone included, because this
+         fallback asked for the whole table and only the search palette filtered
+         it. Filter at the load so the rest never reaches the client. */
+      const boardTeacherIds = new Set([
+        ...slots.map((s) => String(s.teacher_id)),
+        ...substitutions.flatMap((r) => [
+          String(r.absent_teacher_id),
+          String(r.substitute_teacher_id),
+          String(r.slot?.teacher_id),
+        ]),
+        ...sections.filter((c) => c.name === mySection).map((c) => String(c.class_teacher_id)),
+      ])
+      boardTeacherIds.delete('null')
+      boardTeacherIds.delete('undefined')
+      const visibleTeachers = isStudent
+        ? teachers
+            .filter((t) => boardTeacherIds.has(String(t.id)))
+            /* A student needs the name, the subject and the staff number of the
+               teachers on their board. Their email address and phone number are
+               the office's contact details, and no student screen shows one. */
+            .map(({ email, phone, ...rest }) => rest)
+        : teachers
+      setData({ slots, teachers: visibleTeachers, admins, studentDirectory, sections, sessions, codes, absences, settings, schedules, substitutions, holidays, audit, enrollments })
     } catch (err) {
       pushToast({ tone: 'error', title: 'Could not read school data', message: err.message })
     } finally {
@@ -97,7 +143,7 @@ export function useSchool({ withStudents = false } = {}) {
     // returns are the dependencies: a new object with the same identity must not
     // start another load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pushToast, withStudents, demoOn, profile?.id, profile?.role, profile?.full_name, todayKey])
+  }, [pushToast, withStudents, demoOn, profile?.id, profile?.role, profile?.full_name, profile?.class_section, todayKey])
 
   useEffect(() => {
     reload()
@@ -133,30 +179,7 @@ export function useSchool({ withStudents = false } = {}) {
 
 const teachers2Subjects = (teachers = []) => teachers.flatMap((t) => [t.subject, ...(t.extra || [])])
 
-/** The student's own timetable, scoped to their verified section. */
-export function useMyClass() {
-  const { profile, demoOn } = useApp()
-  const [slots, setSlots] = useState([])
-  const [loading, setLoading] = useState(true)
-
-  const reload = useCallback(async () => {
-    if (!profile?.class_section) {
-      setSlots([])
-      setLoading(false)
-      return
-    }
-    setSlots(await db.listSlots({ class_section: profile.class_section }))
-    setLoading(false)
-  }, [profile?.class_section])
-
-  useEffect(() => {
-    reload()
-  }, [reload, demoOn])
-
-  useEffect(() => {
-    if (!demoOn) return
-    return pitchStore.subscribe(() => reload())
-  }, [demoOn, reload])
-
-  return { slots, loading, reload }
-}
+/* There is deliberately no second hook for the student's own class: `useSchool`
+   already loads exactly that board, plus the covers written against it, and a
+   separate reader meant the same rows were fetched twice and could disagree
+   with each other for the length of a reload. */

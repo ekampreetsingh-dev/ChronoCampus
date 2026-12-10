@@ -115,7 +115,10 @@ export function CardHead({ title, sub, right, icon: Icon, className }) {
       <div className="min-w-0 flex-1 basis-[min(100%,220px)]">
         <div className="flex items-center gap-2 min-w-0">
           {Icon ? <Icon size={16} className="t3 shrink-0" aria-hidden /> : null}
-          <h3 className="display text-md font-bold truncate">{title}</h3>
+          {/* The heading truncates on a narrow card; the full text stays readable. */}
+          <h3 className="display text-md font-bold truncate" title={typeof title === 'string' ? title : undefined}>
+            {title}
+          </h3>
         </div>
         {sub ? <p className="lede mt-1">{sub}</p> : null}
       </div>
@@ -1050,11 +1053,21 @@ export function SectionTitle({ eyebrow, title, sub, right, className }) {
  * and the hint is printed from `sm` up, where a two-column phone grid leaves too
  * little room for it.
  */
-export function Stat({ label, value, sub, hint, title, tone = 'brand', trend, icon: Icon, className }) {
+export function Stat({ label, value, sub, hint, title, tone = 'brand', trend, icon: Icon, className, to, onClick }) {
   const up = typeof trend === 'number' && trend > 0
   const down = typeof trend === 'number' && trend < 0
+  /* A figure that can be clicked through to the page that proves it is worth more
+     than one that has to be taken on faith, so `to` renders the very same card as
+     a link. Without it nothing changes: the card is still a plain `div`. */
+  const Tag = to ? NavLink : 'div'
+  const nav = to ? { to } : onClick ? { type: 'button', onClick } : {}
   return (
-    <div data-tone={tone} title={title || [sub, hint].filter(Boolean).join(' · ') || undefined} className={cx('card p-4 flex flex-col gap-2 min-w-0', className)}>
+    <Tag
+      data-tone={tone}
+      title={title || [sub, hint].filter(Boolean).join(' · ') || undefined}
+      className={cx('card p-4 flex flex-col gap-2 min-w-0', (to || onClick) && 'card-raise', className)}
+      {...nav}
+    >
       <div className="flex items-start justify-between gap-2 min-w-0">
         <p className="field-label mb-0 min-w-0 flex-1">{label}</p>
         {Icon ? (
@@ -1090,7 +1103,7 @@ export function Stat({ label, value, sub, hint, title, tone = 'brand', trend, ic
           </span>
         ) : null}
       </div>
-    </div>
+    </Tag>
   )
 }
 
