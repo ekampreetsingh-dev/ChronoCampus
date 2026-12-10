@@ -4,8 +4,16 @@ import { pitchStore } from '../lib/pitchStore'
 import { useApp } from '../context/AppContext'
 import { DAYS, PERIODS } from '../lib/bellSchedule'
 import { auditConflicts } from '../lib/conflicts'
+import { dateKeyOf } from '../lib/schoolTime'
 
 const SchoolContext = createContext(null)
+
+/**
+ * The shared load caps the audit trail so the dashboard stays light; the
+ * activity-log page asks for the deep history itself. The cap is exported so a
+ * card can say "the newest 30 rows" instead of implying that is everything.
+ */
+export const AUDIT_PREVIEW_LIMIT = 30
 
 /** Shares one load of the whole school across the admin section. */
 export function SchoolProvider({ children }) {
@@ -17,7 +25,12 @@ export const useSchoolData = () => useContext(SchoolContext) || useSchool({ with
 
 /** Loads everything a portal needs, and stays live with the demo store. */
 export function useSchool({ withStudents = false } = {}) {
-  const { demoOn, pushToast, profile } = useApp()
+  const { demoOn, pushToast, profile, now } = useApp()
+  /* The day this school is on. The app clock is already the school's own wall
+     time — and in pitch mode the simulated school day — so its fields, not a
+     UTC slice of the browser's clock, are the date the attendance register and
+     today's timetable describe. */
+  const todayKey = dateKeyOf(now || new Date())
   const [data, setData] = useState({
     slots: [],
     teachers: [],
@@ -36,6 +49,10 @@ export function useSchool({ withStudents = false } = {}) {
 
   const reload = useCallback(async () => {
     try {
+      /* Several demo reads are synchronous snapshots of the store, so the seed
+         has to exist before the first of them runs — otherwise a cold load with
+         no cached seed reads an empty school and never asks again. */
+      await db.ready()
       const [slots, teachers, admins, sections, sessions, codes, absences, settings, schedules] = await Promise.all([
         db.listSlots(),
         db.teachers(),
@@ -43,13 +60,13 @@ export function useSchool({ withStudents = false } = {}) {
         db.listSections(true),
         db.listSessions(),
         db.listClassCodes(),
-        db.listAbsences(),
+        db.listAbsences(todayKey),
         db.getSettings(),
         db.listSchedules(),
       ])
       const [studentDirectory, audit, enrollments] = await Promise.all([
         withStudents || profile?.role === 'admin' ? db.listStudentDirectory() : Promise.resolve([]),
-        profile?.role === 'admin' ? db.listAudit(30) : Promise.resolve([]),
+        profile?.role === 'admin' ? db.listAudit(AUDIT_PREVIEW_LIMIT) : Promise.resolve([]),
         profile?.role === 'student' ? db.listEnrollments(profile.id) : Promise.resolve([]),
       ])
       setData({ slots, teachers, admins, studentDirectory, sections, sessions, codes, absences, settings, schedules, audit, enrollments })
@@ -58,7 +75,7 @@ export function useSchool({ withStudents = false } = {}) {
     } finally {
       setLoading(false)
     }
-  }, [pushToast, withStudents, profile?.role, profile?.id])
+  }, [pushToast, withStudents, profile?.role, profile?.id, todayKey])
 
   useEffect(() => {
     reload()
@@ -86,6 +103,8 @@ export function useSchool({ withStudents = false } = {}) {
     activeSession,
     loading,
     reload,
+    todayKey,
+    auditLimit: AUDIT_PREVIEW_LIMIT,
     weekCapacity: DAYS.length * PERIODS.length,
   }
 }

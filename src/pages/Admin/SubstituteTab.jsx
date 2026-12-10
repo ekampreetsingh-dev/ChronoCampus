@@ -234,7 +234,10 @@ function Row({ slot, slots, teachers, absentIds, onDone, pushToast }) {
 }
 
 export default function SubstituteTab({ slots = [], teachers = [], absences = [], reload, loading = false, pushToast }) {
-  const { now, todayName } = useApp()
+  const { now, todayName, todayKey } = useApp()
+  /* The register is filed per date, so the desk writes to the day it is showing
+     — in pitch mode that is the simulated school day, not the browser's UTC date. */
+  const registerDate = todayKey
   const [scope, setScope] = useState('today')
   const [staffQuery, setStaffQuery] = useState('')
   const [busy, setBusy] = useState(false)
@@ -285,7 +288,7 @@ export default function SubstituteTab({ slots = [], teachers = [], absences = []
       const on = !absentIds.has(String(teacher.id))
       setBusy(true)
       try {
-        await db.setAbsence(teacher.id, on, on ? 'Marked absent by the principal' : '')
+        await db.setAbsence(teacher.id, on, on ? 'Marked absent by the principal' : '', registerDate)
         await reload?.()
         pushToast?.({
           tone: on ? 'warning' : 'success',
@@ -300,13 +303,13 @@ export default function SubstituteTab({ slots = [], teachers = [], absences = []
         setBusy(false)
       }
     },
-    [absentIds, pushToast, reload],
+    [absentIds, pushToast, reload, registerDate],
   )
 
   const clearRegister = async () => {
     setBusy(true)
     try {
-      for (const a of absences) await db.setAbsence(a.teacher_id, false)
+      for (const a of absences) await db.setAbsence(a.teacher_id, false, '', registerDate)
       await reload?.()
       pushToast?.({ tone: 'success', title: 'Register cleared', message: `Every teacher is back on the ${todayName} timetable.` })
       setConfirmClear(false)
@@ -344,7 +347,11 @@ export default function SubstituteTab({ slots = [], teachers = [], absences = []
         <Card className="p-3.5">
           <CardHead
             title="Staff register"
-            sub={`${absences.length} of ${teachers.length} marked absent`}
+            sub={
+              teachers.length
+                ? `${absences.length} of ${teachers.length} recorded out on ${todayName} · ${Math.max(0, teachers.length - absences.length)} not marked`
+                : 'No staff on record'
+            }
             className="px-0 pt-0"
             icon={Users2}
           />
@@ -422,7 +429,11 @@ export default function SubstituteTab({ slots = [], teachers = [], absences = []
                 {scope === 'today' ? `${todayName} cover sheet` : 'Whole-week cover sheet'}
               </h2>
               <p className="lede mt-0.5">
-                {affected.length ? `${uncovered} still uncovered · ${affected.length - uncovered} already covered` : 'Nothing to cover.'}
+                {affected.length
+                  ? `${uncovered} still uncovered · ${affected.length - uncovered} already covered`
+                  : absences.length
+                    ? 'Everyone recorded out has no periods on this board.'
+                    : 'Nothing recorded out, so nothing to cover.'}
               </p>
             </div>
             <Chip tone={uncovered ? 'danger' : 'success'} icon={uncovered ? ArrowRightLeft : CheckCircle2}>

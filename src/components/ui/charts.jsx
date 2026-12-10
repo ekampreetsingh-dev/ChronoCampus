@@ -106,18 +106,34 @@ export function Sparkline({ points = [], width = 104, height = 30, tone = 'brand
 /* ------------------------------------------------------------------ bar chart */
 
 /**
- * Pill-topped columns, the reference-5 form. `data` is [{ label, value, tone? }].
- * Heights are derived from the real maximum, so nothing is decorative.
+ * Pill-topped columns, the reference-5 form. `data` is [{ label, value, tone?, hint? }].
+ * Heights are derived from the real maximum, so nothing is decorative. `hint`
+ * carries the full tooltip — a bar labelled "Thu" can still say "Thu 10 Dec: 3
+ * changes" — and `unit` names what is being counted, because a column of numbers
+ * with no unit is how two different measures end up compared.
  */
-export function BarChart({ data = [], height = 220, valueFormat = (v) => v, label = 'Value', className }) {
+export function BarChart({ data = [], height = 220, valueFormat = (v) => v, label = 'Value', unit = '', className, emptyHint }) {
   const rows = data.map((d) => ({ ...d, value: safe(d.value ?? d) }))
   const max = niceMax(Math.max(...rows.map((r) => r.value), 0))
   const ticks = [max, max / 2, 0]
+  const total = rows.reduce((n, r) => n + r.value, 0)
+  const tip = (r) => r.hint || `${r.label}: ${valueFormat(r.value)}${unit ? ` ${unit}` : ''}`
+
+  if (!rows.length) {
+    return (
+      <figure className={`m-0 ${className || ''}`}>
+        <div className="grid place-content-center text-center rounded-[12px] bg-[color:var(--well)]" style={{ height }}>
+          <p className="text-sm t3 px-4">{emptyHint || 'Nothing to plot yet.'}</p>
+        </div>
+        <figcaption className="sr-only">{label}</figcaption>
+      </figure>
+    )
+  }
 
   return (
     <figure className={`m-0 ${className || ''}`}>
       <div className="flex gap-2 h-full" style={{ height }}>
-        <div className="flex flex-col justify-between w-[42px] shrink-0 text-right pb-6">
+        <div className="flex flex-col justify-between w-[42px] shrink-0 text-right pb-6" aria-hidden>
           {ticks.map((t) => (
             <span key={t} className="meta tabular-nums">
               {valueFormat(t)}
@@ -136,9 +152,9 @@ export function BarChart({ data = [], height = 220, valueFormat = (v) => v, labe
                   background: 'linear-gradient(180deg, var(--tone), color-mix(in oklab, var(--tone) 62%, white))',
                   opacity: r.value > 0 ? 1 : 0.35,
                 }}
-                title={`${r.label}: ${valueFormat(r.value)}`}
+                title={tip(r)}
               >
-                <span className="sr-only">{`${r.label}: ${valueFormat(r.value)}`}</span>
+                <span className="sr-only">{tip(r)}</span>
               </div>
             </div>
           ))}
@@ -151,14 +167,18 @@ export function BarChart({ data = [], height = 220, valueFormat = (v) => v, labe
           </span>
         ))}
       </div>
-      <figcaption className="sr-only">{label}</figcaption>
+      <figcaption className="sr-only">
+        {label}
+        {unit ? ` — ${unit}` : ''}
+        {`: ${rows.map((r) => `${r.label} ${valueFormat(r.value)}`).join(', ')} (total ${valueFormat(total)})`}
+      </figcaption>
     </figure>
   )
 }
 
 /* ------------------------------------------------------------------ donut */
 
-export function DonutChart({ data = [], size = 180, thickness = 24, centerLabel, centerValue, className }) {
+export function DonutChart({ data = [], size = 180, thickness = 24, centerLabel, centerValue, className, emptyHint }) {
   const rows = useMemo(
     () => data.map((d) => ({ ...d, value: safe(d.value ?? d) })).filter((d) => d.value > 0),
     [data],
@@ -200,6 +220,7 @@ export function DonutChart({ data = [], size = 180, thickness = 24, centerLabel,
       <div className="min-w-[120px] flex-1">
         <p className="num text-2xl font-extrabold t1 leading-none">{centerValue ?? total}</p>
         {centerLabel ? <p className="meta mt-1">{centerLabel}</p> : null}
+        {total === 0 && emptyHint ? <p className="text-xs t3 mt-2 leading-relaxed">{emptyHint}</p> : null}
         <ul className="list-none m-0 p-0 mt-3 space-y-1.5">
           {rows.map((d) => (
             <li key={d.label} data-tone={d.tone || 'brand'} className="flex items-center gap-2 min-w-0">
@@ -244,7 +265,7 @@ export function HBarList({ data = [], valueFormat = (v) => v, max, className, to
 
 /* ------------------------------------------------------------------ area line */
 
-export function AreaLine({ series = [], xLabels = [], height = 200, yFormat = (v) => v, className }) {
+export function AreaLine({ series = [], xLabels = [], height = 200, yFormat = (v) => v, className, label = 'Trend over time', zeroHint }) {
   const gid = useId()
   const w = 600
   const pad = { l: 44, r: 12, t: 12, b: 24 }
@@ -258,7 +279,7 @@ export function AreaLine({ series = [], xLabels = [], height = 200, yFormat = (v
 
   return (
     <figure className={`m-0 ${className || ''}`}>
-      <svg viewBox={`0 0 ${w} ${height}`} className="w-full" style={{ height }} role="img" aria-label="Trend over time">
+      <svg viewBox={`0 0 ${w} ${height}`} className="w-full" style={{ height }} role="img" aria-label={label}>
         <defs>
           {series.map((s, i) => (
             <linearGradient key={i} id={`area-${gid}-${i}`} x1="0" y1="0" x2="0" y2="1">
@@ -292,7 +313,7 @@ export function AreaLine({ series = [], xLabels = [], height = 200, yFormat = (v
               <polyline points={line} fill="none" stroke="var(--tone)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
               {pts.map((p, i) => (
                 <circle key={i} cx={p.x} cy={p.y} r="2.6" fill="var(--tone)">
-                  <title>{`${s.name} · ${xLabels[i] || ''}: ${yFormat(s.values[i])}`}</title>
+                  <title>{s.hints?.[i] || `${s.name} · ${xLabels[i] || ''}: ${yFormat(s.values[i])}`}</title>
                 </circle>
               ))}
             </g>
@@ -314,6 +335,11 @@ export function AreaLine({ series = [], xLabels = [], height = 200, yFormat = (v
           ))}
         </ul>
       ) : null}
+      {all.every((v) => v === 0) && zeroHint ? <p className="meta mt-1.5">{zeroHint}</p> : null}
+      <figcaption className="sr-only">
+        {label}
+        {`: ${series.map((s) => `${s.name} — ${s.values.map((v, i) => `${xLabels[i] || i} ${safe(v)}`).join(', ')}`).join('; ')}`}
+      </figcaption>
     </figure>
   )
 }

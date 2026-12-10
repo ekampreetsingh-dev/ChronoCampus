@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { db, ENABLE_PITCH_MODE, isSupabaseConfigured } from '../lib/supabase'
 import { DAYS, dayIndex, isSchoolDay, lastEnd, firstStart, nowInTimezone, periodsFor, toMinutes } from '../lib/bellSchedule'
+import { WEEKDAY_NAMES, dateKeyOf, schoolDayFrom } from '../lib/schoolTime'
 
 const AppContext = createContext(null)
 
@@ -14,9 +15,10 @@ const DEMO_EMAILS = {
 }
 
 function seedSimClock() {
-  const real = nowInTimezone()
-  const base = new Date(real)
-  if (!isSchoolDay(real)) base.setDate(base.getDate() + ((7 - real.getDay()) % 7 || 7))
+  /* The simulated day has to be a day the school actually runs, and it has to be
+     the same day the demo register is written against — one helper decides both,
+     so a Sunday demo never labels Saturday's board as "today". */
+  const base = schoolDayFrom(nowInTimezone(), DAYS).date
   base.setHours(8, 0, 0, 0)
   return { date: base, offsetMinutes: 0 }
 }
@@ -219,6 +221,15 @@ export function AppProvider({ children }) {
       now,
       simulating,
       jumpDemoTime: jumpTo,
+      /** The weekday the school clock is really on, working day or not. */
+      dayName: WEEKDAY_NAMES[now.getDay()],
+      /** True when that weekday is one of the school's configured working days. */
+      isWorkingDay: DAYS.includes(WEEKDAY_NAMES[now.getDay()]),
+      /** `YYYY-MM-DD` for the school's current day — the key attendance is filed under. */
+      todayKey: dateKeyOf(now),
+      /* Kept for the screens that filter the board by day: it clamps a
+         non-working day onto the last configured one. Dashboards that must not
+         mislabel the day read `dayName` instead. */
       todayName: DAYS[Math.min(dayIndex(now), DAYS.length - 1)],
     }),
     [session, booting, settings, demoOn, toasts, pushToast, dismissToast, setProfile, signInAs, signOut, refreshSession, theme, toggleTheme, motion, toggleMotion, now, simulating, jumpTo],
