@@ -40,7 +40,7 @@ const rank = (list, subject) =>
     .map((t) => ({ ...t, matches_subject: teachesSubject(t, subject), reason: teachesSubject(t, subject) ? 'Teaches this subject' : 'Free at this bell' }))
     .sort((a, b) => Number(b.matches_subject) - Number(a.matches_subject) || a.full_name.localeCompare(b.full_name))
 
-function Row({ slot, slots, teachers, absentIds, onDone, pushToast }) {
+function Row({ slot, slots, teachers, absentIds, reason, onDone, pushToast }) {
   const p = periodAt(Number(slot.period))
   const filled = isSubstitution(slot)
   const at = { day: slot.day, period: slot.period, class_section: slot.class_section, id: slot.id }
@@ -88,7 +88,9 @@ function Row({ slot, slots, teachers, absentIds, onDone, pushToast }) {
       return
     }
     try {
-      await db.applySubstitution(slot, chosen)
+      /* The reason the office gave for the absence travels with the cover, so
+         the teacher's card can say who they are standing in for and why. */
+      await db.applySubstitution(slot, chosen, { reason })
       await onDone?.()
       setPicked('')
       setNote({
@@ -109,7 +111,7 @@ function Row({ slot, slots, teachers, absentIds, onDone, pushToast }) {
     } finally {
       setBusy(false)
     }
-  }, [chosen, onDone, p, pushToast, slot, slots, teachers])
+  }, [chosen, onDone, p, pushToast, reason, slot, slots, teachers])
 
   const revert = useCallback(async () => {
     setBusy(true)
@@ -267,6 +269,13 @@ export default function SubstituteTab({ slots = [], teachers = [], absences = []
   }, [scope, todaySlots, slots, absentIds])
 
   const uncovered = affected.filter((s) => !isSubstitution(s)).length
+
+  /** Why each recorded absence was marked, so a cover can carry it forward. */
+  const reasonByTeacher = useMemo(() => {
+    const map = new Map()
+    for (const a of absences) map.set(String(a.teacher_id), a.reason || '')
+    return map
+  }, [absences])
 
   const teacherWeek = useMemo(() => {
     const map = new Map()
@@ -456,6 +465,7 @@ export default function SubstituteTab({ slots = [], teachers = [], absences = []
                   slots={slots}
                   teachers={teachers}
                   absentIds={absentIds}
+                  reason={reasonByTeacher.get(String(s.teacher_id)) || ''}
                   onDone={reload}
                   pushToast={pushToast}
                 />

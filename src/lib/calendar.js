@@ -44,6 +44,33 @@ export function normaliseEvent(row = {}) {
 export const normaliseCalendar = (rows = []) => (rows || []).map(normaliseEvent).filter((e) => e.date)
 
 /**
+ * Kinds that close the school. `school_holidays` also stores exams and events,
+ * and those do not: a day with an exam is still a teaching day, so treating it
+ * as a holiday would cancel periods that really run.
+ */
+export const CLOSING_KINDS = ['holiday', 'vacation', 'break']
+export const isClosingKind = (kind) => CLOSING_KINDS.includes(String(kind ?? 'holiday').toLowerCase())
+
+/**
+ * The entry that closes the school on `dateKey`, or null. Multi-day closures are
+ * honoured through `ends_on`; a row dated the other way round is read as a
+ * single day rather than dropped.
+ */
+export function holidayOn(rows = [], dateKey = '') {
+  const key = toDateKey(dateKey)
+  if (!key) return null
+  for (const row of rows || []) {
+    const from = toDateKey(row?.date)
+    if (!from || !isClosingKind(row?.kind)) continue
+    const endsOn = toDateKey(row?.ends_on)
+    const to = endsOn && endsOn > from ? endsOn : from
+    if (key < from || key > to) continue
+    return { ...normaliseEvent(row), kind: 'holiday', closing: true, ongoing: key > from, daysAway: daysBetweenKeys(key, from) }
+  }
+  return null
+}
+
+/**
  * Entries the school still has ahead of it, soonest first. An entry that started
  * earlier and is still running (`ends_on` in the future) is included and flagged
  * `ongoing` rather than being dropped as past.

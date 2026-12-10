@@ -51,6 +51,100 @@ const demoActor = () => loadSession()?.id || 'adm-01'
 
 const periodLabelOf = (n) => PERIODS.find((p) => Number(p.n) === Number(n))?.label || `P${n}`
 
+/**
+ * Live rows hold ids where the demo store holds names, and live cover lives in
+ * `timetable_substitutions` where the demo store also denormalises it onto the
+ * slot. Decorating here gives every screen one row shape in both modes, so the
+ * teacher's board and the substitute desk cannot disagree about who is covering
+ * what — and a teacher name is never `undefined` on screen.
+ */
+async function decorateLiveSlots(rows) {
+  if (!rows.length) return rows
+  const [{ data: subs }, { data: staff }] = await Promise.all([
+    supabase.from('timetable_substitutions').select('slot_id, status, reason, substitute_teacher_id, assigned_at').eq('status', 'assigned').order('assigned_at', { ascending: false }).limit(500),
+    supabase.from('allowed_teachers').select('id, full_name'),
+  ])
+  const nameOf = new Map((staff || []).map((t) => [String(t.id), t.full_name]))
+  const cover = new Map((subs || []).map((r) => [String(r.slot_id), r]))
+  return rows.map((r) => {
+    const c = cover.get(String(r.id))
+    return {
+      ...r,
+      teacher_name: r.teacher_name || nameOf.get(String(r.teacher_id)) || '',
+      is_substitution: Boolean(c),
+      substitute_teacher_id: c?.substitute_teacher_id || null,
+      substitute_teacher_name: c ? nameOf.get(String(c.substitute_teacher_id)) || '' : null,
+      sub_notes: c?.reason || null,
+    }
+  })
+}
+
+/** One shape for a notice, whichever mode stored it. */
+function shapeNotification(n) {
+  const at = n.at || n.created_at || null
+  const payload = n.payload || {}
+  return {
+    ...n,
+    at,
+    link: n.link ?? payload.link ?? null,
+    class_section: n.class_section ?? payload.class_section ?? null,
+    payload,
+    when: relativeTime(at),
+    read: Boolean(n.read_at),
+  }
+}
+
+/**
+ * Who is asking: the signed-in identity, its role, its class and its name. Every
+ * demo-side permission test reads this, so the demo refuses exactly what the
+ * live policies refuse instead of allowing it because nothing checked.
+ */
+async function caller(role) {
+  const session = loadSession()
+  const userId = session?.id || null
+  let myClass = null
+  let myRole = role || null
+  let fullName = ''
+  if (isDemo()) {
+    const auth = resolveDemoAuthorization(session?.email, userId)
+    myClass = auth?.profile?.class_section || null
+    myRole = myRole || auth?.profile?.role || null
+    fullName = auth?.profile?.full_name || ''
+  } else {
+    const { data } = await supabase.from('profiles').select('role, class_section, full_name').eq('id', userId).maybeSingle()
+    myClass = data?.class_section || null
+    myRole = myRole || data?.role || null
+    fullName = data?.full_name || ''
+  }
+  const s = isDemo() ? await pitchStore.ready() : null
+  const isAdmin = myRole === 'admin' || (s ? (s.allowed_admins || []).some((a) => String(a.id) === String(userId)) : false)
+  return { userId, myClass, role: myRole, fullName, isAdmin }
+}
+
+/** A notice addressed to a person is only for that person. One addressed to a
+ *  class is only for that class. Everything else reaches the whole role. */
+function forMe(n, me) {
+  const payload = n.payload || {}
+  const to = n.class_section ?? payload.class_section ?? null
+  if (n.user_id) return String(n.user_id) === String(me.userId)
+  if (to) return to === me.myClass
+  return !n.audience || n.audience === me.role
+}
+
+const canDeleteNotice = (n, me) => me.isAdmin || forMe(n, me)
+
+/** Why a teacher is out today, from the register — never guessed. */
+async function absenceReasonFor(teacherId) {
+  if (!teacherId) return ''
+  const date = schoolToday()
+  if (isDemo()) {
+    const s = await pitchStore.ready()
+    return (s.teacher_absences || []).find((a) => String(a.teacher_id) === String(teacherId) && a.on_date === date)?.reason || ''
+  }
+  const { data } = await supabase.from('teacher_absences').select('reason').eq('teacher_id', teacherId).eq('on_date', date).maybeSingle()
+  return data?.reason || ''
+}
+
 export const UNREGISTERED_MESSAGE =
   'Your email address is not registered with this school. Please contact the school administration.'
 
@@ -1812,7 +1906,96 @@ export const db = {
     if (filters.academic_session_id) q = q.eq('academic_session_id', filters.academic_session_id)
     const { data, error } = await q
     if (error) throw error
-    return (data || []).map((r) => ({ ...r, class_section: r.class_sections?.name || r.class_section }))
+    return decorateLiveSlots((data || []).map((r) => ({ ...r, class_section: r.class_sections?.name || r.class_section })))
+  },
+
+  /**
+   * The rows one teacher holds: their own assignments plus every cover the
+   * office has given them. Scoped in the query rather than client-side, so a
+   * teacher's browser is never handed the whole school's board.
+   */
+  async mySlots(profile) {
+    const id = profile?.id
+    const name = profile?.full_name || ''
+    if (!id && !name) return []
+    if (isDemo()) {
+      const s = await pitchStore.ready()
+      const todayKey = schoolToday()
+      const absences = new Set(
+        (s.teacher_absences || []).filter((a) => !a.on_date || a.on_date === todayKey).map((a) => String(a.teacher_id)),
+      )
+      const mine = (slot) =>
+        (id && String(slot.teacher_id) === String(id)) ||
+        (name && String(slot.teacher_name) === name) ||
+        (slot.is_substitution && ((id && String(slot.substitute_teacher_id) === String(id)) || (name && String(slot.substitute_teacher_name) === name)))
+      return s.timetable_slots.filter(mine).map((slot) => ({ ...slot, absent: absences.has(String(slot.teacher_id)) }))
+    }
+    const { data: covers } = await supabase
+      .from('timetable_substitutions')
+      .select('slot_id')
+      .eq('substitute_teacher_id', id)
+      .eq('status', 'assigned')
+    const ids = [...new Set((covers || []).map((c) => String(c.slot_id)))]
+    let q = supabase.from('timetable_slots').select('*, class_sections(name)')
+    q = ids.length ? q.or(`teacher_id.eq.${id},id.in.(${ids.join(',')})`) : q.eq('teacher_id', id)
+    const { data, error } = await q
+    if (error) throw error
+    return decorateLiveSlots((data || []).map((r) => ({ ...r, class_section: r.class_sections?.name || r.class_section })))
+  },
+
+  /**
+   * Cover assignments as records. Postgres keeps them in their own table so the
+   * history survives a slot edit; the demo store keeps the same rows beside the
+   * slots. Both are returned joined to the slot they cover and in one shape, so
+   * a substitution card can show the date, the bell, the room, the teacher being
+   * covered and the status the office set.
+   */
+  async listSubstitutions({ substituteId = null, absentId = null, slotId = null, includeCancelled = true } = {}) {
+    const shape = (r, slot, nameOf) => ({
+      id: r.id,
+      slot_id: r.slot_id,
+      day: r.day || slot?.day || '',
+      period: r.period ?? slot?.period ?? null,
+      class_section: r.class_section || slot?.class_section || '',
+      subject: r.subject || slot?.subject || '',
+      room: r.room || slot?.room || '',
+      absent_teacher_id: r.absent_teacher_id || slot?.teacher_id || null,
+      absent_teacher_name: r.absent_teacher_name || nameOf.get(String(r.absent_teacher_id)) || slot?.teacher_name || '',
+      substitute_teacher_id: r.substitute_teacher_id || null,
+      substitute_teacher_name: r.substitute_teacher_name || nameOf.get(String(r.substitute_teacher_id)) || '',
+      reason: r.reason || slot?.sub_notes || '',
+      status: r.status || 'assigned',
+      assigned_at: r.assigned_at || null,
+      assigned_by: r.assigned_by || null,
+      cancelled_at: r.cancelled_at || null,
+      slot: slot ? { ...slot } : null,
+    })
+    if (isDemo()) {
+      const s = await pitchStore.ready()
+      const slots = s.timetable_slots || []
+      const nameOf = new Map((s.allowed_teachers || []).map((t) => [String(t.id), t.full_name]))
+      return (s.timetable_substitutions || [])
+        .filter((r) => !substituteId || String(r.substitute_teacher_id) === String(substituteId))
+        .filter((r) => !absentId || String(r.absent_teacher_id) === String(absentId))
+        .filter((r) => !slotId || String(r.slot_id) === String(slotId))
+        .filter((r) => includeCancelled || r.status !== 'cancelled')
+        .map((r) => shape(r, slots.find((x) => String(x.id) === String(r.slot_id)) || null, nameOf))
+    }
+    let q = supabase
+      .from('timetable_substitutions')
+      .select('*, timetable_slots(id, day, period, subject, room, teacher_id, homework_note, class_sections(name))')
+    if (substituteId) q = q.eq('substitute_teacher_id', substituteId)
+    if (absentId) q = q.eq('absent_teacher_id', absentId)
+    if (slotId) q = q.eq('slot_id', slotId)
+    if (!includeCancelled) q = q.neq('status', 'cancelled')
+    const { data, error } = await q.order('assigned_at', { ascending: false }).limit(200)
+    if (error) throw error
+    const { data: staff } = await supabase.from('allowed_teachers').select('id, full_name')
+    const nameOf = new Map((staff || []).map((t) => [String(t.id), t.full_name]))
+    return (data || []).map((r) => {
+      const slot = r.timetable_slots ? { ...r.timetable_slots, class_section: r.timetable_slots.class_sections?.name } : null
+      return shape(r, slot, nameOf)
+    })
   },
 
   /**
@@ -2032,7 +2215,24 @@ export const db = {
 
   async setHomework(slotId, note) {
     let slot = null
+    const me = await caller(null)
     if (isDemo()) {
+      /* `slots_teacher_note` lets a teacher update only rows assigned to them and
+         `guard_slot_note` refuses any other column, so in production a note on a
+         period you are *covering* is rejected. The demo store accepted it, which
+         made the demo promise something the school's own database refuses. */
+      const board = await pitchStore.ready()
+      const target = (board.timetable_slots || []).find((x) => String(x.id) === String(slotId))
+      if (!target) throw new Error('That period is no longer on the board.')
+      const assigned =
+        String(target.teacher_id) === String(me.userId) || (Boolean(me.fullName) && String(target.teacher_name) === me.fullName)
+      if (!me.isAdmin && !assigned) {
+        throw new Error(
+          target.is_substitution
+            ? `Notes on ${target.class_section} belong to ${target.teacher_name || 'the class teacher'} — only they, or the office, can publish one.`
+            : 'You can publish notes only on periods assigned to you.',
+        )
+      }
       await write((s) => {
         const t = s.timetable_slots.find((x) => String(x.id) === String(slotId))
         if (t) {
@@ -2041,8 +2241,8 @@ export const db = {
         }
         s.audit_logs.unshift({
           id: uid('aud'),
-          actor_id: loadSession()?.id || 'unknown',
-          actor_role: 'teacher',
+          actor_id: me.userId || 'unknown',
+          actor_role: me.role || 'teacher',
           action: 'homework.update',
           target: slotId,
           metadata: { length: note.length },
@@ -2159,26 +2359,121 @@ export const db = {
       .sort((a, b) => Number(b.matches_subject) - Number(a.matches_subject) || a.full_name.localeCompare(b.full_name))
   },
 
-  async applySubstitution(slot, substitute) {
-    const saved = await db.saveSlot({
+  /**
+   * Assigning cover writes a *record*, not just a flag on the slot: the teacher's
+   * dashboard, the substitute desk and the conflict check all read
+   * `timetable_substitutions`, and in Postgres the slot has no substitute columns
+   * at all — the upsert RPC drops unknown keys, so writing them there used to
+   * discard the cover silently. The reason comes from the register.
+   */
+  async applySubstitution(slot, substitute, { reason = '' } = {}) {
+    const why = reason || (await absenceReasonFor(slot.teacher_id)) || ''
+    const payload = {
+      slot_id: slot.id,
+      absent_teacher_id: slot.teacher_id,
+      substitute_teacher_id: substitute.id,
+      reason: why || null,
+      status: 'assigned',
+    }
+    if (isDemo()) {
+      const saved = await db.saveSlot({
+        ...slot,
+        is_substitution: true,
+        substitute_teacher_id: substitute.id,
+        substitute_teacher_name: substitute.full_name,
+        sub_notes: why || null,
+      })
+      await write((s) => {
+        const row = {
+          ...payload,
+          id: `sub-${slot.id}`,
+          absent_teacher_name: slot.teacher_name || '',
+          substitute_teacher_name: substitute.full_name || '',
+          day: slot.day,
+          period: slot.period,
+          class_section: slot.class_section,
+          subject: slot.subject,
+          room: slot.room || '',
+          assigned_by: demoActor(),
+          assigned_at: new Date().toISOString(),
+        }
+        s.timetable_substitutions = [
+          ...(s.timetable_substitutions || []).filter((x) => !(String(x.slot_id) === String(slot.id) && x.status === 'assigned')),
+          row,
+        ]
+        return s
+      })
+      await db.pushNotification({
+        audience: 'teacher',
+        user_id: substitute.id,
+        kind: 'substitution',
+        title: `You are covering ${slot.class_section}`,
+        body: `${slot.day} ${periodLabelOf(slot.period)} · ${slot.subject}${slot.room ? ` in ${slot.room}` : ''}${why ? ` — ${why}.` : '.'}`,
+        link: '/teacher/substitutions',
+        payload: { slot_id: slot.id, day: slot.day, period: slot.period, class_section: slot.class_section, status: 'assigned' },
+      })
+      return saved
+    }
+    const { data: existing } = await supabase
+      .from('timetable_substitutions')
+      .select('id')
+      .eq('slot_id', slot.id)
+      .eq('status', 'assigned')
+      .maybeSingle()
+    const { data: me } = await supabase.auth.getUser()
+    const row = { ...payload, assigned_by: me?.user?.id || null }
+    const { error } = existing
+      ? await supabase.from('timetable_substitutions').update(row).eq('id', existing.id)
+      : await supabase.from('timetable_substitutions').insert(row)
+    if (error) throw error
+    /* The `on_substitution` trigger writes the teacher's notice and the audit
+       row, so a second notice from here would be a duplicate. */
+    return {
       ...slot,
       is_substitution: true,
       substitute_teacher_id: substitute.id,
       substitute_teacher_name: substitute.full_name,
-    })
-    await db.pushNotification({
-      audience: 'teacher',
-      user_id: substitute.id,
-      kind: 'substitution',
-      title: `You are covering ${slot.class_section}`,
-      body: `${slot.day} ${periodLabelOf(slot.period)} · ${slot.subject}${slot.room ? ` in ${slot.room}` : ''}.`,
-      link: '/teacher/substitutions',
-    })
-    return saved
+      sub_notes: why || null,
+    }
   },
 
+  /** Releasing cover cancels the record; it never deletes the history. */
   async clearSubstitution(slot) {
-    const saved = await db.saveSlot({ ...slot, is_substitution: false, substitute_teacher_id: null, substitute_teacher_name: null })
+    if (isDemo()) {
+      const saved = await db.saveSlot({
+        ...slot,
+        is_substitution: false,
+        substitute_teacher_id: null,
+        substitute_teacher_name: null,
+        sub_notes: null,
+      })
+      await write((s) => {
+        s.timetable_substitutions = (s.timetable_substitutions || []).map((x) =>
+          String(x.slot_id) === String(slot.id) && x.status === 'assigned'
+            ? { ...x, status: 'cancelled', cancelled_at: new Date().toISOString(), cancelled_by: demoActor() }
+            : x,
+        )
+        return s
+      })
+      if (slot.substitute_teacher_id) {
+        await db.pushNotification({
+          audience: 'teacher',
+          user_id: slot.substitute_teacher_id,
+          kind: 'substitution',
+          title: `Cover released · ${slot.class_section}`,
+          body: `${slot.day} ${periodLabelOf(slot.period)} no longer needs you.`,
+          link: '/teacher/substitutions',
+          payload: { slot_id: slot.id, day: slot.day, period: slot.period, class_section: slot.class_section, status: 'cancelled' },
+        })
+      }
+      return saved
+    }
+    const { error } = await supabase
+      .from('timetable_substitutions')
+      .update({ status: 'cancelled' })
+      .eq('slot_id', slot.id)
+      .eq('status', 'assigned')
+    if (error) throw error
     if (slot.substitute_teacher_id) {
       await db.pushNotification({
         audience: 'teacher',
@@ -2187,9 +2482,10 @@ export const db = {
         title: `Cover released · ${slot.class_section}`,
         body: `${slot.day} ${periodLabelOf(slot.period)} no longer needs you.`,
         link: '/teacher/substitutions',
+        payload: { slot_id: slot.id, day: slot.day, period: slot.period, class_section: slot.class_section, status: 'cancelled' },
       })
     }
-    return saved
+    return { ...slot, is_substitution: false, substitute_teacher_id: null, substitute_teacher_name: null, sub_notes: null }
   },
 
   /* ----------------------------------------------- notifications & audit -- */
@@ -2198,8 +2494,16 @@ export const db = {
    * substitution, a published homework note — so the panel reflects what
    * actually happened in this school rather than a static list.
    */
-  async pushNotification({ audience = 'admin', user_id = null, class_section = null, kind = 'system', title, body, link = null } = {}) {
+  /**
+   * `link` and `class_section` are not columns of `public.notifications` — the
+   * table carries them in `payload`. Inserting them as columns is what made every
+   * live notification fail, so they travel in the payload and are read back out
+   * of it, and both modes hand the panel the same row shape.
+   */
+  async pushNotification({ audience = 'admin', user_id = null, class_section = null, kind = 'system', title, body, link = null, payload = null } = {}) {
     if (!title) return null
+    const at = new Date().toISOString()
+    const carried = { ...(payload || {}), ...(link ? { link } : {}), ...(class_section ? { class_section } : {}) }
     const row = {
       id: uid('ntf'),
       audience,
@@ -2209,7 +2513,8 @@ export const db = {
       title,
       body: body || '',
       link,
-      at: new Date().toISOString(),
+      payload: carried,
+      at,
     }
     if (isDemo()) {
       await write((s) => {
@@ -2220,35 +2525,26 @@ export const db = {
     }
     const { data, error } = await supabase
       .from('notifications')
-      .insert({ ...row, created_at: row.at })
+      .insert({ audience, user_id, kind, title, body: body || '', payload: carried, created_at: at })
       .select()
       .single()
     if (error) throw error
-    return data
+    return shapeNotification(data)
   },
 
   async listNotifications(role, { limit = 40, tab = 'all' } = {}) {
-    const session = loadSession()
-    const userId = session?.id
-    const myClass = isDemo() ? resolveDemoAuthorization(session?.email, userId).profile?.class_section || null : null
-    /** A notice addressed to a person is only for that person. One addressed to a
-     *  class is only for that class. Everything else reaches the whole role. */
-    const forMe = (n) =>
-      n.audience === role &&
-      (n.user_id
-        ? String(n.user_id) === String(userId)
-        : n.class_section
-          ? n.class_section === myClass
-          : true)
+    const me = await caller(role)
     const byTab = (n) => (tab === 'unread' ? !n.read_at : tab === 'read' ? Boolean(n.read_at) : true)
     if (isDemo()) {
       const s = await pitchStore.ready()
       return (s.notifications || [])
-        .filter((n) => forMe(n) && byTab(n))
+        .filter((n) => forMe(n, me) && byTab(n))
         .sort((a, b) => (a.at < b.at ? 1 : -1))
         .slice(0, limit)
-        .map((n) => ({ ...n, when: relativeTime(n.at), read: Boolean(n.read_at) }))
+        .map(shapeNotification)
     }
+    /* `notices_read` already limits rows to this person and this role; the class
+       scoping lives in the payload, so it is applied here as it is in demo. */
     const { data } = await supabase
       .from('notifications')
       .select('*')
@@ -2256,9 +2552,9 @@ export const db = {
       .order('created_at', { ascending: false })
       .limit(200)
     return (data || [])
-      .filter((n) => forMe(n) && byTab(n))
+      .filter((n) => forMe(n, me) && byTab(n))
       .slice(0, limit)
-      .map((n) => ({ ...n, at: n.created_at, when: relativeTime(n.created_at), read: Boolean(n.read_at) }))
+      .map(shapeNotification)
   },
 
   async markNotification(id, read = true) {
@@ -2275,30 +2571,43 @@ export const db = {
     return true
   },
 
+  /**
+   * "Mark all as read" means all of *mine*. Filtering only by role used to clear
+   * personal notices addressed to other people — one teacher's inbox button
+   * silently marked a colleague's cover assignment as read.
+   */
   async markAllNotifications(role) {
-    const userId = loadSession()?.id
+    const me = await caller(role)
+    const at = new Date().toISOString()
     if (isDemo()) {
-      const at = new Date().toISOString()
       await write((s) => {
-        s.notifications = (s.notifications || []).map((n) =>
-          n.audience === role && !n.read_at ? { ...n, read_at: at } : n,
-        )
+        s.notifications = (s.notifications || []).map((n) => (!n.read_at && forMe(n, me) ? { ...n, read_at: at } : n))
         return s
       })
       return true
     }
-    const { error } = await supabase
+    const { data } = await supabase
       .from('notifications')
-      .update({ read_at: new Date().toISOString() })
+      .select('id, audience, user_id, payload')
       .eq('audience', role)
       .is('read_at', null)
+      .limit(500)
+    const ids = (data || []).filter((n) => forMe(n, me)).map((n) => n.id)
+    if (!ids.length) return true
+    const { error } = await supabase.from('notifications').update({ read_at: at }).in('id', ids)
     if (error) throw error
     return true
   },
 
+  /** Deleting is limited to your own notices; the office may delete any. */
   async deleteNotification(id) {
+    const me = await caller(null)
     if (isDemo()) {
-      await write((s) => ({ ...s, notifications: (s.notifications || []).filter((n) => String(n.id) !== String(id)) }))
+      const s = await pitchStore.ready()
+      const row = (s.notifications || []).find((n) => String(n.id) === String(id))
+      if (!row) return true
+      if (!canDeleteNotice(row, me)) throw new Error('That notification belongs to someone else.')
+      await write((st) => ({ ...st, notifications: (st.notifications || []).filter((n) => String(n.id) !== String(id)) }))
       return true
     }
     const { error } = await supabase.from('notifications').delete().eq('id', id)

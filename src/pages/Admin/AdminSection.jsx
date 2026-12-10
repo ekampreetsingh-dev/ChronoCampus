@@ -45,6 +45,7 @@ import {
   weekCapacity,
 } from '../../lib/bellSchedule'
 import { normPeriod } from '../../lib/conflicts'
+import { dayPlan, rowsForSections } from '../../lib/schoolClock'
 import { allSubjects, roomShort } from '../../lib/subjects'
 import { ATTENDANCE, STATE_META, attendanceRates, buildRegister, outTeacherIds, registerHeadline, registerSlices } from '../../lib/attendance'
 import { boardStaff, dailyCoverage, prioritiseToday, weeklyActivity, weeklyTimetable } from '../../lib/timetableStats'
@@ -1007,8 +1008,8 @@ const VIEWS = [
 ]
 
 export function AdminTimetable() {
-  const { slots, teachers, sections, settings, conflicts, reload, loading, classSections, rooms, pushToast } = useTabProps()
-  const { now, todayName } = useApp()
+  const { slots, teachers, sections, settings, conflicts, reload, loading, classSections, rooms, pushToast, holidays } = useTabProps()
+  const { now, todayName, todayKey } = useApp()
   const [mode, setMode] = useState('class')
   const [value, setValue] = useState(classSections[0] || '')
   const [target, setTarget] = useState(null)
@@ -1052,6 +1053,20 @@ export function AdminTimetable() {
   }, [slots, mode, activeValue])
 
   const boardPeriods = mode === 'class' ? periodsFor(activeValue) : periodRows(classSections)
+  /* The live rail is handed the day plan instead of working one out from the
+     weekday: a published holiday or a weekly off is a closed day, not a day
+     whose first bell has not rung yet. */
+  const railPlan = useMemo(
+    () =>
+      dayPlan({
+        now,
+        rows: rowsForSections(mode === 'class' && activeValue ? [activeValue] : []),
+        holidays,
+        todayKey,
+        timezone: settings?.timezone,
+      }),
+    [now, mode, activeValue, holidays, todayKey, settings?.timezone],
+  )
   const capacity = weekCapacity(boardPeriods)
   const label = mode === 'teacher' ? teachers.find((t) => String(t.id) === String(activeValue))?.full_name : String(activeValue)
   const legendSubjects = useMemo(() => [...new Set(filtered.map((s) => s.subject))].filter(Boolean).sort(), [filtered])
@@ -1121,7 +1136,7 @@ export function AdminTimetable() {
           </div>
 
           {mode === 'class' && activeValue ? (
-            <LiveRail slots={filtered} now={now} periods={boardPeriods} compact />
+            <LiveRail slots={filtered} now={now} periods={boardPeriods} plan={railPlan} holidays={holidays} compact />
           ) : null}
 
           <div className="min-w-0">
