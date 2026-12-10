@@ -38,10 +38,10 @@ export function ChartCard({ title, sub, right, children, footer, className, tone
 
 /* ------------------------------------------------------------------ progress */
 
-export function ProgressBar({ value = 0, max = 100, tone = 'brand', label, sub, height = 7, className, showPct = true }) {
+export function ProgressBar({ value = 0, max = 100, tone = 'brand', label, sub, height = 7, className, showPct = true, title }) {
   const pct = clampPct((safe(value) / (safe(max) || 1)) * 100)
   return (
-    <div data-tone={tone} className={className}>
+    <div data-tone={tone} className={className} title={title || undefined}>
       {label ? (
         <div className="flex items-baseline justify-between gap-3 mb-1.5">
           <span className="text-xs font-semibold t2 truncate">{label}</span>

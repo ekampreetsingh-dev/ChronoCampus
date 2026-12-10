@@ -199,7 +199,7 @@ const DIRECTORY_FIELDS = {
  * the same mechanics `verifyClassCode` runs when a student does it themselves.
  * Mutates the draft state, so callers run it inside `write`.
  */
-function enrollInDemo(st, { student, section, session, action, actor_id }) {
+function enrollInDemo(st, { student, section, session, action, actor_id, actor_role = 'admin' }) {
   const prev = st.student_enrollments.find(
     (e) => String(e.student_id) === String(student.id) && e.enrollment_status === 'active',
   )
@@ -229,7 +229,7 @@ function enrollInDemo(st, { student, section, session, action, actor_id }) {
   st.audit_logs.unshift({
     id: uid('aud'),
     actor_id,
-    actor_role: 'admin',
+    actor_role,
     action,
     target: section.name,
     metadata: { session: session.name, from: prev?.class_section || null, to: section.name, student: student.email },
@@ -1685,7 +1685,13 @@ export const db = {
       .eq('student_id', studentId)
       .order('enrolled_at', { ascending: false })
     if (error) throw error
-    return data || []
+    /* The demo flattens these two names onto the row; a live join does not, and a
+       screen reading `session_name` would show nothing in live mode. */
+    return (data || []).map((e) => ({
+      ...e,
+      session_name: e.session_name || e.academic_sessions?.name || null,
+      class_section: e.class_section || e.class_sections?.name || null,
+    }))
   },
 
   /* ----------------------------------------------------------- class codes */
@@ -1830,31 +1836,22 @@ export const db = {
 
       const prev = s.student_enrollments.find((e) => String(e.student_id) === String(me.id) && e.enrollment_status === 'active')
       await write((st) => {
-        st.student_enrollments = st.student_enrollments.map((e) =>
-          String(e.student_id) === String(me.id) && e.enrollment_status === 'active' ? { ...e, enrollment_status: 'superseded' } : e,
-        )
-        st.student_enrollments.push({
-          id: `enr-${Date.now()}`,
-          student_id: me.id,
-          academic_session_id: sess.id,
-          class_section_id: sec.id,
-          class_section: sec.name,
-          enrollment_status: 'active',
-          enrolled_at: new Date().toISOString(),
-          promoted_from_enrollment_id: prev?.id || null,
-        })
-        const pi = st.profiles.findIndex((p) => String(p.id) === String(me.id))
-        if (pi >= 0) st.profiles[pi].class_section = sec.name
-        st.verification_attempts = st.verification_attempts.filter((a) => a.email !== normEmail(me.email))
-        st.audit_logs.unshift({
-          id: uid('aud'),
+        /* Seating a student is one shape, whoever asks for it: supersede the
+           active enrolment, write the new one with its provenance, mirror the
+           profile, move the class group membership and file the audit row. This
+           branch used to be a second copy of that logic without the group move,
+           so a student who verified a code themselves landed in a class whose
+           group they were not a member of — "My class group" stayed empty while
+           the timetable had already changed. */
+        enrollInDemo(st, {
+          student: { id: me.id, email: me.email, full_name: me.full_name },
+          section: sec,
+          session: sess,
+          action: prev ? 'student.promote' : 'student.verify',
           actor_id: me.id,
           actor_role: 'student',
-          action: prev ? 'student.promote' : 'student.verify',
-          target: sec.name,
-          metadata: { session: sess.name, from: prev?.class_section || null },
-          at: new Date().toISOString(),
         })
+        st.verification_attempts = st.verification_attempts.filter((a) => a.email !== normEmail(me.email))
         return st
       })
       return { ok: true, class_section: sec.name, session_name: sess.name, promoted: Boolean(prev) }
@@ -1950,7 +1947,14 @@ export const db = {
    * a substitution card can show the date, the bell, the room, the teacher being
    * covered and the status the office set.
    */
-  async listSubstitutions({ substituteId = null, absentId = null, slotId = null, includeCancelled = true } = {}) {
+  /**
+   * `classSection` scopes the list to one class. Postgres keeps cover in its own
+   * table with no class column — the class lives on the slot the cover sits on —
+   * so the live path filters on the joined class inside the same 200-row window it
+   * already reads. A student asking for their own class must not be handed the
+   * whole school's cover list to filter in the browser.
+   */
+  async listSubstitutions({ substituteId = null, absentId = null, slotId = null, classSection = null, includeCancelled = true } = {}) {
     const shape = (r, slot, nameOf) => ({
       id: r.id,
       slot_id: r.slot_id,
@@ -1980,22 +1984,31 @@ export const db = {
         .filter((r) => !slotId || String(r.slot_id) === String(slotId))
         .filter((r) => includeCancelled || r.status !== 'cancelled')
         .map((r) => shape(r, slots.find((x) => String(x.id) === String(r.slot_id)) || null, nameOf))
+        .filter((r) => !classSection || String(r.class_section || '') === String(classSection))
     }
-    let q = supabase
-      .from('timetable_substitutions')
-      .select('*, timetable_slots(id, day, period, subject, room, teacher_id, homework_note, class_sections(name))')
+    /* The class a cover belongs to is only known through the slot it covers, so
+       filtering on it needs the join to be `!inner` — without that PostgREST
+       keeps the parent row and only empties the embed, which would hand a student
+       another class's cover record with no class name on it. */
+    const slotSelect = classSection
+      ? 'timetable_slots!inner(id, day, period, subject, room, teacher_id, homework_note, class_sections(name))'
+      : 'timetable_slots(id, day, period, subject, room, teacher_id, homework_note, class_sections(name))'
+    let q = supabase.from('timetable_substitutions').select(`*, ${slotSelect}`)
     if (substituteId) q = q.eq('substitute_teacher_id', substituteId)
     if (absentId) q = q.eq('absent_teacher_id', absentId)
     if (slotId) q = q.eq('slot_id', slotId)
     if (!includeCancelled) q = q.neq('status', 'cancelled')
+    if (classSection) q = q.eq('timetable_slots.class_sections.name', classSection)
     const { data, error } = await q.order('assigned_at', { ascending: false }).limit(200)
     if (error) throw error
     const { data: staff } = await supabase.from('allowed_teachers').select('id, full_name')
     const nameOf = new Map((staff || []).map((t) => [String(t.id), t.full_name]))
-    return (data || []).map((r) => {
-      const slot = r.timetable_slots ? { ...r.timetable_slots, class_section: r.timetable_slots.class_sections?.name } : null
-      return shape(r, slot, nameOf)
-    })
+    return (data || [])
+      .map((r) => {
+        const slot = r.timetable_slots ? { ...r.timetable_slots, class_section: r.timetable_slots.class_sections?.name } : null
+        return shape(r, slot, nameOf)
+      })
+      .filter((r) => !classSection || String(r.class_section || '') === String(classSection))
   },
 
   /**
