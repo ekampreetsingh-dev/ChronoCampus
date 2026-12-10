@@ -40,9 +40,13 @@ Role comes from `public.profiles`, which a database trigger fills from `allowed_
 
 **Class codes** — `verify_student_class_code(p_class_section, p_access_code)` compares the code server-side and updates the profile only on a match. Codes are never readable by students. The same modal is reused for promotion.
 
-**Pitch Mode** — `src/lib/pitchStore.js` builds the week with a most-needed-first scheduler, so the seeded timetable is clash-free by construction and persisted to `localStorage`. Outside real school hours the navbar clock runs a labelled `SIM` day so the live rail is always demoable; the switcher can jump it to any period.
+**Pitch Mode** — `src/lib/pitchStore.js` builds the week with a most-needed-first scheduler, so the seeded timetable is clash-free by construction and persisted to `localStorage`. Outside real school hours — and on a weekly off or a published holiday — the navbar clock runs a labelled `SIM` day so the live rail is always demoable; it plays the next day the school actually runs, and rolls forward to it when the simulated day ends. The switcher can jump it to any period, and a jump holds until that simulated day finishes.
 
 **Dashboard arithmetic** — every figure on `/admin` comes from `src/lib/timetableStats.js`, `src/lib/attendance.js`, `src/lib/calendar.js` and `src/lib/schoolTime.js`, all pure and all carrying their own denominator. Weekly completion (the whole master timetable) and today's coverage (the day the school is on) are separate calculations and are never blended. Attendance is read from absence records only: a teacher with no record is *not marked*, never *present*, and `lib/schoolTime.js` dates everything in the school's own timezone.
+
+**The school clock** — `src/lib/schoolClock.js` is the single time service. `dayPlan()` answers, once, what state a day is in (before school, a period running, between bells, after school, weekly off, holiday, no schedule) and which bells are next; `slotWindow()` times a row on *its own class's* schedule, so a senior P4 at 11:00–11:40 is never reported as the school-wide 11:20–12:00; `substitutionView()` gives a cover its date, status and original teacher. The states are mutually exclusive, so a screen cannot print "between periods" beside "last period of the day". Every status on `/teacher`, `/student` and `/admin` is derived from it — nothing is hardcoded.
+
+**Teacher arithmetic** — `src/lib/teacherStats.js` counts one teacher's week from the board and always carries its denominator: `total = own + cover`, `perSchoolDay = total ÷ configured school days`, `perTeachingDay = total ÷ days they are actually timetabled`, and "ended this week" means the bell has rung (the school records no per-period register for staff). `teacherCovers()` joins the board rows to the office's `timetable_substitutions` records, so a cover card and the timetable can never disagree — and a record whose slot has since been moved is reported as *off the board* rather than dropped.
 
 **Print** — `PrintLayer` renders the notice board into a body-level `#print-root`; `@media print` hides the app and shows only that paper sheet, ink-first, A4 landscape.
 
@@ -66,7 +70,9 @@ Verification harnesses live in `scripts/`:
 npx esbuild scripts/check-engine.mjs --bundle --platform=node --format=esm --outfile=engine.mjs && node engine.mjs   # conflict engine, 14 assertions
 npx esbuild scripts/check-seed.mjs   --bundle --platform=node --format=esm --outfile=seed.mjs   && node seed.mjs     # demo school integrity report
 node scripts/dashboard-integrity.mjs   # 101 rules: every admin KPI recomputed from its source records
-npm install --no-save jsdom esbuild && node scripts/dashboard-render.mjs   # 95 checks: the real dashboard in a DOM, ten data scenarios
+npm install --no-save jsdom esbuild && node scripts/dashboard-render.mjs   # 95 checks: the real admin dashboard in a DOM, ten data scenarios
+npm install --no-save jsdom esbuild && node scripts/teacher-render.mjs     # 242 checks: the real teacher portal in a DOM, clock states, covers, notices, privacy
+DUMP=1 node scripts/teacher-render.mjs                                    # print every teacher page as the signed-in teacher reads it, and stop
 node scripts/shot.mjs        # drives a Chrome on :9222, screenshots every portal at 1366x657, audits overflow + console errors
 node scripts/print-check.mjs # emulates print media and writes shots/notice-board.pdf
 ```

@@ -8,7 +8,9 @@ import {
   Plus,
   Sun,
 } from 'lucide-react'
-import { DAYS, interludesFor, PERIODS, toMinutes, to12h } from '../../lib/bellSchedule'
+import { DAYS, interludesFor, PERIODS, toMinutes } from '../../lib/bellSchedule'
+import { DAY_STATE, SLOT_STATE, dayPlan, durationLabel, periodName, slotWindow, sortChronologically } from '../../lib/schoolClock'
+import { formatKey } from '../../lib/schoolTime'
 import { roomShort, subjectShort, subjectTone } from '../../lib/subjects'
 import { Chip, EmptyState, Segmented } from '../ui/primitives'
 
@@ -19,6 +21,11 @@ import { Chip, EmptyState, Segmented } from '../ui/primitives'
 
 function PeriodCard({ slot, day, period, periodDef, mode, liveDay, livePeriod, editable, onClick, showClass }) {
   const p = periodDef || PERIODS.find((x) => x.n === Number(period)) || { label: `P${period}`, start: '', end: '' }
+  /* A grid row is one bell line, but a senior P4 and a junior P4 are not the same
+     forty minutes. A filled cell is therefore timed on its own class's schedule;
+     only an empty cell falls back to the row. */
+  const w = slot ? slotWindow(slot) : null
+  const bell = w && w.onSchedule ? w : p
   const live = liveDay === day && livePeriod === Number(period)
 
   if (!slot) {
@@ -63,9 +70,18 @@ function PeriodCard({ slot, day, period, periodDef, mode, liveDay, livePeriod, e
       data-sub={sub ? 'true' : undefined}
       className="period"
       onClick={() => onClick?.({ day, period: p.n, slot })}
-      aria-label={`${day}, ${p.label}: ${slot.subject} with ${second}${sub ? ' (substitute)' : ''}${slot.room ? ` in ${slot.room}` : ''}`}
+      aria-label={`${day}, ${bell.label}: ${slot.subject} with ${second}${sub ? ' (substitute)' : ''}${slot.room ? ` in ${slot.room}` : ''}`}
     >
-      <span className="period-time">{p.start}–{p.end}</span>
+      <span
+        className="period-time"
+        title={
+          w && w.onSchedule
+            ? `${slot.class_section} sits ${w.label} at ${w.time}${w.durationMinutes === null ? '' : ` (${durationLabel(w.durationMinutes)})`}`
+            : `${slot.class_section} has no ${p.label} bell on its own schedule`
+        }
+      >
+        {bell.start}–{bell.end}
+      </span>
       <span className="period-title" title={String(headline)}>
         {subjectShort(String(headline))}
       </span>
@@ -258,89 +274,92 @@ export function TimetableBoard({
 }
 
 const showSection = (s) => s.class_section && String(s.class_section).length <= 24
-const railNow = (rows, minutes) => (rows.find((r) => toMinutes(r.start) <= minutes && toMinutes(r.end) > minutes)?.start || rows[0].start)
-const railNext = (rows, minutes) => (rows.find((r) => toMinutes(r.start) > minutes)?.start || '23:59')
 
-/** Live Now / Up Next rail shared by the teacher and student overviews. */
-export function LiveRail({ slots = [], now, periods, compact }) {
-  const rows = periods?.length ? periods : PERIODS
-  const minutes = now.getHours() * 60 + now.getMinutes()
-  const dayName = DAYS[(now.getDay() + 6) % 7]
-  const onDay = slots.filter((s) => s.day === dayName)
-
-  const current = onDay.find((s) => {
-    const p = rows.find((r) => r.n === Number(s.period))
-    return p && minutes >= toMinutes(p.start) && minutes < toMinutes(p.end)
-  })
-  const upcoming = onDay
-    .filter((s) => {
-      const p = rows.find((r) => r.n === Number(s.period))
-      return p && toMinutes(p.start) > minutes
-    })
-    .sort((a, b) => toMinutes(rows.find((r) => r.n === Number(a.period))?.start || '00:00') - toMinutes(rows.find((r) => r.n === Number(b.period))?.start || '00:00'))
-    .slice(0, compact ? 2 : 4)
-
-  if (!onDay.length) {
-    return (
-      <div className="card p-4">
-        <p className="text-sm font-semibold t2">No periods scheduled {dayName}.</p>
-        <p className="meta mt-1">The board is empty for this day.</p>
-      </div>
-    )
-  }
+/**
+ * Live Now / Up Next, shared by the teacher and student overviews.
+ *
+ * It used to work out the day, the running bell and the next bell itself, from
+ * whichever list it was handed: `DAYS[(now.getDay() + 6) % 7]` is `undefined` on
+ * a Sunday, "now" fell back to the day's first bell and "next" fell back to
+ * 23:59, so a finished day printed "Between periods — 10:20 am, the next period
+ * is at 11:20 am" beside "Last period of the day." Everything now comes from one
+ * plan (`lib/schoolClock`), whose states are mutually exclusive, and every time
+ * is the one on *this* row's own bell schedule.
+ */
+export function LiveRail({ slots = [], now, periods, rows, plan, holidays = [], days = DAYS, compact }) {
+  const bells = plan ? plan.rows : rows?.length ? rows : periods?.length ? periods : PERIODS
+  const day = plan || dayPlan({ now, rows: bells, days, holidays })
+  /* A holiday or a weekly off still has a weekday, and the board still holds
+     rows for it — but nothing runs, so "3 periods today" would be a promise the
+     calendar has already withdrawn. On a closed day the rail lists nothing. */
+  const mine = day.runs ? sortChronologically((slots || []).filter((s) => s.day === day.dayName), { at: day.dateKey }) : []
+  const live = mine.find((s) => slotStateOf(s, day) === SLOT_STATE.LIVE) || null
+  const upcoming = mine.filter((s) => slotStateOf(s, day) === SLOT_STATE.UPCOMING).slice(0, compact ? 2 : 4)
+  const summary = planSummaryOf(day, mine)
 
   return (
     <div className="grid gap-3 sm:grid-cols-2">
-      {current ? (
-        (() => {
-          const p = rows.find((r) => r.n === Number(current.period))
-          return (
-            <div data-tone={subjectTone(current.subject)} className="card p-4 flex flex-col gap-1.5">
-              <span className="eyebrow" style={{ color: 'var(--tone-ink)' }}>
-                Live now · {p.label}
-              </span>
-              <p className="display text-lg font-extrabold t1 truncate">{current.subject}</p>
-              <p className="text-sm t2 truncate">
-                {current.is_substitution ? current.substitute_teacher_name : current.teacher_name}
-              </p>
-              <div className="flex items-center gap-2 flex-wrap mt-1">
-                <Chip tone="neutral">
-                  {p.start}–{p.end}
-                </Chip>
-                {current.room ? (
-                  <Chip tone="info">
-                    <MapPin size={12} aria-hidden /> {roomShort(current.room)}
-                  </Chip>
-                ) : null}
-                {showSection(current) ? <Chip tone="brand">{current.class_section}</Chip> : null}
-              </div>
-            </div>
-          )
-        })()
-      ) : (
-        <div className="card p-4 flex flex-col gap-1.5">
-          <span className="eyebrow">Live now</span>
-          <p className="display text-lg font-bold t2">Between periods</p>
-          <p className="text-sm t3">
-            {to12h(railNow(rows, minutes))} — the next bell is at {to12h(railNext(rows, minutes))}
-          </p>
-        </div>
-      )}
+      <div data-tone={live ? subjectTone(live.subject) : undefined} className="card p-4 flex flex-col gap-1.5 min-w-0">
+        <span className="eyebrow" style={live ? { color: 'var(--tone-ink)' } : undefined}>
+          {day.state === DAY_STATE.IN_PROGRESS && !live ? 'Live now · free period' : 'Live now'}
+          {day.current ? ` · ${periodName(day.current)}` : ''}
+        </span>
 
-      <div className="card p-4">
-        <span className="eyebrow mb-2 block">Up next</span>
+        {live ? (
+          <>
+            <p className="display text-lg font-extrabold t1 truncate" title={live.subject}>
+              {live.subject}
+            </p>
+            <p className="text-sm t2 truncate">
+              {live.is_substitution ? `${live.substitute_teacher_name} for ${live.teacher_name}` : live.teacher_name}
+            </p>
+            <div className="flex items-center gap-2 flex-wrap mt-1">
+              <Chip tone="neutral" title={`${slotWindow(live).time} · ${durationLabel(slotWindow(live).durationMinutes)}`}>
+                {slotWindow(live).time}
+              </Chip>
+              {day.minutesLeft ? <Chip tone="brand">{durationLabel(day.minutesLeft)} left</Chip> : null}
+              {live.room ? (
+                <Chip tone="info">
+                  <MapPin size={12} aria-hidden /> {roomShort(live.room)}
+                </Chip>
+              ) : null}
+              {showSection(live) ? <Chip tone="brand">{live.class_section}</Chip> : null}
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="display text-lg font-bold t2">{summary.headline}</p>
+            <p className="text-sm t3">{summary.detail}</p>
+          </>
+        )}
+      </div>
+
+      <div className="card p-4 min-w-0">
+        <span className="eyebrow mb-2 block">
+          Up next{mine.length ? ` · ${upcoming.length} still to come of ${mine.length} today` : day.runs ? '' : ` · nothing runs on ${day.dayName}`}
+        </span>
         {upcoming.length === 0 ? (
-          <p className="text-sm t3">Last period of the day.</p>
+          <p className="text-sm t3">{summary.next}</p>
         ) : (
           <ol className="list-none m-0 p-0 space-y-2">
             {upcoming.map((s) => {
-              const p = rows.find((r) => r.n === Number(s.period))
+              const w = slotWindow(s)
               return (
                 <li key={s.id} className="flex items-center gap-2.5 min-w-0">
-                  <span className="num text-2xs t3 w-[46px] shrink-0">{p?.start}</span>
+                  <span className="num text-2xs t3 w-[46px] shrink-0" title={`${w.label} · ${w.time} · ${durationLabel(w.durationMinutes)}`}>
+                    {w.start}
+                  </span>
                   <span className="dot shrink-0" data-tone={subjectTone(s.subject)} />
-                  <span className="text-sm font-semibold t1 truncate">{s.subject}</span>
-                  <span className="meta truncate ml-auto shrink-0">{roomShort(s.room) || s.class_section}</span>
+                  <span className="text-sm font-semibold t1 truncate" title={s.subject}>
+                    {s.subject}
+                  </span>
+                  {s.is_substitution ? <ArrowRightLeft size={12} className="shrink-0 text-[color:var(--color-accent-ink)]" aria-label="you are covering this period" /> : null}
+                  {/* The class is what the reader is walking to; the room is the
+                      detail, and it is in the title either way. */}
+                  <span className="meta truncate shrink-0">{s.class_section}</span>
+                  <span className="meta truncate ml-auto shrink-0 hidden sm:inline" title={roomShort(s.room) || 'No room assigned'}>
+                    {roomShort(s.room) || '—'}
+                  </span>
                 </li>
               )
             })}
@@ -350,6 +369,76 @@ export function LiveRail({ slots = [], now, periods, compact }) {
     </div>
   )
 }
+
+/** Where one of the reader's own rows sits against the clock. */
+function slotStateOf(slot, day) {
+  if (!day.runs || slot.day !== day.dayName) return SLOT_STATE.NOT_TODAY
+  const w = slotWindow(slot)
+  if (w.startMinutes === null) return SLOT_STATE.UPCOMING
+  if (day.minutes >= w.endMinutes) return SLOT_STATE.COMPLETED
+  if (day.minutes >= w.startMinutes) return SLOT_STATE.LIVE
+  return SLOT_STATE.UPCOMING
+}
+
+/**
+ * The three sentences this card may say when nothing of the reader's is running.
+ * Each state has exactly one, so the rail can never claim a next bell that does
+ * not exist and never call a finished day "between periods".
+ */
+function planSummaryOf(day, mine) {
+  const nextDay = day.nextOccurrence && !day.nextOccurrence.today
+    ? `${day.nextOccurrence.dayName} ${formatKey(day.nextOccurrence.dateKey)}`
+    : ''
+  switch (day.state) {
+    case DAY_STATE.HOLIDAY:
+      return {
+        headline: day.holiday?.title || 'School holiday',
+        detail: `${day.dayName} ${formatKey(day.dateKey)} is a school holiday — no period runs${nextDay ? `, and the next school day is ${nextDay}` : ''}.`,
+        next: `Nothing runs on ${day.dayName}. ${nextDay ? `The next school day is ${nextDay}.` : ''}`.trim(),
+      }
+    case DAY_STATE.WEEKLY_OFF:
+      return {
+        headline: `${day.dayName} is not a school day`,
+        detail: nextDay ? `The school runs again on ${nextDay}, first bell at ${day.first?.start || '—'}.` : 'No further school day is configured.',
+        next: nextDay ? `Your next period is on ${nextDay}.` : 'No further school day is configured.',
+      }
+    case DAY_STATE.NO_SCHEDULE:
+      return {
+        headline: 'No bell schedule',
+        detail: `${day.dayName} has no periods configured, so there is nothing to be in or between.`,
+        next: 'No bell schedule is configured for these classes.',
+      }
+    case DAY_STATE.BEFORE_SCHOOL:
+      return {
+        headline: 'Before the first bell',
+        detail: `${day.dayName} starts at ${day.first?.start || '—'} (${periodName(day.first)})${
+          day.nextOccurrence ? ` — in ${durationLabel(day.nextOccurrence.startsIn)}` : ''
+        }${mine.length ? `. You have ${mine.length} period${mine.length === 1 ? '' : 's'} today, the first at ${slotWindow(mine[0]).start}.` : '.'}`,
+        next: mine.length ? `Your first period is at ${slotWindow(mine[0]).start} (${slotWindow(mine[0]).label}).` : 'You have no period today.',
+      }
+    case DAY_STATE.BETWEEN_PERIODS:
+      return {
+        headline: day.interlude ? day.interlude.label : 'Between periods',
+        detail: `${day.previousToday ? `${periodName(day.previousToday)} ended at ${day.previousToday.end}` : 'No bell has rung yet'}${
+          day.nextToday ? ` · ${periodName(day.nextToday)} starts at ${day.nextToday.start} (in ${durationLabel(toMinutes(day.nextToday.start) - day.minutes)})` : ''
+        }${mine.length && !upcomingOf(mine, day).length ? '. Nothing of yours is left today.' : '.'}`,
+        next: upcomingOf(mine, day).length
+          ? ''
+          : mine.length
+            ? 'That was your last period today.'
+            : 'You have no period today.',
+      }
+    case DAY_STATE.AFTER_SCHOOL:
+    default:
+      return {
+        headline: mine.length ? 'Nothing left today' : 'No periods today',
+        detail: `${day.dayName} finished at ${day.last?.end || '—'}${nextDay ? ` · the next school day is ${nextDay}` : ''}.`,
+        next: mine.length ? `That was the last bell of ${day.dayName}${nextDay ? ` — you are back on ${nextDay}` : ''}.` : `You have no period on ${day.dayName}.`,
+      }
+  }
+}
+
+const upcomingOf = (mine, day) => mine.filter((s) => slotStateOf(s, day) === SLOT_STATE.UPCOMING)
 
 /** Legend explaining the colour coding and the substitute marker. */
 export function BoardLegend({ subjects = [], className }) {

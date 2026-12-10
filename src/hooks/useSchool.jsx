@@ -21,7 +21,11 @@ export function SchoolProvider({ children }) {
   return <SchoolContext.Provider value={school}>{children}</SchoolContext.Provider>
 }
 
-export const useSchoolData = () => useContext(SchoolContext) || useSchool({ withStudents: true })
+/* Outside the admin section there is no provider, so the shell's search palette
+   used to start a second load of the whole school — student directory included —
+   for a teacher or a student who may see neither. Without `withStudents` the
+   fallback loads only what the signed-in role is allowed to read. */
+export const useSchoolData = () => useContext(SchoolContext) || useSchool()
 
 /** Loads everything a portal needs, and stays live with the demo store. */
 export function useSchool({ withStudents = false } = {}) {
@@ -42,6 +46,8 @@ export function useSchool({ withStudents = false } = {}) {
     absences: [],
     enrollments: [],
     schedules: [],
+    substitutions: [],
+    holidays: [],
     audit: [],
     settings: null,
   })
@@ -53,29 +59,45 @@ export function useSchool({ withStudents = false } = {}) {
          has to exist before the first of them runs — otherwise a cold load with
          no cached seed reads an empty school and never asks again. */
       await db.ready()
-      const [slots, teachers, admins, sections, sessions, codes, absences, settings, schedules] = await Promise.all([
-        db.listSlots(),
-        db.teachers(),
-        db.listAdmins(),
+      const role = profile?.role || null
+      const isAdmin = role === 'admin'
+      const isTeacher = role === 'teacher'
+      /* One load per role, and each role asks only for what it may see. A teacher
+         reads their own periods and the covers assigned to them; the staff
+         directory, the class access codes and the whole-school absence register
+         are the office's, and the demo store used to hand all three to any
+         signed-in teacher because nothing asked. Bell schedules, sections,
+         settings and holidays are structural: everyone needs them to read a
+         timetable correctly. */
+      const [slots, teachers, admins, sections, sessions, codes, absences, settings, schedules, holidays] = await Promise.all([
+        isTeacher ? db.mySlots(profile) : db.listSlots(),
+        isAdmin || role === 'student' ? db.teachers() : Promise.resolve([]),
+        isAdmin ? db.listAdmins() : Promise.resolve([]),
         db.listSections(true),
-        db.listSessions(),
-        db.listClassCodes(),
-        db.listAbsences(todayKey),
+        isAdmin ? db.listSessions() : Promise.resolve([]),
+        isAdmin ? db.listClassCodes() : Promise.resolve([]),
+        isAdmin ? db.listAbsences(todayKey) : Promise.resolve([]),
         db.getSettings(),
         db.listSchedules(),
+        db.listHolidays(),
       ])
-      const [studentDirectory, audit, enrollments] = await Promise.all([
-        withStudents || profile?.role === 'admin' ? db.listStudentDirectory() : Promise.resolve([]),
-        profile?.role === 'admin' ? db.listAudit(AUDIT_PREVIEW_LIMIT) : Promise.resolve([]),
-        profile?.role === 'student' ? db.listEnrollments(profile.id) : Promise.resolve([]),
+      const [studentDirectory, audit, enrollments, substitutions] = await Promise.all([
+        isAdmin ? db.listStudentDirectory() : Promise.resolve([]),
+        isAdmin ? db.listAudit(AUDIT_PREVIEW_LIMIT) : Promise.resolve([]),
+        role === 'student' ? db.listEnrollments(profile.id) : Promise.resolve([]),
+        isTeacher ? db.listSubstitutions({ substituteId: profile?.id }) : Promise.resolve([]),
       ])
-      setData({ slots, teachers, admins, studentDirectory, sections, sessions, codes, absences, settings, schedules, audit, enrollments })
+      setData({ slots, teachers, admins, studentDirectory, sections, sessions, codes, absences, settings, schedules, substitutions, holidays, audit, enrollments })
     } catch (err) {
       pushToast({ tone: 'error', title: 'Could not read school data', message: err.message })
     } finally {
       setLoading(false)
     }
-  }, [pushToast, withStudents, profile?.role, profile?.id, todayKey])
+    // `profile` is read whole by `db.mySlots`, so the fields that decide what it
+    // returns are the dependencies: a new object with the same identity must not
+    // start another load.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pushToast, withStudents, demoOn, profile?.id, profile?.role, profile?.full_name, todayKey])
 
   useEffect(() => {
     reload()

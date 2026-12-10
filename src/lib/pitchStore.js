@@ -13,7 +13,7 @@ import { allRooms, assignMentors, buildSections, buildTeachers, PRE_PRIMARY } fr
  * Demo data lives in localStorage and can never reach a school database.
  */
 
-const SEED_VERSION = 8
+const SEED_VERSION = 9
 const STORAGE_KEY = `chronocampus.demo.v${SEED_VERSION}`
 const MAX_PERIODS_PER_DAY = 9 // juniors sit nine periods including the zero period
 
@@ -361,14 +361,17 @@ function buildDemoRegister(slots, today) {
         id: 'sub-1',
         slot_id: first.id,
         absent_teacher_id: onLeave.id,
+        absent_teacher_name: onLeave.full_name,
         substitute_teacher_id: sub.id,
         substitute_teacher_name: sub.full_name,
         day: first.day,
         period: first.period,
         class_section: first.class_section,
         subject: first.subject,
+        room: first.room || '',
         reason: 'Casual leave',
         status: 'assigned',
+        assigned_by: 'adm-01',
         assigned_at: new Date().toISOString(),
         seeded: true,
       })
@@ -395,6 +398,12 @@ function buildDemoRegister(slots, today) {
         body: first
           ? `${onLeave.full_name} is on casual leave. You are assigned for ${first.subject} in ${first.room}.`
           : `${onLeave.full_name} is on casual leave today.`,
+        link: '/teacher/substitutions',
+        /* The panel cannot parse a title to find out whether the cover is still
+           ahead, so the record it refers to travels with the notice. */
+        payload: first
+          ? { slot_id: first.id, day: first.day, period: first.period, class_section: first.class_section, status: 'assigned', link: '/teacher/substitutions' }
+          : { status: 'assigned', link: '/teacher/substitutions' },
         at: new Date(Date.now() - 3600_000).toISOString(),
         seeded: true,
       },
@@ -402,6 +411,7 @@ function buildDemoRegister(slots, today) {
         id: 'ntf-2',
         audience: 'admin',
         kind: 'absence',
+        link: '/admin/substitutes',
         title: `${uncovered} ${uncovered === 1 ? 'period needs' : 'periods need'} cover on ${dayName}`,
         body: `${absences.length} staff are recorded out today and ${uncovered} of their periods have no substitute yet.`,
         at: new Date(Date.now() - 7200_000).toISOString(),
@@ -411,6 +421,7 @@ function buildDemoRegister(slots, today) {
         id: 'ntf-3',
         audience: 'admin',
         kind: 'enrollment',
+        link: '/admin/students',
         title: '1 student has not verified a class',
         body: 'Gurpreet Singh Sandhu signed in but has no active enrollment for 2026–27.',
         at: new Date(Date.now() - 9000_000).toISOString(),
@@ -420,6 +431,7 @@ function buildDemoRegister(slots, today) {
         id: 'ntf-4',
         audience: 'student',
         kind: 'homework',
+        link: '/student/homework',
         title: 'Homework updated for 11-A Science',
         body: 'Physics — derive the projectile range formula before the next period.',
         at: new Date(Date.now() - 9000_000).toISOString(),

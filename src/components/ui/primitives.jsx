@@ -1043,11 +1043,18 @@ export function SectionTitle({ eyebrow, title, sub, right, className }) {
   )
 }
 
-export function Stat({ label, value, sub, tone = 'brand', trend, icon: Icon, className }) {
+/**
+ * A headline figure. `sub` is the short supporting line and `hint` the
+ * definition of what was counted — a number on a dashboard is a claim, and the
+ * claim needs its denominator reachable. Both live in `title` on every viewport
+ * and the hint is printed from `sm` up, where a two-column phone grid leaves too
+ * little room for it.
+ */
+export function Stat({ label, value, sub, hint, title, tone = 'brand', trend, icon: Icon, className }) {
   const up = typeof trend === 'number' && trend > 0
   const down = typeof trend === 'number' && trend < 0
   return (
-    <div data-tone={tone} className={cx('card p-4 flex flex-col gap-2 min-w-0', className)}>
+    <div data-tone={tone} title={title || [sub, hint].filter(Boolean).join(' · ') || undefined} className={cx('card p-4 flex flex-col gap-2 min-w-0', className)}>
       <div className="flex items-start justify-between gap-2 min-w-0">
         <p className="field-label mb-0 min-w-0 flex-1">{label}</p>
         {Icon ? (
@@ -1061,16 +1068,27 @@ export function Stat({ label, value, sub, tone = 'brand', trend, icon: Icon, cla
       </p>
       {/* Two columns on a phone leaves roughly 170px per card; the supporting line
           turns into a truncated fragment there, so it waits for a wider band. */}
-      <div className="hidden sm:flex items-center gap-2 flex-wrap min-h-[18px]">
-        {typeof trend === 'number' ? (
-          <span
-            className={cx('text-2xs font-bold', up && 'text-[color:var(--color-success-ink)]', down && 'text-[color:var(--color-danger-ink)]')}
-            data-tone={up ? 'success' : down ? 'danger' : 'neutral'}
-          >
-            {up ? '▲' : down ? '▼' : '■'} {Math.abs(trend)}%
+      <div className="hidden sm:flex flex-col gap-1 min-h-[18px]">
+        <div className="flex items-center gap-2 flex-wrap min-w-0">
+          {typeof trend === 'number' ? (
+            <span
+              className={cx('text-2xs font-bold', up && 'text-[color:var(--color-success-ink)]', down && 'text-[color:var(--color-danger-ink)]')}
+              data-tone={up ? 'success' : down ? 'danger' : 'neutral'}
+            >
+              {up ? '▲' : down ? '▼' : '■'} {Math.abs(trend)}%
+            </span>
+          ) : null}
+          {sub ? (
+            <span className="meta truncate" title={sub}>
+              {sub}
+            </span>
+          ) : null}
+        </div>
+        {hint ? (
+          <span className="text-2xs t3 leading-snug" title={hint}>
+            {hint}
           </span>
         ) : null}
-        {sub ? <span className="meta truncate">{sub}</span> : null}
       </div>
     </div>
   )

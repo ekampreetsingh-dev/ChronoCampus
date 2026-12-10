@@ -22,6 +22,7 @@ import {
   Users,
 } from 'lucide-react'
 import { db } from '../../lib/supabase'
+import { slotsForTeacher } from '../../lib/teacherStats'
 import { useApp } from '../../context/AppContext'
 import { useSchoolData } from '../../hooks/useSchool'
 import { roomShort } from '../../lib/subjects'
@@ -110,20 +111,16 @@ export default function CommandPalette({ onClose }) {
     }
   }, [catalog])
 
-  const teaches = useCallback(
-    (slot) =>
-      String(slot.teacher_id) === String(profile?.id) ||
-      (Boolean(profile?.full_name) && slot.teacher_name === profile.full_name),
-    [profile],
-  )
-
+  /* Search must not widen what the signed-in person may see: a teacher gets their
+     own rows through the same matcher the teacher pages use, so the palette can
+     never list a colleague's period that the portal itself hides. */
   const ownSlots = useMemo(() => {
     const all = school.slots || []
     if (isAdmin) return all
-    if (isTeacher) return all.filter((s) => teaches(s) || (s.is_substitution && s.substitute_teacher_name === profile?.full_name))
+    if (isTeacher) return slotsForTeacher(all, profile)
     if (role === 'student') return all.filter((s) => myClass && s.class_section === myClass)
     return []
-  }, [school.slots, isAdmin, isTeacher, role, teaches, myClass, profile?.full_name])
+  }, [school.slots, isAdmin, isTeacher, role, profile, myClass])
 
   const sources = useMemo(() => {
     const seen = new Set()

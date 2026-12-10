@@ -143,10 +143,12 @@ function Sidebar({ role, collapsed, onToggle, onNavigate, mobile }) {
 
 function Topbar({ role, onOpenMenu, onOpenSearch, onOpenPalette }) {
   const { pathname } = useLocation()
-  const { profile, theme, toggleTheme, demoOn } = useApp()
+  const { profile, theme, toggleTheme, demoOn, signOut } = useApp()
   const navigate = useNavigate()
   const [notices, setNotices] = useState(false)
-  const { unread } = useNotifications(role, { enabled: demoOn || true })
+  /* One feed for the badge and one for the panel would leave the count showing
+     notices the panel had just marked read, so the panel reports back. */
+  const { unread, reload } = useNotifications(role)
   const crumb = useMemo(() => findCrumb(role, pathname), [role, pathname])
 
   return (
@@ -185,7 +187,7 @@ function Topbar({ role, onOpenMenu, onOpenSearch, onOpenPalette }) {
             {unread > 9 ? '9+' : unread}
           </span>
         ) : null}
-        {notices ? <NotificationPanel role={role} onClose={() => setNotices(false)} /> : null}
+        {notices ? <NotificationPanel role={role} onClose={() => setNotices(false)} onCountChange={reload} /> : null}
       </div>
 
       <IconButton
@@ -245,7 +247,10 @@ function Topbar({ role, onOpenMenu, onOpenSearch, onOpenPalette }) {
               danger
               onClick={async () => {
                 close()
-                await db.signOut()
+                /* The sidebar signs out through the context; doing it here with a
+                   bare db call left the session in memory, so a back navigation
+                   could still render the portal. One path for both. */
+                await signOut()
                 navigate('/login', { replace: true })
               }}
             >

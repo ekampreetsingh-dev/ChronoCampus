@@ -1,7 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { db, ENABLE_PITCH_MODE, isSupabaseConfigured } from '../lib/supabase'
-import { DAYS, dayIndex, isSchoolDay, lastEnd, firstStart, nowInTimezone, periodsFor, toMinutes } from '../lib/bellSchedule'
+import { DAYS, dayIndex, isSchoolDay, nowInTimezone, periodsFor, toMinutes } from '../lib/bellSchedule'
 import { WEEKDAY_NAMES, dateKeyOf, schoolDayFrom } from '../lib/schoolTime'
+import { holidayOn } from '../lib/calendar'
+import { nextSchoolDayKey } from '../lib/schoolClock'
 
 const AppContext = createContext(null)
 
@@ -14,50 +16,99 @@ const DEMO_EMAILS = {
   student: 'gurpreet.sandhu@student.chronocampus.edu.in',
 }
 
-function seedSimClock() {
-  /* The simulated day has to be a day the school actually runs, and it has to be
-     the same day the demo register is written against — one helper decides both,
-     so a Sunday demo never labels Saturday's board as "today". */
-  const base = schoolDayFrom(nowInTimezone(), DAYS).date
-  base.setHours(8, 0, 0, 0)
-  return { date: base, offsetMinutes: 0 }
+/**
+ * The first day the school actually runs on or after `at` — a configured weekday
+ * that is not a holiday. Both the demo clock and the demo register start from
+ * this, so a demo opened on a Sunday or on Christmas does not present a day on
+ * which no period can possibly run.
+ */
+export function firstSchoolDay(at = nowInTimezone(), { days = DAYS, holidays = [] } = {}) {
+  const base = schoolDayFrom(at, days).date
+  if (!holidayOn(holidays, dateKeyOf(base))) return base
+  const next = nextSchoolDayKey(dateKeyOf(base), { days, holidays })
+  if (!next) return base
+  const [y, m, d] = next.split('-').map(Number)
+  const out = new Date(base)
+  out.setFullYear(y, m - 1, d)
+  return out
+}
+
+const startOfBell = (date, bell) => {
+  const [h, m] = String(bell.start).split(':').map(Number)
+  const out = new Date(date)
+  out.setHours(h || 0, m || 0, 0, 0)
+  return out
 }
 
 /**
- * The school's clock. Inside configured hours it is the real time in the school's
- * timezone; in the demo environment outside hours it plays a school day so the
- * live rail is always demonstrable — and is labelled as simulated wherever shown.
+ * The school's clock — the single time source every dashboard, rail and status
+ * label reads. Inside configured hours on a working day that is not a holiday it
+ * is the real time in the school's timezone; in the demo environment outside
+ * those hours it plays a school day so a live rail is always demonstrable, and it
+ * is labelled as simulated wherever it is shown.
  */
-function useChronoClock(demoOn, section) {
-  const sim = useRef(seedSimClock())
+function useChronoClock(demoOn, section, holidays = []) {
+  const sim = useRef(null)
+  /** Set when the operator has jumped the clock, so the next tick does not
+      immediately overwrite the jump with the real time. */
+  const pinned = useRef(false)
   const [now, setNow] = useState(() => nowInTimezone())
   const [simulating, setSimulating] = useState(false)
 
-  const periods = periodsFor(section)
+  /* Holidays arrive with the school settings, so the seed is (re)built once they
+     are known rather than guessed on the very first render. */
+  const holidaysKey = holidays.map((h) => `${h.date}:${h.ends_on || ''}:${h.kind}`).join('|')
+  useEffect(() => {
+    const seeded = startOfBell(firstSchoolDay(nowInTimezone(), { holidays }), { start: '08:00' })
+    if (!sim.current) sim.current = { date: seeded, offsetMinutes: 0 }
+  }, [holidaysKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const tick = () => {
       const real = nowInTimezone()
       const mins = real.getHours() * 60 + real.getMinutes()
-      const insideSchool = isSchoolDay(real) && mins >= toMinutes(periods[0].start) && mins < toMinutes(periods[periods.length - 1].end)
+      const periods = periodsFor(section)
+      const firstBell = periods[0]
+      const lastBell = periods[periods.length - 1]
+      /* A holiday is a closed day whatever the weekday says: opening the demo on
+         Diwali and then showing a live period would contradict the calendar the
+         office published. */
+      const insideSchool =
+        isSchoolDay(real) && !holidayOn(holidays, dateKeyOf(real)) && mins >= toMinutes(firstBell.start) && mins < toMinutes(lastBell.end)
 
-      if (demoOn && !insideSchool) {
-        sim.current.offsetMinutes += SIM_MINUTES_PER_SECOND
-        const d = new Date(sim.current.date.getTime() + sim.current.offsetMinutes * 60000)
-        if (d.getHours() * 60 + d.getMinutes() >= toMinutes(periods[periods.length - 1].end)) sim.current.offsetMinutes = 0
-        setSimulating(true)
-        setNow(d)
-      } else {
+      if (!demoOn || (insideSchool && !pinned.current)) {
         setSimulating(false)
         setNow(real)
+        return
       }
+
+      if (!sim.current) sim.current = { date: startOfBell(firstSchoolDay(real, { holidays }), firstBell), offsetMinutes: 0 }
+      sim.current.offsetMinutes += SIM_MINUTES_PER_SECOND
+      let d = new Date(sim.current.date.getTime() + sim.current.offsetMinutes * 60000)
+
+      if (d.getHours() * 60 + d.getMinutes() >= toMinutes(lastBell.end)) {
+        /* Rolling the offset back to zero replayed the same date, so the demo
+           clock jumped from "day finished" straight back to 08:00 on a day it had
+           already run — and the rail announced the next school day as today.
+           Move on to the next day the school actually runs instead. */
+        const rolled = startOfBell(firstSchoolDay(new Date(d.getTime() + 24 * 3600 * 1000), { holidays }), firstBell)
+        sim.current = { date: rolled, offsetMinutes: 0 }
+        pinned.current = false
+        d = rolled
+      }
+      setSimulating(true)
+      setNow(d)
     }
     tick()
     const id = setInterval(tick, 1000)
     return () => clearInterval(id)
-  }, [demoOn, section])
+    /* `periods` is derived inside the tick so the interval is not rebuilt every
+       render; only the inputs that change what the tick computes are listed. */
+  }, [demoOn, section, holidaysKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** Move the demo clock to a moment inside a period, and hold it there. */
   const jumpTo = useCallback((day, periodNumber) => {
+    const periods = periodsFor(section)
     const p = periods.find((x) => x.n === Number(periodNumber)) || periods[0]
     const target = nowInTimezone()
     const di = DAYS.indexOf(day)
@@ -65,8 +116,14 @@ function useChronoClock(demoOn, section) {
     target.setDate(target.getDate() + ((di - currentDi + 7) % 7 || (di <= currentDi ? 7 : 0)))
     const [h, m] = p.start.split(':').map(Number)
     target.setHours(h, m + 3, 0, 0)
+    /* Moving only the ref left the visible clock where it was until the next
+       tick — and when the real time was inside school hours the tick overwrote
+       the jump entirely, so the control did nothing. Pin it and show it now. */
     sim.current = { date: target, offsetMinutes: 0 }
-  }, [])
+    pinned.current = true
+    setSimulating(true)
+    setNow(target)
+  }, [section])
 
   return { now, simulating, jumpTo }
 }
@@ -76,6 +133,10 @@ export function AppProvider({ children }) {
   const [booting, setBooting] = useState(true)
   const [demoOn, setDemoOn] = useState(() => ENABLE_PITCH_MODE && !isSupabaseConfigured)
   const [settings, setSettings] = useState(null)
+  /* The school calendar, so the clock knows a published holiday is a closed day.
+     Loaded next to the settings it belongs to; a failure leaves the calendar
+     empty and the clock falls back to the configured weekdays. */
+  const [holidays, setHolidays] = useState([])
   const [toasts, setToasts] = useState([])
   const [theme, setTheme] = useState(() =>
     typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light',
@@ -119,6 +180,20 @@ export function AppProvider({ children }) {
     db.setDemoMode(demoOn)
   }, [demoOn])
 
+  useEffect(() => {
+    let alive = true
+    db.listHolidays()
+      .then((rows) => {
+        if (alive) setHolidays(Array.isArray(rows) ? rows : [])
+      })
+      .catch(() => {
+        if (alive) setHolidays([])
+      })
+    return () => {
+      alive = false
+    }
+  }, [demoOn, session.user?.id])
+
   const load = useCallback(async () => {
     const [s] = await Promise.all([db.getSession(), db.applySchedule().then((x) => x && setSettings(x))])
     setSession(s)
@@ -157,7 +232,7 @@ export function AppProvider({ children }) {
     }
   }, [session.access])
 
-  const { now, simulating, jumpTo } = useChronoClock(demoOn, session.profile?.class_section)
+  const { now, simulating, jumpTo } = useChronoClock(demoOn, session.profile?.class_section, holidays)
 
   const pushToast = useCallback((toast) => {
     const id = ++toastId.current
@@ -207,6 +282,9 @@ export function AppProvider({ children }) {
       demoOn,
       setDemoOn,
       liveAvailable: isSupabaseConfigured,
+      /** The published school calendar — a holiday closes the school whatever
+          the configured weekdays say. */
+      holidays,
       toasts,
       pushToast,
       dismissToast,
@@ -223,8 +301,12 @@ export function AppProvider({ children }) {
       jumpDemoTime: jumpTo,
       /** The weekday the school clock is really on, working day or not. */
       dayName: WEEKDAY_NAMES[now.getDay()],
-      /** True when that weekday is one of the school's configured working days. */
-      isWorkingDay: DAYS.includes(WEEKDAY_NAMES[now.getDay()]),
+      /**
+       * True when the school is open on this day: the weekday is one of the
+       * configured working days *and* the office has not published a holiday for
+       * it. The weekday alone let Diwali or Christmas read as a teaching day.
+       */
+      isWorkingDay: DAYS.includes(WEEKDAY_NAMES[now.getDay()]) && !holidayOn(holidays, dateKeyOf(now)),
       /** `YYYY-MM-DD` for the school's current day — the key attendance is filed under. */
       todayKey: dateKeyOf(now),
       /* Kept for the screens that filter the board by day: it clamps a
@@ -232,7 +314,7 @@ export function AppProvider({ children }) {
          mislabel the day read `dayName` instead. */
       todayName: DAYS[Math.min(dayIndex(now), DAYS.length - 1)],
     }),
-    [session, booting, settings, demoOn, toasts, pushToast, dismissToast, setProfile, signInAs, signOut, refreshSession, theme, toggleTheme, motion, toggleMotion, now, simulating, jumpTo],
+    [session, booting, settings, holidays, demoOn, toasts, pushToast, dismissToast, setProfile, signInAs, signOut, refreshSession, theme, toggleTheme, motion, toggleMotion, now, simulating, jumpTo],
   )
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
