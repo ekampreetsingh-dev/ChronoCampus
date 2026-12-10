@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { memo, useEffect, useMemo, useState } from 'react'
 import { Outlet, useNavigate } from 'react-router-dom'
 import {
   Activity,
@@ -9,7 +9,9 @@ import {
   Building2,
   CalendarClock,
   CalendarDays,
+  CalendarX2,
   CheckCircle2,
+  CircleDashed,
   Clock,
   Download,
   History,
@@ -19,10 +21,12 @@ import {
   ScanLine,
   School,
   Settings as SettingsIcon,
+  ShieldAlert,
   Sparkles,
   Sun,
   TrendingUp,
   UserCheck,
+  UserX2,
   Users,
   Users2,
 } from 'lucide-react'
@@ -34,15 +38,31 @@ import {
   DAYS,
   PERIODS,
   currentPeriodIndex,
-  dayIndex,
+  nowInTimezone,
   periodAt,
   periodRows,
   periodsFor,
   weekCapacity,
 } from '../../lib/bellSchedule'
-import { auditConflicts, normPeriod } from '../../lib/conflicts'
+import { normPeriod } from '../../lib/conflicts'
 import { allSubjects, roomShort } from '../../lib/subjects'
-import { AreaLine, ChartCard, DonutChart, ProgressBar } from '../../components/ui/charts'
+import { ATTENDANCE, STATE_META, attendanceRates, buildRegister, outTeacherIds, registerHeadline, registerSlices } from '../../lib/attendance'
+import { boardStaff, dailyCoverage, prioritiseToday, weeklyActivity, weeklyTimetable } from '../../lib/timetableStats'
+import { calendarSummary, kindMeta, upcomingEvents } from '../../lib/calendar'
+import {
+  addDaysToKey,
+  dateKeyInZone,
+  formatCount,
+  formatDateTimeInZone,
+  formatDayMonth,
+  formatKey,
+  formatTimeInZone,
+  parseDateKey,
+  relativeLabel,
+  schoolDayFrom,
+  zoneLabel,
+} from '../../lib/schoolTime'
+import { AreaLine, BarChart, ChartCard, DonutChart, ProgressBar } from '../../components/ui/charts'
 import TimetableBoard, { BoardLegend, LiveRail } from '../../components/timetable/Board'
 import SlotEditor from '../../components/SlotEditor'
 import BoardTools from '../../components/BoardTools'
@@ -59,7 +79,6 @@ import {
   Modal,
   PageHeader,
   SearchSelect,
-  SectionTitle,
   Segmented,
   Select,
   Skeleton,
@@ -123,66 +142,216 @@ export function AdminOverview() {
     audit,
     loading,
     activeSession,
+    settings,
+    todayKey,
+    auditLimit,
   } = useSchoolData()
-  const { now, todayName, profile } = useApp()
+  const { now, dayName, isWorkingDay, profile, simulating } = useApp()
   const navigate = useNavigate()
+  const timezone = settings?.timezone || 'Asia/Kolkata'
   const livePeriod = currentPeriodIndex(now)
+  /* The zero period's own label is "0", which reads as a count inside a sentence. */
+  const liveBell = livePeriod >= 0 ? periodAt(livePeriod) : null
+  const liveLabel = liveBell ? `${liveBell.label === '0' ? 'Zero period' : liveBell.label} (${liveBell.start}–${liveBell.end})` : ''
+  const booting = loading && !slots.length && !teachers.length
 
   const [calendar, setCalendar] = useState([])
   useEffect(() => {
     let alive = true
     db.listCalendar()
-      .then((rows) => alive && setCalendar(rows))
+      .then((rows) => alive && setCalendar(Array.isArray(rows) ? rows : []))
       .catch(() => alive && setCalendar([]))
     return () => {
       alive = false
     }
   }, [])
 
-  const active = sections.filter((s) => s.is_active)
-  const today = slots.filter((s) => s.day === todayName)
-  const absentIds = new Set(absences.map((a) => String(a.teacher_id)))
-  // A bell today whose teacher is marked absent and nobody has covered yet.
-  const uncovered = today.filter((s) => absentIds.has(String(s.teacher_id)) && !s.is_substitution)
-  const unverified = studentDirectory.filter((s) => !s.class_section)
-  const unstarted = active.filter((s) => !slots.some((x) => x.class_section === s.name))
-  const classesRunning = new Set(active.map((s) => String(s.grade))).size
-  // Each class is measured against its own bell schedule, so completion means what it says.
-  const cells = active.reduce((n, s) => n + weekCapacity(periodsFor(s.name)), 0)
-  const filledPct = cells ? Math.round((slots.length / cells) * 100) : 0
-  const recentCount = (audit || []).length
-  const presentCount = Math.max(0, teachers.length - absences.length)
+  const active = useMemo(() => sections.filter((s) => s.is_active), [sections])
 
-  /* Weekly activity from two real sources: bells placed on the board, and
-     privileged changes recorded in the audit log, both grouped by weekday. */
-  const week = useMemo(() => {
-    const placed = DAYS.map((d) => slots.filter((s) => s.day === d).length)
-    const logged = DAYS.map(() => 0)
-    for (const a of audit || []) {
-      const di = dayIndex(new Date(a.at))
-      if (di >= 0 && di < DAYS.length) logged[di] += 1
+  /* ------------------------------------------------------- A. weekly board --
+     Completion is a statement about the whole master timetable: every period the
+     active sections sit across the configured working days. Its denominator is
+     carried with it so the percentage can never be read against today's numbers. */
+  const weekly = useMemo(() => weeklyTimetable({ slots, sections }), [slots, sections])
+  const staff = useMemo(() => boardStaff(slots, teachers), [slots, teachers])
+
+  /* ------------------------------------------------------- the day's register
+     Built only from records the school wrote. A teacher with no record is
+     "not marked" — never present, because nothing says they are. */
+  const periodsTodayByTeacher = useMemo(() => {
+    const map = new Map()
+    for (const s of slots) {
+      if (s.day !== dayName || !s.teacher_id) continue
+      const id = String(s.teacher_id)
+      map.set(id, (map.get(id) || 0) + 1)
     }
-    return { placed, logged }
-  }, [slots, audit])
+    return map
+  }, [slots, dayName])
 
-  const upcoming = useMemo(() => {
-    const start = new Date(now)
-    start.setHours(0, 0, 0, 0)
-    return calendar
-      .filter((e) => e.date && new Date(e.date) >= start)
-      .slice(0, 6)
-  }, [calendar, now])
+  const register = useMemo(
+    () => buildRegister({ teachers, absences, dateKey: todayKey, dayName, periodsToday: periodsTodayByTeacher }),
+    [teachers, absences, todayKey, dayName, periodsTodayByTeacher],
+  )
+  const rates = useMemo(() => attendanceRates(register), [register])
 
-  const absentTeachers = absences
-    .map((a) => ({ id: a.teacher_id, reason: a.reason, teacher: teachers.find((t) => String(t.id) === String(a.teacher_id)) }))
-    .filter((x) => x.teacher)
+  /* --------------------------------------------------- B. today's coverage --
+     Only the periods scheduled on the day the school is on, and only cover that
+     the records support: a period is covered when a teacher who is not recorded
+     out holds it, or a substitute has been assigned to it. */
+  const today = useMemo(() => {
+    const out = outTeacherIds(register)
+    const recorded = new Set(register.rows.filter((r) => r.source !== 'none').map((r) => r.id))
+    return dailyCoverage({ slots, sections, dayName, outIds: out, recordedIds: recorded })
+  }, [slots, sections, dayName, register])
+  const outIds = useMemo(() => outTeacherIds(register), [register])
+
+  /* Two different measures over two different ranges, kept apart on purpose:
+     periods per weekday of the working week, and audit rows per calendar date in
+     the school's timezone over a rolling window. */
+  const activity = useMemo(
+    () =>
+      weeklyActivity({
+        slots,
+        sections,
+        audit: audit || [],
+        tz: timezone,
+        windowDays: 7,
+        now: nowInTimezone(),
+        auditCap: auditLimit || 0,
+      }),
+    [slots, sections, audit, timezone, auditLimit],
+  )
+
+  const upcoming = useMemo(() => upcomingEvents(calendar, { todayKey, limit: 5 }), [calendar, todayKey])
+  const calendarTotals = useMemo(() => calendarSummary(calendar, { todayKey }), [calendar, todayKey])
+
+  const auditRows = useMemo(() => {
+    const byId = new Map((teachers || []).map((t) => [String(t.id), t.full_name]))
+    for (const a of admins || []) byId.set(String(a.id), a.full_name)
+    for (const s of sections || []) if (s.mentor_teacher_id && s.mentor_teacher_name) byId.set(String(s.mentor_teacher_id), s.mentor_teacher_name)
+    return (audit || [])
+      .filter((row) => row && row.at)
+      .slice()
+      .sort((a, b) => String(b.at).localeCompare(String(a.at)))
+      .map((row) => ({
+        ...row,
+        actor: byId.get(String(row.actor_id)) || (row.actor_role === 'system' || !row.actor_id ? 'System' : 'Unregistered actor'),
+        role: row.actor_role || 'system',
+        when: relativeLabel(row.at),
+        clock: `${formatDayMonth(row.at, timezone)} · ${formatTimeInZone(row.at, timezone)}`,
+        full: formatDateTimeInZone(row.at, timezone),
+        sameDay: dateKeyInZone(row.at, timezone) === dateKeyInZone(new Date(), timezone),
+      }))
+  }, [audit, teachers, admins, sections, timezone])
+
+  const unverified = studentDirectory.filter((s) => !s.class_section)
+  const activeCodes = codes.filter((c) => c.status === 'active').length
+  const noMentor = active.filter((s) => !s.mentor_teacher_id).length
+  /* Where the empty-state points on a day the school does not run. */
+  const nextWorking = useMemo(() => {
+    const next = schoolDayFrom(parseDateKey(addDaysToKey(todayKey, 1)) || new Date(), DAYS)
+    const row = weekly.byDay.find((d) => d.day === next.dayName)
+    return { ...next, assigned: row ? row.assigned : 0, expected: row ? row.expected : 0 }
+  }, [todayKey, weekly])
+
+  /* ------------------------------------------------------------- the alerts --
+     Every entry is an open item counted from live records, so resolving the
+     underlying problem removes it from the board — nothing here is remembered
+     after it has been fixed. */
+  const alerts = useMemo(() => {
+    const list = []
+    if (conflicts.length)
+      list.push({
+        id: 'conflicts',
+        tone: 'danger',
+        icon: AlertTriangle,
+        title: `${conflicts.length} timetable clash${conflicts.length > 1 ? 'es' : ''} on the board`,
+        detail: 'A teacher or a room holds two classes in the same period. Found by auditing every row of the master timetable.',
+        items: conflicts.slice(0, 5).map((c) => ({
+          chip: `${c.day.slice(0, 3)} P${normPeriod(c.period)}`,
+          text: `${c.who} — ${c.detail}`,
+        })),
+        to: '/admin/timetable',
+        cta: 'Resolve',
+      })
+    if (today.needsCover)
+      list.push({
+        id: 'cover',
+        tone: 'danger',
+        icon: ArrowRightLeft,
+        title: `${today.needsCover} period${today.needsCover > 1 ? 's' : ''} need cover on ${dayName}`,
+        detail: [
+          today.uncovered ? `${today.uncovered} held by staff recorded out with no substitute` : '',
+          today.unstaffed ? `${today.unstaffed} with no teacher assigned at all` : '',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        items: today.uncoveredRows.slice(0, 5).map((s) => ({
+          chip: `${dayName.slice(0, 3)} · P${normPeriod(s.period)}`,
+          text: `${s.class_section} · ${s.subject} · ${s.teacher_name || 'no teacher assigned'}`,
+        })),
+        to: '/admin/substitutes',
+        cta: 'Cover them',
+      })
+    if (weekly.sections.empty.length)
+      list.push({
+        id: 'empty-sections',
+        tone: 'warning',
+        icon: Building2,
+        title: `${weekly.sections.empty.length} section${weekly.sections.empty.length > 1 ? 's have' : ' has'} no timetable`,
+        detail: `${weekly.sections.empty.slice(0, 4).join(', ')}${weekly.sections.empty.length > 4 ? ` and ${weekly.sections.empty.length - 4} more` : ''} — nothing is scheduled for ${weekly.sections.empty.length > 1 ? 'these classes' : 'this class'} in the whole week.`,
+        to: '/admin/timetable',
+        cta: 'Build it',
+      })
+    else if (weekly.unassigned)
+      list.push({
+        id: 'open-periods',
+        tone: 'warning',
+        icon: Layers,
+        title: `${formatCount(weekly.unassigned)} weekly period${weekly.unassigned > 1 ? 's are' : ' is'} still unassigned`,
+        detail: `${weekly.sections.incomplete} of ${active.length} active sections have at least one open cell across the week.`,
+        to: '/admin/timetable',
+        cta: 'Open the board',
+      })
+    if (register.sources.unmatchedRecords)
+      list.push({
+        id: 'orphan-records',
+        tone: 'warning',
+        icon: ShieldAlert,
+        title: `${register.sources.unmatchedRecords} attendance record${register.sources.unmatchedRecords > 1 ? 's' : ''} name nobody on the register`,
+        detail: 'They are excluded from every percentage rather than being counted against a teacher who has left the directory.',
+        to: '/admin/teachers',
+        cta: 'Check the directory',
+      })
+    if (unverified.length)
+      list.push({
+        id: 'unverified',
+        tone: 'warning',
+        icon: KeyRound,
+        title: `${unverified.length} student account${unverified.length > 1 ? 's have' : ' has'} no class`,
+        detail: `Signed in, but no class code verified — so no timetable, homework or group reaches them: ${unverified.slice(0, 3).map((s) => s.full_name).join(', ')}${unverified.length > 3 ? ` and ${unverified.length - 3} more` : ''}.`,
+        to: '/admin/students',
+        cta: 'Seat them',
+      })
+    if (noMentor)
+      list.push({
+        id: 'mentors',
+        tone: 'info',
+        icon: Users,
+        title: `${noMentor} section${noMentor > 1 ? 's have' : ' has'} no class teacher`,
+        detail: 'Groups, reports and parent contact for those sections have nobody to route to.',
+        to: '/admin/sections',
+        cta: 'Assign one',
+      })
+    return list
+  }, [conflicts, today, weekly, register, unverified, noMentor, active, dayName])
 
   return (
     <div className="flex flex-col gap-3 min-w-0">
       <PageHeader
-        eyebrow={`${activeSession?.name || 'No active session'} · ${todayName}`}
-        title={`Good ${greeting()}, ${firstName(profile?.full_name) || 'Principal'}`}
-        sub="Everything the school needs decided today, gathered from the live board, the directory and the audit log."
+        eyebrow={`${activeSession?.name || 'No active session'} · ${dayName} ${formatKey(todayKey)}${simulating ? ' · simulated clock' : ''}`}
+        title={`Good ${greeting(now)}, ${firstName(profile?.full_name) || 'Principal'}`}
+        sub="Everything the school needs decided today, gathered from the live board, the attendance register, the directory and the audit log. Each figure names the records it was counted from."
         actions={
           <>
             <Chip tone={conflicts.length ? 'danger' : 'success'} icon={conflicts.length ? AlertTriangle : CheckCircle2}>
@@ -195,78 +364,179 @@ export function AdminOverview() {
         }
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {/* The demo directory holds the student accounts that can sign in, not a
-            headcount of the school — labelling it "Students" beside 56 classes
-            reads as a contradiction, so it is named for what it is. */}
-        <Stat label="Student accounts" value={studentDirectory.length} sub="signable in the directory" tone="brand" icon={Users2} />
-        <Stat label="Teaching staff" value={teachers.length} sub={`${admins.length} administrators`} tone="info" icon={Users} />
-        <Stat label="Classes & sections" value={active.length} sub={`${sections.length} on record · ${classesRunning} grades`} tone="accent" icon={School} />
-        <Stat
-          label="Timetable completion"
-          value={`${Number.isFinite(filledPct) ? filledPct : 0}%`}
-          sub={`${slots.length} of ${cells} bells assigned`}
-          tone={filledPct >= 90 ? 'success' : 'warning'}
-          icon={TrendingUp}
-        />
-        <Stat
-          label="Uncovered periods"
-          value={uncovered.length}
-          sub={`${today.length} bells scheduled today`}
-          tone={uncovered.length ? 'danger' : 'success'}
-          icon={ArrowRightLeft}
-        />
-        <Stat
-          label="Teachers absent today"
-          value={absences.length}
-          sub={`of ${teachers.length} on staff`}
-          tone={absences.length ? 'warning' : 'neutral'}
-          icon={UserCheck}
-        />
-        <Stat
-          label="Pending code verifications"
-          value={unverified.length}
-          sub="students without a class"
-          tone={unverified.length ? 'warning' : 'success'}
-          icon={KeyRound}
-        />
-        <Stat label="Recent changes" value={recentCount} sub="last 30 privileged edits" tone="neutral" icon={History} />
-      </div>
+      {booting ? (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <Skeleton key={i} className="h-[112px] rounded-[18px]" />
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {/* The directory holds the student accounts that can sign in, not a
+              headcount of the school — beside 56 sections, "Students" reads as a
+              contradiction, so the card is named for what it counts. */}
+          <Stat
+            label="Student accounts"
+            value={studentDirectory.length}
+            sub={`${unverified.length} still without a class`}
+            tone="brand"
+            icon={Users2}
+            className="min-w-0"
+          />
+          <Stat
+            label="Teaching staff"
+            value={teachers.length}
+            sub={`plus ${admins.length} administrators, counted apart`}
+            tone="info"
+            icon={Users}
+          />
+          <Stat
+            label="Classes & sections"
+            value={active.length}
+            sub={`${weekly.sections.grades} grades · ${Math.max(0, sections.length - active.length)} archived`}
+            tone="accent"
+            icon={School}
+          />
+          <Stat
+            label="Weekly timetable"
+            value={weekly.pct === null ? '—' : `${weekly.pct}%`}
+            sub={`${formatCount(weekly.assigned)} of ${formatCount(weekly.expected)} periods assigned`}
+            tone={weekly.pct === null ? 'neutral' : weekly.pct >= 90 ? 'success' : 'warning'}
+            icon={TrendingUp}
+          />
+          <Stat
+            label="Needs cover today"
+            value={isWorkingDay ? today.needsCover : '—'}
+            sub={isWorkingDay ? `of ${formatCount(today.scheduled)} periods scheduled on ${dayName}` : `${dayName} is not a working day`}
+            tone={!isWorkingDay ? 'neutral' : today.needsCover ? 'danger' : 'success'}
+            icon={ArrowRightLeft}
+          />
+          <Stat
+            label="Recorded out today"
+            value={register.out}
+            sub={`of ${register.registered} registered · ${register.notMarked} not marked`}
+            tone={register.out ? 'warning' : 'neutral'}
+            icon={UserX2}
+          />
+          <Stat
+            label="Students without a class"
+            value={unverified.length}
+            sub="signed in, no class code verified"
+            tone={unverified.length ? 'warning' : 'success'}
+            icon={KeyRound}
+          />
+          <Stat
+            label="Recent changes"
+            value={auditRows.length}
+            sub={`newest ${auditLimit || auditRows.length} rows of the audit log`}
+            tone="neutral"
+            icon={History}
+          />
+        </div>
+      )}
 
       <div className="grid lg:grid-cols-[1.35fr_1fr] gap-3 items-start">
         <ChartCard
           title="Weekly activity"
-          sub="Bells placed on the board against privileged changes logged, counted from real data for each weekday."
-          right={<Chip tone="brand">{slots.length} bells this week</Chip>}
-          footer={`${filledPct}% of the ${cells || 0} bells the active sections run`}
+          sub="Two measures that are not comparable, each on its own scale: periods placed per weekday of the working week, and privileged changes per calendar date."
+          right={<Chip tone="brand">{formatCount(weekly.assigned)} periods on the board</Chip>}
+          footer={`${weekly.pct ?? 0}% of the ${formatCount(weekly.expected)} periods the ${active.length} active sections run each week · changes counted ${activity.window.startLabel}–${activity.window.endLabel} (${zoneLabel(timezone)})`}
         >
-          <AreaLine
-            xLabels={DAYS.map((d) => d.slice(0, 3))}
-            height={200}
-            series={[
-              { name: 'Bells placed', values: week.placed, tone: 'brand' },
-              { name: 'Changes logged', values: week.logged, tone: 'accent' },
-            ]}
-          />
+          <div className="flex flex-col gap-4 min-w-0">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 mb-1.5">
+                <p className="field-label mb-0">Periods placed · by weekday</p>
+                <p className="meta">whole master timetable</p>
+              </div>
+              {booting ? <Skeleton className="h-[176px] w-full rounded-[12px]" /> : (
+              <AreaLine
+                xLabels={activity.bells.map((d) => d.label)}
+                height={176}
+                label={`Periods placed per weekday: ${activity.bells.map((d) => `${d.day} ${d.assigned} of ${d.expected}`).join(', ')}`}
+                zeroHint="No periods are placed on the board yet."
+                series={[
+                  {
+                    name: 'Periods placed',
+                    values: activity.bells.map((d) => d.assigned),
+                    tone: 'brand',
+                    hints: activity.bells.map(
+                      (d) => `${d.day}: ${d.assigned} of ${d.expected} periods placed${d.pct === null ? '' : ` (${d.pct}%)`}`,
+                    ),
+                  },
+                ]}
+              />
+              )}
+            </div>
+
+            <div className="pt-3.5 border-t border-[color:var(--color-line-soft)] min-w-0">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2">
+                <p className="field-label mb-0">Privileged changes · by date</p>
+                <p className="meta">
+                  {activity.window.startLabel} – {activity.window.endLabel} · {zoneLabel(timezone)}
+                </p>
+              </div>
+              {booting ? (
+                <Skeleton className="h-[104px] w-full rounded-[12px]" />
+              ) : activity.changesInWindow ? (
+                <BarChart
+                  height={104}
+                  unit="changes"
+                  label={`Privileged changes recorded per day, ${activity.window.startLabel} to ${activity.window.endLabel}`}
+                  data={activity.changes.map((c) => ({
+                    label: c.shortLabel,
+                    value: c.value,
+                    tone: c.value ? 'accent' : 'neutral',
+                    hint: `${c.label}: ${c.value} change${c.value === 1 ? '' : 's'} logged`,
+                  }))}
+                />
+              ) : (
+                <p className="text-sm t3 py-1.5 leading-relaxed">
+                  No privileged change was recorded in these {activity.window.days} days
+                  {activity.auditRows
+                    ? ` — the ${activity.auditRows} loaded rows${activity.auditTruncated ? ' (the newest the log holds)' : ''} run from ${formatKey(dateKeyInZone(activity.oldestAt, timezone), { day: '2-digit', month: 'short', year: 'numeric' })} to ${formatKey(dateKeyInZone(activity.newestAt, timezone), { day: '2-digit', month: 'short', year: 'numeric' })}`
+                    : ' and the audit log is empty'}
+                  .
+                </p>
+              )}
+            </div>
+          </div>
         </ChartCard>
 
         <Card className="p-0">
-          <CardHead title="Completion & coverage" sub="How much of the school week has a subject, teacher and room behind it." icon={Layers} />
+          <CardHead
+            title="Weekly timetable completion"
+            sub="The whole working week, measured against every period the active sections are timetabled to sit."
+            icon={Layers}
+            right={<Chip tone={weekly.pct === null ? 'neutral' : weekly.pct >= 90 ? 'success' : 'warning'}>{weekly.pct === null ? 'no data' : `${weekly.pct}%`}</Chip>}
+          />
           <div className="px-5 pb-5 flex flex-col gap-4">
+            {booting ? <Skeleton className="h-[46px] w-full rounded-[10px]" /> : (
             <ProgressBar
-              value={slots.length}
-              max={cells}
-              tone={filledPct >= 90 ? 'success' : 'warning'}
-              label="Bells assigned"
-              sub={`${Math.max(0, cells - slots.length)} still open`}
+              value={weekly.assigned}
+              max={weekly.expected}
+              tone={weekly.pct === null ? 'neutral' : weekly.pct >= 90 ? 'success' : 'warning'}
+              label="Periods assigned"
+              sub={`${formatCount(weekly.unassigned)} of ${formatCount(weekly.expected)} still open across ${DAYS.length} working days`}
               height={10}
             />
+            )}
             <ul className="flex flex-col gap-2 m-0 p-0 list-none text-sm">
-              <CoverageRow label="Classes with no timetable" value={unstarted.length} tone={unstarted.length ? 'warning' : 'success'} />
-              <CoverageRow label="Sections without a class teacher" value={active.filter((s) => !s.mentor_teacher_id).length} tone="info" />
-              <CoverageRow label="Covered by a substitute today" value={today.filter((s) => s.is_substitution).length} tone="accent" />
-              <CoverageRow label="Bells needing a decision" value={uncovered.length + unstarted.length + conflicts.length} tone="danger" />
+              <CoverageRow label="Active sections" value={active.length} tone="info" />
+              <CoverageRow label="Sections fully timetabled" value={weekly.sections.complete} tone="success" />
+              <CoverageRow label="Sections with open periods" value={weekly.sections.incomplete} tone={weekly.sections.incomplete ? 'warning' : 'neutral'} />
+              <CoverageRow label="Sections with no timetable" value={weekly.sections.empty.length} tone={weekly.sections.empty.length ? 'danger' : 'neutral'} />
+              <CoverageRow label={`Staff on the board · of ${staff.registered}`} value={staff.onBoard} tone="brand" />
             </ul>
+            {weekly.reconciles ? (
+              <p className="meta leading-relaxed">
+                {weekly.denominator}. {formatCount(weekly.assigned)} assigned + {formatCount(weekly.unassigned)} open = {formatCount(weekly.expected)}
+                {weekly.excludedTotal ? ` · ${weekly.excludedTotal} timetable row${weekly.excludedTotal > 1 ? 's' : ''} excluded (${excludedNote(weekly.excluded)})` : ''}.
+              </p>
+            ) : (
+              <Alert tone="danger" title="These figures do not reconcile" icon={ShieldAlert}>
+                {formatCount(weekly.assigned)} assigned + {formatCount(weekly.unassigned)} open does not equal the {formatCount(weekly.expected)} periods expected. Nothing has been hidden — the board should be checked before this number is quoted.
+              </Alert>
+            )}
           </div>
         </Card>
       </div>
@@ -274,21 +544,50 @@ export function AdminOverview() {
       <div className="grid lg:grid-cols-[1.35fr_1fr] gap-3 items-start">
         <Card className="p-0">
           <CardHead
-            title={`Today · ${todayName}`}
-            sub={livePeriod >= 0 ? `${periodAt(livePeriod).label} is running now.` : 'Between bells.'}
+            title={`Today · ${dayName} ${formatKey(todayKey)}`}
+            sub={
+              !isWorkingDay
+                ? `Not one of the school's ${DAYS.length} working days, so no period is scheduled.`
+                : `${formatCount(today.covered)} of ${formatCount(today.scheduled)} scheduled periods covered${liveBell ? ` · ${liveLabel} is running now` : ' · between bells'}.`
+            }
             icon={Clock}
-            right={<Chip tone={livePeriod >= 0 ? 'accent' : 'neutral'} dot>{livePeriod >= 0 ? 'in progress' : 'no period running'}</Chip>}
+            right={
+              <Chip tone={!isWorkingDay ? 'neutral' : livePeriod >= 0 ? 'accent' : 'neutral'} dot>
+                {!isWorkingDay ? 'non-working day' : livePeriod >= 0 ? 'in progress' : 'no period running'}
+              </Chip>
+            }
           />
           <div className="px-4 pb-4">
-            {loading ? (
+            {booting ? (
               <Skeleton className="h-40 w-full rounded-[12px]" />
-            ) : !today.length ? (
-              <EmptyState icon={CalendarClock} title="Nothing scheduled today" hint="Either the day is open or the timetable has not been built for it yet." />
+            ) : !isWorkingDay ? (
+              <EmptyState
+                icon={CalendarX2}
+                title={`No periods run on ${dayName}`}
+                hint={`The school works ${DAYS.join(', ')}. ${nextWorking.dayName} holds ${nextWorking.assigned} scheduled period${nextWorking.assigned === 1 ? '' : 's'} on the board.`}
+                action={
+                  <Button size="sm" variant="quiet" tone="brand" iconRight={ArrowRight} onClick={() => navigate('/admin/timetable')}>
+                    View the week
+                  </Button>
+                }
+              />
+            ) : !today.scheduled ? (
+              <EmptyState
+                icon={CalendarClock}
+                title="Nothing scheduled today"
+                hint={`${dayName} is a working day but no period is on the board for it — either the school is open without classes or the timetable has not been built for this day yet.`}
+                action={
+                  <Button size="sm" variant="quiet" tone="brand" iconRight={ArrowRight} onClick={() => navigate('/admin/timetable')}>
+                    Build the timetable
+                  </Button>
+                }
+              />
             ) : (
               <TodayPreview
-                today={today}
+                coverage={today}
                 livePeriod={livePeriod}
-                absentIds={absentIds}
+                outIds={outIds}
+                dayName={dayName}
                 onOpenFull={() => navigate('/admin/timetable')}
               />
             )}
@@ -297,54 +596,122 @@ export function AdminOverview() {
 
         <div className="flex flex-col gap-3 min-w-0">
           <Card className="p-0">
-            <CardHead title="Teacher attendance" sub="Derived from the absences recorded for today." icon={UserCheck} />
+            <CardHead
+              title="Teacher attendance"
+              sub={`${registerHeadline(register)} · ${formatKey(todayKey, { weekday: 'short', day: '2-digit', month: 'short' })}`}
+              icon={UserCheck}
+              right={
+                <Chip tone={register.hasAnyRecord ? 'brand' : 'warning'} dot>
+                  {register.hasAnyRecord ? `${register.recorded} recorded` : 'not recorded'}
+                </Chip>
+              }
+            />
             <div className="px-5 pb-5">
-              <DonutChart
-                size={140}
-                centerLabel="on staff today"
-                centerValue={`${presentCount}/${teachers.length}`}
-                data={[
-                  { label: 'Present', value: presentCount, tone: 'success' },
-                  { label: 'Absent', value: absences.length, tone: 'danger' },
-                ]}
-              />
-              {absentTeachers.length ? (
+              {booting ? (
+                <Skeleton className="h-[140px] w-full rounded-[12px]" />
+              ) : register.hasAnyRecord ? (
+                <DonutChart
+                  size={140}
+                  centerLabel="of staff with a record today"
+                  centerValue={`${register.recorded}/${register.registered}`}
+                  emptyHint="No attendance record exists for today."
+                  data={registerSlices(register)}
+                />
+              ) : (
+                <Alert tone="warning" title="Attendance not recorded" icon={CircleDashed}>
+                  No attendance record exists for any of the {register.registered} registered teachers on {dayName}. Nobody is counted present, because the school has not said so.
+                </Alert>
+              )}
+
+              {register.outRows.length ? (
                 <ul className="flex flex-col gap-1.5 m-0 mt-3 p-0 list-none">
-                  {absentTeachers.slice(0, 4).map(({ id, teacher, reason }) => (
-                    <li key={String(id)} className="flex items-center gap-2.5 min-w-0">
-                      <Avatar name={teacher.full_name} size="sm" tone="danger" />
+                  {register.outRows.slice(0, 4).map((row) => (
+                    <li key={row.id} className="flex items-center gap-2.5 min-w-0">
+                      <Avatar name={row.name} size="sm" tone={STATE_META[row.state].tone} />
                       <span className="min-w-0 flex-1">
-                        <span className="block text-xs font-semibold t1 truncate">{teacher.full_name}</span>
-                        <span className="block meta truncate">{reason || 'Marked absent'}</span>
+                        <span className="block text-xs font-semibold t1 truncate">{row.name}</span>
+                        <span className="block meta truncate">
+                          {row.reason || (row.state === ATTENDANCE.ON_LEAVE ? 'Leave recorded' : 'Marked absent')} · {row.periodsToday ?? 0} period
+                          {row.periodsToday === 1 ? '' : 's'} today
+                        </span>
                       </span>
+                      <Chip tone={STATE_META[row.state].tone} className="shrink-0">
+                        {STATE_META[row.state].label}
+                      </Chip>
                     </li>
                   ))}
+                  {register.outRows.length > 4 ? (
+                    <li className="meta">and {register.outRows.length - 4} more on the register</li>
+                  ) : null}
                 </ul>
-              ) : (
-                <p className="text-sm t3 mt-3">Everyone on staff is present.</p>
-              )}
+              ) : null}
+
+              <p className="meta mt-3 leading-relaxed">
+                Counted from {register.sources.absenceRecords} absence record{register.sources.absenceRecords === 1 ? '' : 's'} filed for {formatKey(todayKey)}
+                {register.sources.attendanceRecords ? ` and ${register.sources.attendanceRecords} attendance record${register.sources.attendanceRecords === 1 ? '' : 's'}` : ''}. The
+                register records absences only — this data model has no present or late marker — so the {register.notMarked} staff with no record are reported as
+                {` `}not marked, never as present{rates.recordedPct === null ? '' : `. ${rates.recordedPct}% of the ${register.registered} registered staff have a record today`}
+                {register.supportsLate ? '' : ', and lateness cannot be reported at all'}.
+              </p>
+              <Button
+                size="sm"
+                variant="quiet"
+                tone="brand"
+                className="mt-2.5"
+                iconRight={ArrowRight}
+                onClick={() => navigate('/admin/substitutes')}
+              >
+                Open the staff register
+              </Button>
             </div>
           </Card>
 
           <Card className="p-0">
-            <CardHead title="Upcoming calendar" sub="Next events and holidays from the academic calendar." icon={CalendarDays} />
+            <CardHead
+              title="Upcoming calendar"
+              sub="Next entries from the academic calendar, dated in the school's own timezone."
+              icon={CalendarDays}
+              right={
+                <Button size="sm" variant="ghost" iconRight={ArrowRight} onClick={() => navigate('/admin/calendar')}>
+                  Calendar
+                </Button>
+              }
+            />
             <div className="px-4 pb-4">
-              {upcoming.length ? (
+              {booting ? (
+                <Skeleton className="h-24 w-full rounded-[12px]" />
+              ) : upcoming.length ? (
                 <ul className="flex flex-col gap-1.5 m-0 p-0 list-none">
                   {upcoming.map((e) => (
-                    <li key={e.id} className="flex items-center gap-2.5 px-1.5 py-1.5 min-w-0">
-                      <span className="chip shrink-0" data-tone={e.kind === 'holiday' ? 'clay' : 'sky'}>
-                        {formatDay(e.date)}
+                    <li key={`${e.id}-${e.date}`} className="flex items-center gap-2.5 px-1.5 py-1.5 min-w-0">
+                      <span className="chip shrink-0" data-tone={kindMeta(e.kind).tone} title={`${kindMeta(e.kind).label} · ${e.date}${e.endsOn ? ` to ${e.endsOn}` : ''}`}>
+                        {formatKey(e.date)}
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm font-semibold t1 truncate">{e.title}</span>
-                        {e.note ? <span className="block meta truncate">{e.note}</span> : null}
+                        <span className="block meta truncate">
+                          {kindMeta(e.kind).label}
+                          {e.endsOn ? ` · until ${formatKey(e.endsOn)}` : ''}
+                          {e.ongoing ? ' · in progress' : e.daysAway === 0 ? ' · today' : e.daysAway === 1 ? ' · tomorrow' : ` · in ${e.daysAway} days`}
+                          {e.note ? ` — ${e.note}` : ''}
+                        </span>
                       </span>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="text-sm t3 px-1.5 py-2">No upcoming events on the calendar.</p>
+                <div className="px-1.5 py-2">
+                  <p className="text-sm t2">Nothing ahead on the academic calendar.</p>
+                  <p className="meta mt-1 leading-relaxed">
+                    {calendarTotals.total
+                      ? `${calendarTotals.total} entr${calendarTotals.total === 1 ? 'y' : 'ies'} on record, all of them in the past — the most recent ended before ${formatKey(todayKey)}.`
+                      : 'The calendar holds no entries yet.'}{' '}
+                    Add holidays, exams and events so every portal can see them.
+                  </p>
+                  <Button size="sm" variant="quiet" tone="brand" className="mt-2" iconRight={ArrowRight} onClick={() => navigate('/admin/calendar')}>
+                    Open the calendar
+                  </Button>
+                </div>
               )}
             </div>
           </Card>
@@ -353,50 +720,112 @@ export function AdminOverview() {
 
       <div className="grid lg:grid-cols-[1fr_1.35fr] gap-3 items-start">
         <Card className="p-0">
-          <CardHead title="Alerts" sub="Inherited clashes across the whole board, from the conflict audit." icon={AlertTriangle} />
+          <CardHead
+            title="Alerts"
+            sub="Open items only, each counted from the records behind it — resolving one removes it here."
+            icon={AlertTriangle}
+            right={<Chip tone={alerts.length ? 'danger' : 'success'}>{alerts.length ? `${alerts.length} open` : 'all clear'}</Chip>}
+          />
           <div className="px-5 pb-5 flex flex-col gap-2">
-            {conflicts.length ? (
-              <>
-                <Alert tone="danger" title={`${conflicts.length} clash${conflicts.length > 1 ? 'es' : ''} on the board`}>
-                  <ul className="m-0 mt-1.5 list-none p-0 space-y-1.5">
-                    {conflicts.slice(0, 6).map((c, i) => (
-                      <li key={i} className="flex items-center gap-2 text-sm min-w-0">
-                        <span className="chip shrink-0" data-tone="danger">{c.day.slice(0, 3)} P{normPeriod(c.period)}</span>
-                        <span className="truncate">
-                          {c.kind === 'teacher' ? c.who : c.who} — {c.detail}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
+            {booting ? (
+              <Skeleton className="h-32 w-full rounded-[12px]" />
+            ) : alerts.length ? (
+              alerts.map((a) => (
+                <Alert
+                  key={a.id}
+                  tone={a.tone}
+                  title={a.title}
+                  icon={a.icon}
+                  action={
+                    a.to ? (
+                      <Button size="sm" variant="quiet" tone={a.tone} iconRight={ArrowRight} onClick={() => navigate(a.to)}>
+                        {a.cta}
+                      </Button>
+                    ) : null
+                  }
+                >
+                  {a.detail}
+                  {a.items?.length ? (
+                    <ul className="m-0 mt-1.5 list-none p-0 space-y-1.5">
+                      {a.items.map((it, i) => (
+                        <li key={i} className="flex items-center gap-2 text-sm min-w-0">
+                          <span className="chip shrink-0" data-tone={a.tone}>
+                            {it.chip}
+                          </span>
+                          <span className="truncate">{it.text}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                 </Alert>
-                <Button variant="tone" tone="danger" size="sm" iconRight={ArrowRight} onClick={() => navigate('/admin/timetable')} className="self-start">
-                  Resolve on the timetable
-                </Button>
-              </>
+              ))
             ) : (
-              <Alert tone="success" title="Board is clean">
-                No teacher or room is double-booked anywhere on the timetable.
+              <Alert tone="success" title="Nothing needs a decision" icon={CheckCircle2}>
+                Checked just now: {conflicts.length ? '' : 'no teacher or room is double-booked anywhere on the timetable, '}
+                {today.needsCover ? '' : `every one of today's ${today.scheduled} scheduled periods has cover, `}
+                {weekly.sections.empty.length ? '' : `all ${active.length} active sections have a timetable, `}
+                {noMentor ? '' : 'every section has a class teacher, '}
+                and {unverified.length ? '' : 'every student account is seated in a class.'}
               </Alert>
             )}
           </div>
         </Card>
 
         <Card className="p-0">
-          <CardHead title="Recent activity" sub="Every privileged change is written to the audit log." icon={Activity} />
+          <CardHead
+            title="Recent activity"
+            sub={`The newest ${auditLimit || (audit || []).length} rows of the audit log, timed in ${timezone.replace(/_/g, ' ')}.`}
+            icon={Activity}
+            right={
+              <Button size="sm" variant="ghost" iconRight={ArrowRight} onClick={() => navigate('/admin/activity')}>
+                Full log
+              </Button>
+            }
+          />
           <div className="px-4 pb-4">
-            {audit?.length ? (
-              <ul className="flex flex-col gap-1 m-0 p-0 list-none">
-                {audit.slice(0, 7).map((a) => (
-                  <li key={a.id} className="flex items-start gap-2.5 text-sm min-w-0 py-1">
-                    <span className="num text-2xs t3 w-[52px] shrink-0 tabular-nums">{shortTime(a.at)}</span>
-                    <span className="text-2xs t3 shrink-0 capitalize">{a.actor_role || 'system'}</span>
-                    <span className="text-xs font-semibold t1 shrink-0">{a.action}</span>
-                    <span className="t2 truncate min-w-0">{a.target}</span>
-                  </li>
-                ))}
-              </ul>
+            {booting ? (
+              <Skeleton className="h-40 w-full rounded-[12px]" />
+            ) : auditRows.length ? (
+              <>
+                <ul className="flex flex-col gap-1 m-0 p-0 list-none">
+                  {auditRows.slice(0, 7).map((a) => (
+                    <li key={a.id} className="flex items-start gap-2.5 text-sm min-w-0 py-1" title={a.full}>
+                      <span className="num text-2xs t3 w-[58px] shrink-0 tabular-nums">{a.when}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-xs font-semibold t1 truncate">
+                          {a.action}
+                          <span className="t3 font-medium"> · {a.actor}</span>
+                        </span>
+                        <span className="block meta truncate">
+                          {a.clock} · {a.role}
+                          {a.target ? ` · ${a.target}` : ''}
+                        </span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="meta mt-2 leading-relaxed">
+                  {auditRows.length} row{auditRows.length === 1 ? '' : 's'} shown of {(audit || []).length} loaded
+                  {activity.auditTruncated ? ` — the feed is capped at the newest ${auditLimit} entries` : ''}
+                  {activity.changesOutsideWindow
+                    ? ` · ${activity.changesOutsideWindow} of them older than the ${activity.window.days}-day window the activity chart counts`
+                    : ''}
+                  . The
+                  full trail, with actors and details, is on the activity log.
+                </p>
+              </>
             ) : (
-              <p className="text-sm t3 py-2">Nothing recorded yet.</p>
+              <EmptyState
+                icon={History}
+                title="Nothing recorded yet"
+                hint="The audit trail starts with the first privileged change — issuing a class code, importing a directory, saving a timetable row or marking the register."
+                className="py-8"
+                action={
+                  <Button size="sm" variant="quiet" tone="brand" iconRight={ArrowRight} onClick={() => navigate('/admin/activity')}>
+                    Open the activity log
+                  </Button>
+                }
+              />
             )}
           </div>
         </Card>
@@ -405,11 +834,11 @@ export function AdminOverview() {
       <Card className="p-0">
         <CardHead title="Quick actions" sub="Jump straight to the desk that handles it." icon={Sparkles} />
         <div className="px-5 pb-5 grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <QuickAction icon={Layers} title="Build timetable" sub="Assign and edit periods" onClick={() => navigate('/admin/timetable')} />
-          <QuickAction icon={ArrowRightLeft} title="Substitute desk" sub="Cover absent teachers" onClick={() => navigate('/admin/substitutes')} />
-          <QuickAction icon={TrendingUp} title="Workload analytics" sub="Balance across staff" onClick={() => navigate('/admin/workload')} />
-          <QuickAction icon={KeyRound} title="Class codes" sub={`${codes.filter((c) => c.status === 'active').length} active`} onClick={() => navigate('/admin/codes')} />
-          <QuickAction icon={Users2} title="Student directory" sub={`${unverified.length} unverified`} onClick={() => navigate('/admin/students')} />
+          <QuickAction icon={Layers} title="Build timetable" sub={`${formatCount(weekly.unassigned)} periods open`} onClick={() => navigate('/admin/timetable')} />
+          <QuickAction icon={ArrowRightLeft} title="Substitute desk" sub={`${today.needsCover} need cover today`} onClick={() => navigate('/admin/substitutes')} />
+          <QuickAction icon={TrendingUp} title="Workload analytics" sub={`${staff.onBoard} of ${staff.registered} staff on the board`} onClick={() => navigate('/admin/workload')} />
+          <QuickAction icon={KeyRound} title="Class codes" sub={`${activeCodes} active`} onClick={() => navigate('/admin/codes')} />
+          <QuickAction icon={Users2} title="Student directory" sub={`${unverified.length} without a class`} onClick={() => navigate('/admin/students')} />
           <QuickAction icon={Printer} title="Print reports" sub="A4 timetable sheets" onClick={() => navigate('/admin/reports')} />
           <QuickAction icon={Building2} title="Sections" sub={`${active.length} running`} onClick={() => navigate('/admin/sections')} />
           <QuickAction icon={SettingsIcon} title="School settings" sub="Days & timings" onClick={() => navigate('/admin/settings')} />
@@ -420,87 +849,129 @@ export function AdminOverview() {
 }
 
 /**
- * A dashboard preview, not the timetable. The school runs several hundred bells a
- * day, so the panel leads with the current and next periods plus anything
- * uncovered, and hands the rest to the dedicated page. Nothing is hidden from the
- * school — Show more widens the same list, and the full board is one click away.
+ * A dashboard preview, not the timetable. The school runs several hundred periods
+ * a day, so the panel leads with the bell that is running, then anything needing a
+ * decision, then the rest of the day in time order — and it says how much of the
+ * day that is. Nothing is filtered away: every scheduled period appears once the
+ * list is widened, and the full board is one click away.
  */
-function TodayPreview({ today = [], livePeriod, absentIds, onOpenFull }) {
+function TodayPreview({ coverage, livePeriod, outIds, dayName, onOpenFull }) {
   const [expanded, setExpanded] = useState(false)
   const PREVIEW = 6
 
-  const ordered = useMemo(() => {
-    const byTime = [...today].sort((a, b) => Number(a.period) - Number(b.period))
-    const problems = byTime.filter((s) => !s.is_substitution && absentIds.has(String(s.teacher_id)))
-    const head = byTime.filter((s) => Number(s.period) === livePeriod)
-    const next = byTime.filter((s) => Number(s.period) > livePeriod && !head.includes(s))
-    return [...head, ...problems, ...next]
-  }, [today, livePeriod, absentIds])
+  const { ordered, running, problems } = useMemo(
+    () => prioritiseToday(coverage.rows, { livePeriod, outIds }),
+    [coverage.rows, livePeriod, outIds],
+  )
 
   const shown = expanded ? ordered : ordered.slice(0, PREVIEW)
-  const classes = new Set(today.map((s) => s.class_section)).size
-  const covered = today.filter((s) => s.is_substitution).length
-  const uncovered = today.filter((s) => !s.is_substitution && absentIds.has(String(s.teacher_id))).length
+  const remaining = Math.max(0, ordered.length - PREVIEW)
 
   return (
-    <div>
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3.5">
+    <div className="min-w-0">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
         {[
-          ['Bells today', today.length, 'brand'],
-          ['Classes running', classes, 'sage'],
-          ['Covered', covered, 'accent'],
-          ['Uncovered', uncovered, 'danger'],
-        ].map(([label, value, tone]) => (
-          <div key={label} data-tone={tone} className="card-flat px-3 py-2 min-w-0">
+          ['Periods scheduled', coverage.scheduled, 'brand', `of ${formatCount(coverage.expectedToday)} the sections sit on ${dayName}`],
+          ['Classes running', coverage.classesRunning, 'sage', `${coverage.gradesRunning} grades · ${coverage.teachersTeaching} staff teaching`],
+          ['Covered', coverage.covered, 'success', `${coverage.coveredBySubstitute} held by a substitute`],
+          ['Needing cover', coverage.needsCover, coverage.needsCover ? 'danger' : 'neutral', `${coverage.uncovered} held by staff out · ${coverage.unstaffed} with no teacher`],
+        ].map(([label, value, tone, hint]) => (
+          <div key={label} data-tone={tone} className="card-flat px-3 py-2 min-w-0" title={hint}>
             <p className="meta truncate">{label}</p>
-            <p className="num text-md font-extrabold t1 leading-tight">{value}</p>
+            <p className="num text-md font-extrabold t1 leading-tight">{formatCount(value)}</p>
+            <p className="meta truncate hidden sm:block">{hint}</p>
           </div>
         ))}
       </div>
 
+      <p className="meta mb-2.5 leading-relaxed">
+        Coverage counts only the {formatCount(coverage.scheduled)} periods scheduled on {dayName}
+        {coverage.unassignedToday
+          ? ` — ${formatCount(coverage.unassignedToday)} of the ${formatCount(coverage.expectedToday)} those sections would sit are not on the board yet`
+          : `, out of the ${formatCount(coverage.expectedToday)} those sections sit on a full day`}
+        . Weekly completion above counts every period of the whole working week: the two percentages answer different questions and are never interchangeable.
+      </p>
+
       <ul className="flex flex-col gap-1 m-0 p-0 list-none">
-        {shown.map((s) => {
-          const isNow = Number(s.period) === livePeriod
-          const subbed = s.is_substitution
-          const absent = absentIds.has(String(s.teacher_id))
-          return (
-            <li
-              key={s.id}
-              className={cx(
-                'flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] min-w-0',
-                isNow ? 'well' : 'hover:bg-[color:var(--hovered)] transition-colors',
-              )}
-            >
-              <span className="num text-2xs t3 w-[46px] shrink-0 tabular-nums">
-                {periodAt(Number(s.period), periodsFor(s.class_section)).start}
-              </span>
-              <span className="text-xs font-semibold t1 w-[86px] shrink-0 truncate">{s.class_section}</span>
-              <span className="text-sm t2 truncate flex-1 min-w-0">
-                {s.subject} · {subbed ? s.substitute_teacher_name : s.teacher_name}
-              </span>
-              <span className="num text-2xs t3 shrink-0 hidden sm:inline">{roomShort(s.room)}</span>
-              {subbed ? (
-                <Chip tone="accent" className="shrink-0">covered</Chip>
-              ) : absent ? (
-                <Chip tone="danger" className="shrink-0">uncovered</Chip>
-              ) : null}
-            </li>
-          )
-        })}
+        {shown.map((s) => (
+          <TodayRow key={s.id} slot={s} livePeriod={livePeriod} outIds={outIds} />
+        ))}
       </ul>
 
-      <div className="flex flex-wrap items-center gap-2 mt-3.5">
-        {ordered.length > PREVIEW ? (
-          <Button size="sm" variant="ghost" onClick={() => setExpanded((v) => !v)} aria-expanded={expanded}>
-            {expanded ? 'Show less' : `Show all ${ordered.length}`}
+      <div className="flex flex-wrap items-center gap-2 mt-3">
+        <p className="meta min-w-0">
+          Showing {formatCount(shown.length)} of {formatCount(ordered.length)} periods
+          {!expanded && running.length ? ` — the running bell first, then ${problems.length} more needing cover, then the day in time order` : ''}
+        </p>
+        {remaining ? (
+          <Button size="sm" variant="ghost" onClick={() => setExpanded((v) => !v)} aria-expanded={expanded} className="ml-auto">
+            {expanded ? 'Show less' : `Show all ${formatCount(ordered.length)}`}
           </Button>
         ) : null}
-        <Button size="sm" variant="quiet" tone="brand" className="ml-auto" iconRight={ArrowRight} onClick={onOpenFull}>
+        <Button
+          size="sm"
+          variant="quiet"
+          tone="brand"
+          className={remaining ? '' : 'ml-auto'}
+          iconRight={ArrowRight}
+          onClick={onOpenFull}
+        >
           View full timetable
         </Button>
       </div>
     </div>
   )
+}
+
+/** One row of the day. Memoised so widening a 400-period day stays smooth. */
+const TodayRow = memo(function TodayRow({ slot, livePeriod, outIds }) {
+  const isNow = Number(slot.period) === Number(livePeriod)
+  const subbed = Boolean(slot.is_substitution)
+  const teacherId = String(slot.teacher_id ?? '')
+  const out = Boolean(teacherId) && outIds.has(teacherId)
+  const periods = periodsFor(slot.class_section)
+  return (
+    <li
+      className={cx(
+        'flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] min-w-0',
+        isNow ? 'well' : 'hover:bg-[color:var(--hovered)] transition-colors',
+      )}
+    >
+      <span className="num text-2xs t3 w-[46px] shrink-0 tabular-nums" title={`${periodAt(Number(slot.period), periods).label} · ${periodAt(Number(slot.period), periods).start}–${periodAt(Number(slot.period), periods).end}`}>
+        {periodAt(Number(slot.period), periods).start}
+      </span>
+      <span className="text-xs font-semibold t1 w-[86px] shrink-0 truncate" title={slot.class_section}>
+        {slot.class_section}
+      </span>
+      <span className="text-sm t2 truncate flex-1 min-w-0">
+        {slot.subject} · {subbed ? slot.substitute_teacher_name : slot.teacher_name || 'no teacher assigned'}
+      </span>
+      <span className="num text-2xs t3 shrink-0 hidden sm:inline">{roomShort(slot.room)}</span>
+      {subbed ? (
+        <Chip tone="accent" className="shrink-0">
+          covered
+        </Chip>
+      ) : out ? (
+        <Chip tone="danger" className="shrink-0">
+          uncovered
+        </Chip>
+      ) : !teacherId ? (
+        <Chip tone="warning" className="shrink-0">
+          unstaffed
+        </Chip>
+      ) : null}
+    </li>
+  )
+})
+
+/** Why rows were left out of the completion count, in plain words. */
+function excludedNote(excluded = {}) {
+  const parts = []
+  if (excluded.inactiveOrUnknownSection) parts.push(`${excluded.inactiveOrUnknownSection} for an archived or unknown section`)
+  if (excluded.nonWorkingDay) parts.push(`${excluded.nonWorkingDay} on a non-working day`)
+  if (excluded.outsideBellSchedule) parts.push(`${excluded.outsideBellSchedule} outside the section's bell schedule`)
+  if (excluded.duplicateCell) parts.push(`${excluded.duplicateCell} duplicate`)
+  return parts.join(', ') || 'none'
 }
 
 function CoverageRow({ label, value, tone }) {
@@ -939,17 +1410,11 @@ export function AdminSettings() {
 
 /* --------------------------------------------------------------------- bits -- */
 
-const greeting = () => {
-  const h = new Date().getHours()
+/* The greeting follows the school's clock: a principal in another zone opening
+   the dashboard at their own midnight should not be told it is morning. */
+const greeting = (now = new Date()) => {
+  const h = (now instanceof Date ? now : new Date()).getHours()
   if (h < 12) return 'morning'
   if (h < 17) return 'afternoon'
   return 'evening'
-}
-
-const shortTime = (iso) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-
-const formatDay = (iso) => {
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return '—'
-  return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })
 }

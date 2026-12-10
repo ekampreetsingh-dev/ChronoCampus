@@ -42,6 +42,8 @@ Role comes from `public.profiles`, which a database trigger fills from `allowed_
 
 **Pitch Mode** — `src/lib/pitchStore.js` builds the week with a most-needed-first scheduler, so the seeded timetable is clash-free by construction and persisted to `localStorage`. Outside real school hours the navbar clock runs a labelled `SIM` day so the live rail is always demoable; the switcher can jump it to any period.
 
+**Dashboard arithmetic** — every figure on `/admin` comes from `src/lib/timetableStats.js`, `src/lib/attendance.js`, `src/lib/calendar.js` and `src/lib/schoolTime.js`, all pure and all carrying their own denominator. Weekly completion (the whole master timetable) and today's coverage (the day the school is on) are separate calculations and are never blended. Attendance is read from absence records only: a teacher with no record is *not marked*, never *present*, and `lib/schoolTime.js` dates everything in the school's own timezone.
+
 **Print** — `PrintLayer` renders the notice board into a body-level `#print-root`; `@media print` hides the app and shows only that paper sheet, ink-first, A4 landscape.
 
 ## Design tokens
@@ -63,6 +65,8 @@ Verification harnesses live in `scripts/`:
 ```bash
 npx esbuild scripts/check-engine.mjs --bundle --platform=node --format=esm --outfile=engine.mjs && node engine.mjs   # conflict engine, 14 assertions
 npx esbuild scripts/check-seed.mjs   --bundle --platform=node --format=esm --outfile=seed.mjs   && node seed.mjs     # demo school integrity report
+node scripts/dashboard-integrity.mjs   # 101 rules: every admin KPI recomputed from its source records
+npm install --no-save jsdom esbuild && node scripts/dashboard-render.mjs   # 95 checks: the real dashboard in a DOM, ten data scenarios
 node scripts/shot.mjs        # drives a Chrome on :9222, screenshots every portal at 1366x657, audits overflow + console errors
 node scripts/print-check.mjs # emulates print media and writes shots/notice-board.pdf
 ```

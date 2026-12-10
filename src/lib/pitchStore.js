@@ -1,4 +1,5 @@
-import { DAYS, PERIODS } from './bellSchedule.js'
+import { DAYS, PERIODS, nowInTimezone } from './bellSchedule.js'
+import { schoolDayFrom } from './schoolTime.js'
 import { LAB_FOR } from './subjects.js'
 import { buildGroups } from './groupSeed.js'
 import { allRooms, assignMentors, buildSections, buildTeachers, PRE_PRIMARY } from './schoolSeed.js'
@@ -12,7 +13,7 @@ import { allRooms, assignMentors, buildSections, buildTeachers, PRE_PRIMARY } fr
  * Demo data lives in localStorage and can never reach a school database.
  */
 
-const SEED_VERSION = 7
+const SEED_VERSION = 8
 const STORAGE_KEY = `chronocampus.demo.v${SEED_VERSION}`
 const MAX_PERIODS_PER_DAY = 9 // juniors sit nine periods including the zero period
 
@@ -305,52 +306,84 @@ export function generateSlots() {
   return slots
 }
 
-/** One teacher on leave, their first period already covered, the rest awaiting action. */
-function seedAbsence(slots) {
-  const now = new Date()
-  const onDate = now.toISOString().slice(0, 10)
-  const day = DAYS[Math.min((now.getDay() + 6) % 7, DAYS.length - 1)]
-  const absent = TEACHERS.find((t) => t.id === 'tch-04')
-  const affected = slots.filter((s) => s.day === day && String(s.teacher_id) === absent.id).sort((a, b) => a.period - b.period)
-  if (!affected.length) return { absences: [], substitutions: [], notifications: [] }
+/**
+ * The demo school's register for the day being demonstrated.
+ *
+ * Two records, both flagged `seeded` so the store can move them forward to the
+ * next school day instead of leaving yesterday's register on the board:
+ *
+ *  - one teacher on approved leave, whose first period the office has already
+ *    covered with a substitute;
+ *  - one teacher marked absent whose periods still need a decision.
+ *
+ * These are ordinary rows in `teacher_absences`. The dashboard reads them exactly
+ * as it reads a register the office filled in itself, and the two reasons exercise
+ * both states the model can express — leave and plain absence.
+ */
+function buildDemoRegister(slots, today) {
+  const { dateKey, dayName } = today
+  const daySlots = slots.filter((s) => s.day === dayName)
+  if (!daySlots.length) return { absences: [], substitutions: [], notifications: [] }
 
+  const loadOf = (id) => daySlots.filter((s) => String(s.teacher_id) === String(id)).length
+  const byLoad = [...TEACHERS].sort((a, b) => loadOf(b.id) - loadOf(a.id) || String(a.id).localeCompare(String(b.id)))
+  const named = TEACHERS.find((t) => t.id === 'tch-04')
+  const onLeave = named && loadOf(named.id) > 0 ? named : byLoad[0]
+  const absent = byLoad.find((t) => String(t.id) !== String(onLeave?.id)) || null
+  if (!onLeave) return { absences: [], substitutions: [], notifications: [] }
+
+  const outIds = new Set([String(onLeave.id), absent && String(absent.id)].filter(Boolean))
+  const affected = daySlots.filter((s) => outIds.has(String(s.teacher_id))).sort((a, b) => a.period - b.period)
+
+  /* Who is already teaching at each bell, so the substitute is genuinely free. */
   const busyAt = new Map()
-  for (const s of slots.filter((s) => s.day === day)) {
+  for (const s of daySlots) {
     const p = Number(s.period)
     busyAt.set(p, new Set([...(busyAt.get(p) || []), String(s.teacher_id)]))
   }
 
-  const first = affected[0]
-  const busy = busyAt.get(Number(first.period)) || new Set()
-  busy.delete(absent.id)
-  const pool = TEACHERS.filter((t) => t.id !== absent.id && !busy.has(t.id))
-  const sub = pool.find((t) => t.id === 'tch-01') || pool.find((t) => teacherSubjects(t).includes(first.subject)) || pool[0]
-
+  const first = daySlots.filter((s) => String(s.teacher_id) === String(onLeave.id)).sort((a, b) => a.period - b.period)[0]
   const substitutions = []
-  if (sub) {
-    first.is_substitution = true
-    first.substitute_teacher_id = sub.id
-    first.substitute_teacher_name = sub.full_name
-    first.sub_notes = `${absent.full_name} is on casual leave today.`
-    busy.add(sub.id)
-    substitutions.push({
-      id: 'sub-1',
-      slot_id: first.id,
-      absent_teacher_id: absent.id,
-      substitute_teacher_id: sub.id,
-      substitute_teacher_name: sub.full_name,
-      day: first.day,
-      period: first.period,
-      class_section: first.class_section,
-      subject: first.subject,
-      reason: 'Casual leave',
-      status: 'assigned',
-      assigned_at: new Date().toISOString(),
-    })
+  let sub = null
+  if (first) {
+    const busy = busyAt.get(Number(first.period)) || new Set()
+    busy.delete(String(onLeave.id))
+    const pool = TEACHERS.filter((t) => !outIds.has(String(t.id)) && !busy.has(String(t.id)))
+    sub = pool.find((t) => t.id === 'tch-01') || pool.find((t) => teacherSubjects(t).includes(first.subject)) || pool[0]
+    if (sub) {
+      first.is_substitution = true
+      first.substitute_teacher_id = sub.id
+      first.substitute_teacher_name = sub.full_name
+      first.sub_notes = `${onLeave.full_name} is on casual leave today.`
+      first.demo_cover = true
+      busy.add(String(sub.id))
+      substitutions.push({
+        id: 'sub-1',
+        slot_id: first.id,
+        absent_teacher_id: onLeave.id,
+        substitute_teacher_id: sub.id,
+        substitute_teacher_name: sub.full_name,
+        day: first.day,
+        period: first.period,
+        class_section: first.class_section,
+        subject: first.subject,
+        reason: 'Casual leave',
+        status: 'assigned',
+        assigned_at: new Date().toISOString(),
+        seeded: true,
+      })
+    }
   }
 
+  const absences = [
+    { teacher_id: onLeave.id, on_date: dateKey, reason: 'On casual leave', marked_by: 'adm-01', seeded: true },
+  ]
+  if (absent) absences.push({ teacher_id: absent.id, on_date: dateKey, reason: 'Marked absent by the principal', marked_by: 'adm-01', seeded: true })
+
+  const uncovered = affected.filter((s) => !s.is_substitution).length
+
   return {
-    absences: [{ teacher_id: absent.id, on_date: onDate, reason: 'On casual leave', marked_by: 'adm-01' }],
+    absences,
     substitutions,
     notifications: [
       {
@@ -358,28 +391,85 @@ function seedAbsence(slots) {
         audience: 'teacher',
         user_id: sub?.id || null,
         kind: 'substitution',
-        title: `Cover ${first.class_section} · ${first.day} P${first.period}`,
-        body: `${absent.full_name} is on casual leave. You are assigned for ${first.subject} in ${first.room}.`,
+        title: first ? `Cover ${first.class_section} · ${first.day} P${first.period}` : 'Cover needed today',
+        body: first
+          ? `${onLeave.full_name} is on casual leave. You are assigned for ${first.subject} in ${first.room}.`
+          : `${onLeave.full_name} is on casual leave today.`,
         at: new Date(Date.now() - 3600_000).toISOString(),
+        seeded: true,
       },
       {
         id: 'ntf-2',
         audience: 'admin',
-        kind: 'enrollment',
-        title: '1 student has not verified a class',
-        body: 'Gurpreet Singh Sandhu signed in but has no active enrollment for 2026–27.',
+        kind: 'absence',
+        title: `${uncovered} ${uncovered === 1 ? 'period needs' : 'periods need'} cover on ${dayName}`,
+        body: `${absences.length} staff are recorded out today and ${uncovered} of their periods have no substitute yet.`,
         at: new Date(Date.now() - 7200_000).toISOString(),
+        seeded: true,
       },
       {
         id: 'ntf-3',
+        audience: 'admin',
+        kind: 'enrollment',
+        title: '1 student has not verified a class',
+        body: 'Gurpreet Singh Sandhu signed in but has no active enrollment for 2026–27.',
+        at: new Date(Date.now() - 9000_000).toISOString(),
+        seeded: true,
+      },
+      {
+        id: 'ntf-4',
         audience: 'student',
         kind: 'homework',
         title: 'Homework updated for 11-A Science',
         body: 'Physics — derive the projectile range formula before the next period.',
         at: new Date(Date.now() - 9000_000).toISOString(),
+        seeded: true,
       },
     ],
   }
+}
+
+/**
+ * Keep the demo register on the school day being demonstrated.
+ *
+ * The seed is cached in localStorage, so without this the absence recorded on the
+ * day the demo was first opened stays filed under that date and every later
+ * morning shows an empty register — which reads as "nobody is out" rather than
+ * "nothing has been recorded". Seeded rows move to today's date and their cover
+ * moves with them; rows the office wrote itself are never touched, and a day the
+ * office has already edited is left exactly as it was left.
+ */
+function refreshDemoDay(st) {
+  const today = schoolDayFrom(nowInTimezone(), DAYS)
+  const previous = st.demo_day
+  if (previous && previous.date === today.dateKey) return false
+
+  for (const slot of st.timetable_slots || []) {
+    if (!slot.demo_cover) continue
+    slot.is_substitution = false
+    slot.substitute_teacher_id = null
+    slot.substitute_teacher_name = null
+    slot.sub_notes = null
+    delete slot.demo_cover
+  }
+  st.teacher_absences = (st.teacher_absences || []).filter((a) => !a.seeded)
+  st.timetable_substitutions = (st.timetable_substitutions || []).filter((x) => !x.seeded)
+  st.demo_day = { date: today.dateKey, day: today.dayName }
+
+  const edited = st.register_edited_on === today.dateKey
+  if (edited) return true
+
+  const seeded = buildDemoRegister(st.timetable_slots || [], today)
+  st.teacher_absences.push(...seeded.absences)
+  st.timetable_substitutions.push(...seeded.substitutions)
+  /* Read state follows the notification id, so a rolled-forward demo notice does
+     not come back unread every morning. */
+  const readAt = new Map((st.notifications || []).filter((n) => n.seeded).map((n) => [n.id, n.read_at || null]))
+  st.notifications = [
+    ...(st.notifications || []).filter((n) => !n.seeded),
+    ...seeded.notifications.map((n) => ({ ...n, read_at: readAt.get(n.id) || null })),
+  ]
+  return true
 }
 
 /* ------------------------------------------------------------- build seed -- */
@@ -426,7 +516,8 @@ function enrollmentRows() {
 
 async function buildSeed() {
   const slots = generateSlots()
-  const seeded = seedAbsence(slots)
+  const today = schoolDayFrom(nowInTimezone(), DAYS)
+  const seeded = buildDemoRegister(slots, today)
   const enrollments = enrollmentRows()
   const community = buildGroups({ sections: CLASS_SECTIONS, teachers: TEACHERS, slots, enrollments })
   const groupData = {
@@ -454,6 +545,10 @@ async function buildSeed() {
 
   return {
     version: SEED_VERSION,
+    /* Which school day the seeded register belongs to, so a cached demo can be
+       rolled forward instead of showing yesterday's attendance. */
+    demo_day: { date: today.dateKey, day: today.dayName },
+    register_edited_on: null,
     profiles: [
       ...ADMIN_SEED.map((a) => ({ id: a.id, email: a.email, full_name: a.full_name, role: 'admin', designation: a.designation, subject: null, admission_number: null, employee_id: null, class_section: null, is_active: true })),
       ...TEACHERS.map((t) => ({ id: t.id, email: t.email, full_name: t.full_name, role: 'teacher', designation: null, subject: t.subject, admission_number: null, employee_id: t.employee_id, class_section: null, is_active: true })),
@@ -535,8 +630,10 @@ export const pitchStore = {
     if (state) return state
     if (!loading)
       loading = (async () => {
-        state = readCached() || (await buildSeed())
-        if (!readCached()) persist()
+        const cached = readCached()
+        state = cached || (await buildSeed())
+        const rolled = refreshDemoDay(state)
+        if (!cached || rolled) persist()
         dropOldKeys()
         return state
       })()

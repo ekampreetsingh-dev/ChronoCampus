@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
-import { DAYS, PERIODS, configureSchedule, nowInTimezone } from './bellSchedule.js'
+import { DAYS, PERIODS, configureSchedule, nowInTimezone, settings as schoolSettings } from './bellSchedule.js'
+import { dateKeyInZone, dateKeyOf, relativeLabel } from './schoolTime.js'
 import { normRoom } from './conflicts.js'
 import { groupIdFor, membershipId } from './groups.js'
 import { pitchStore, DEMO_CODES, TEACHERS } from './pitchStore.js'
@@ -37,6 +38,16 @@ const write = (fn) => pitchStore.mutate(fn)
 /** Timestamps alone collide when a batch issues several rows in one millisecond. */
 let uidSeq = 0
 const uid = (prefix) => `${prefix}-${Date.now()}-${(uidSeq += 1)}`
+
+/**
+ * The date the school is on, in its own timezone. Attendance and cover are filed
+ * per date, and a UTC slice of the browser's clock puts an evening register on
+ * tomorrow's page for any school east of Greenwich.
+ */
+const schoolToday = () => dateKeyInZone(new Date(), schoolSettings.timezone) || dateKeyOf(nowInTimezone())
+
+/** Who is acting: the signed-in demo identity, or the office account. */
+const demoActor = () => loadSession()?.id || 'adm-01'
 
 const periodLabelOf = (n) => PERIODS.find((p) => Number(p.n) === Number(n))?.label || `P${n}`
 
@@ -1769,7 +1780,12 @@ export const db = {
   async listSlots(filters = {}) {
     if (isDemo()) {
       const s = await pitchStore.ready()
-      const absences = new Set((s.teacher_absences || []).map((a) => String(a.teacher_id)))
+      /* Scoped to today's register: an absence filed for one date says nothing
+         about the same teacher's periods on the other five days. */
+      const todayKey = schoolToday()
+      const absences = new Set(
+        (s.teacher_absences || []).filter((a) => !a.on_date || a.on_date === todayKey).map((a) => String(a.teacher_id)),
+      )
       return s.timetable_slots.filter((slot) => {
         if (filters.class_section && slot.class_section !== filters.class_section) return false
         if (filters.class_section_id && slot.class_section_id !== filters.class_section_id) return false
@@ -2058,21 +2074,40 @@ export const db = {
   },
 
   /* ------------------------------------------------- absences & coverage -- */
-  async listAbsences(date = new Date().toISOString().slice(0, 10)) {
+  async listAbsences(date = schoolToday()) {
     if (isDemo()) return read().teacher_absences.filter((a) => a.on_date === date)
     const { data, error } = await supabase.from('teacher_absences').select('*').eq('on_date', date)
     if (error) throw error
     return data || []
   },
 
-  async setAbsence(teacherId, on, reason = '', date = new Date().toISOString().slice(0, 10)) {
+  async setAbsence(teacherId, on, reason = '', date = schoolToday()) {
+    const actor = demoActor()
     if (isDemo()) {
-      await write((s) => ({
-        ...s,
-        teacher_absences: on
-          ? [...s.teacher_absences.filter((a) => a.teacher_id !== teacherId || a.on_date !== date), { teacher_id: teacherId, on_date: date, reason }]
-          : s.teacher_absences.filter((a) => !(a.teacher_id === teacherId && a.on_date === date)),
-      }))
+      await write((s) => {
+        const next = {
+          ...s,
+          teacher_absences: on
+            ? [...s.teacher_absences.filter((a) => a.teacher_id !== teacherId || a.on_date !== date), { teacher_id: teacherId, on_date: date, reason, marked_by: actor }]
+            : s.teacher_absences.filter((a) => !(a.teacher_id === teacherId && a.on_date === date)),
+          /* The office has now worked on this day's register, so the demo seed
+             leaves it alone instead of re-populating it on the next load. */
+          register_edited_on: date,
+        }
+        next.audit_logs = [
+          {
+            id: uid('aud'),
+            actor_id: actor,
+            actor_role: 'admin',
+            action: on ? 'attendance.absent' : 'attendance.restore',
+            target: s.teachers.find((t) => String(t.id) === String(teacherId))?.full_name || `Teacher ${teacherId}`,
+            metadata: { date, reason: reason || null, teacher_id: teacherId },
+            at: new Date().toISOString(),
+          },
+          ...(s.audit_logs || []),
+        ]
+        return next
+      })
     } else if (on) {
       const { error } = await supabase
         .from('teacher_absences')
@@ -2085,6 +2120,18 @@ export const db = {
     const name = (await db.teachers()).find((t) => String(t.id) === String(teacherId))?.full_name || 'A teacher'
     const dayName = DAYS[Math.min((new Date(`${date}T12:00:00`).getDay() + 6) % 7, DAYS.length - 1)]
     const open = on ? (await db.listSlots({ day: dayName })).filter((s) => String(s.teacher_id) === String(teacherId)).length : 0
+    if (!isDemo()) {
+      /* A register change is a privileged change: it belongs in the audit trail
+         the dashboard reads, in live mode exactly as in the demo store. */
+      const { error: auditError } = await supabase.from('audit_logs').insert({
+        actor_id: (await supabase.auth.getUser()).data?.user?.id || null,
+        actor_role: 'admin',
+        action: on ? 'attendance.absent' : 'attendance.restore',
+        target: name,
+        metadata: { date, reason: reason || null, teacher_id: teacherId, periods_needing_cover: open },
+      })
+      if (auditError) throw auditError
+    }
     await db.pushNotification({
       audience: 'admin',
       kind: 'absence',
@@ -2828,20 +2875,7 @@ export const db = {
 
 const row2hint = (p) => `${p.slice(0, 3)}••••-${p.split('-')[1]}-•••`
 
-/**
- * Relative label for a stored instant. A future timestamp must never read as
- * "just now" — that would present something that has not happened as history —
- * so the sign is kept and the wording follows it.
- */
-function relativeTime(iso) {
-  const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000)
-  const future = mins < 0
-  const abs = Math.abs(mins)
-  if (abs < 1) return 'just now'
-  const unit =
-    abs < 60 ? `${abs}m` : abs < 1440 ? `${Math.round(abs / 60)}h` : abs < 43200 ? `${Math.round(abs / 1440)}d` : new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
-  if (unit.includes('/')) return unit
-  return future ? `in ${unit}` : `${unit} ago`
-}
+/** Relative label for a stored instant — one implementation, in `lib/schoolTime`. */
+const relativeTime = (iso) => relativeLabel(iso)
 
 export { nowInTimezone }
