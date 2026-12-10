@@ -33,7 +33,7 @@ Every number below is read from the seeded demo school on its demonstrated day
 | --- | --- | --- |
 | **D7** | One card, "Completion & coverage", mixed a weekly progress bar (`2,459 of 2,592`) with daily rows ("Covered by a substitute today", "Bells needing a decision"). | Two different denominators presented as one measure. |
 | **D8** | "Bells needing a decision" = `uncovered + unstarted + conflicts.length`. | Adds periods, sections and clashes — three different units — into one number. |
-| **D9** | `classesRunning = new Set(active.map(s => s.grade)).size` displayed beside "Classes & sections 56". | Counted **grades** (16) where the label said classes; today's card counted **sections** (56). Same words, two meanings. |
+| **D9** | The word "classes" denoted **grades** in the KPI sub (`classesRunning = new Set(active.map(s => s.grade))`) and **sections** in the today card (`new Set(today.map(s => s.class_section))`). | Two populations under one word; the today card's "Classes running" never said what it counted or how many staff that implied. |
 | **D10** | The denominator `cells` was computed but never explained on screen. | 2,592 looks arbitrary unless the reader is told it is 6 working days × each active section's own bell schedule. |
 | **D11** | Rows outside the board (archived section, non-working day, period beyond that section's bell schedule, duplicate cell) were counted into `slots.length` progress. | Completion could exceed the periods that actually exist, or count rows the scheduler would reject. |
 | **D12** | A non-working day fell through to the generic "Nothing scheduled today" empty state. | Indistinguishable from "the timetable has not been built", and coverage of an empty day could read as 100%. |
@@ -52,9 +52,9 @@ Every number below is read from the seeded demo school on its demonstrated day
 | # | Defect | Why it is wrong |
 | --- | --- | --- |
 | **D17** | Button read **"Show all 401"** and the caption never said how many rows were visible. | Correct total, but no visible-count, no remaining-count, no ordering explanation. |
-| **D18** | Rows were ordered by time only; the running bell and uncovered periods were not prioritised, and duplicates were possible. | The principal's two real questions — "what is on now?" and "what needs cover?" — were buried in 401 rows. |
-| **D19** | `periodAt(livePeriod)` was called **without** the section's bell schedule. | Every row showed the senior-school bell times, so a junior section's 08:00 period was labelled with another schedule's time. |
-| **D20** | The live banner read **"0 is running now"** for the zero period. | The period's own label is "0", which reads as a count. |
+| **D18** | The order was `[...head, ...problems, ...next]`, and `next` filtered out `head` but not `problems`. | Any period after the running bell that also needed cover was listed **twice**; the visible list could exceed the day's real length, and the caption gave no way to notice. |
+| **D19** | The live banner called `periodAt(livePeriod)` with **no** section's schedule, while the rows called `periodAt(n, periodsFor(s.class_section))` with their own. | The same period could carry two different clock times on one screen — the banner's default senior bell and the row's real one. |
+| **D20** | That banner printed the raw label: **"0 is running now"** for the zero period. | The period's own label is "0", which reads as a count. |
 | **D21** | Rows were not memoised. | Widening a 401-period day re-rendered every row's derived bell times on each keystroke of state. |
 
 ### Recent activity (requirement 5)
@@ -89,8 +89,8 @@ Every number below is read from the seeded demo school on its demonstrated day
 | # | Defect | Why it is wrong |
 | --- | --- | --- |
 | **D34** | Eight quick actions existed but were never exercised; their subs repeated the misleading counts ("1 unverified", "56 active"). | A decorative button is indistinguishable from a working one until it is clicked. |
-| **D35** | Charts and lists had no loading skeleton (only the today card did); empty states were one-liners. | First paint showed `0%`, `0`, and an empty donut — i.e. the loading state looked like bad data. |
-| **D36** | Long teacher/section names and the `HH:MM` column had no fixed width, truncation or `title`. | Overflow pushed the row layout at narrow widths. |
+| **D35** | Only the today card had a loading skeleton; the KPI tiles, both charts, the progress bar, the audit feed, the alerts and the calendar rendered their empty/zero state while data was still in flight. | First paint showed `0%`, `0`, an empty donut and "Nothing recorded yet." — the loading state was indistinguishable from bad data. |
+| **D36** | The mini-stats carried a value and no definition, and no `title`; truncated columns had no `title` fallback either. | A truncated name or a bare "13" had no way to be read in full, and nothing defined what the number counted. |
 | **D37** | No automated test covered any dashboard figure. | Nothing prevented a regression of D1–D33. |
 
 ---
@@ -134,12 +134,16 @@ Every number below is read from the seeded demo school on its demonstrated day
   16 grades) with a sentence that keeps them apart: *"the two percentages answer different questions and are
   never interchangeable."* Non-working days report `scheduled: 0`, `coveragePct: null` and point at the next
   working day (**D7–D12, D29**).
+* **Today card** — mini-stats now read "Periods scheduled 401 / of 432 the sections sit on Thursday",
+  "Classes running 56 / 16 grades · 78 staff teaching", "Covered 388 / 1 held by a substitute", "Needing cover
+  13 / 13 held by staff out · 0 with no teacher" (**D9**).
 * **Two visualisations, one card** — an `AreaLine` of periods placed per weekday (432/432/411/401/386/397) and a
   `BarChart` of privileged changes per calendar date over an explicit rolling window labelled
   *"05 Dec 2026 – 11 Dec 2026 · Kolkata"*, with the honest empty state *"No privileged change was recorded in
   these 7 days — the 2 loaded rows run from 01 Apr 2026 to 01 Apr 2026."* Card sub: *"Two measures that are not
   comparable, each on its own scale"* (**D13, D14, D16**).
-* **Preview** — caption *"Showing 6 of 401 periods — the running bell first, then 12 more needing cover, then the
+* **Preview** — `prioritiseToday` de-duplicates by row id, so the running bell, then the uncovered periods, then
+  the rest of the day in time order can never list a period twice; caption *"Showing 6 of 401 periods — the running bell first, then 12 more needing cover, then the
   day in time order"*, button "Show all 401" / "Show less", ordering de-duplicated, rows memoised, each row's bell
   times taken from **its own section's** schedule, live banner *"Zero period (08:00–09:00) is running now"*
   (**D17–D21**).
@@ -161,9 +165,10 @@ Every number below is read from the seeded demo school on its demonstrated day
   school timezone, with a summary line and a useful empty state (**D30, D31**).
 * **Quick actions** — all eight verified by clicking them in a mounted DOM and asserting the destination page's
   own marker text; subs now carry real counts (**D34**).
-* **Polish** — skeletons for every chart, list and progress bar while booting; fixed-width truncating columns with
-  `title` fallbacks; `min-w-0` throughout; hints hidden below `sm` but kept in `title`; `formatCount` on every
-  figure so 2,459 never renders as 2459 (**D35, D36**).
+* **Polish** — a skeleton for every chart, list and progress bar while booting, so a loading dashboard never
+  reads as a zeroed one; each mini-stat gained a definition line (`title` on all viewports, visible from `sm`);
+  truncated columns and the clock column carry `title` fallbacks with the full period label and times; `min-w-0`
+  throughout; `formatCount` on every figure so 2,459 never renders as 2459 (**D35, D36**).
 * **Charts** (`src/components/ui/charts.jsx`) — `BarChart` gained `unit`, `emptyHint`, per-row `hint` and an
   empty figure; `DonutChart` gained `emptyHint`; `AreaLine` gained `label`, `zeroHint` and per-point `hints`, so
   every series names its unit and an all-zero series says so instead of drawing a flat line.
