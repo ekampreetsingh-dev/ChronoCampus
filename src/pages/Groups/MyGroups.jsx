@@ -165,10 +165,18 @@ function GroupCard({ group }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5 mt-auto">
-        <Chip tone="sage" icon={Users}>
-          {group.teacher_count ?? 0} teachers
+        <Chip
+          tone="sage"
+          icon={Users}
+          title={`${group.teacher_count ?? 0} subject teacher${(group.teacher_count ?? 0) === 1 ? '' : 's'} added to this group, besides the class teacher named above`}
+        >
+          {group.teacher_count ?? 0} subject teachers
         </Chip>
-        <Chip tone="info" icon={GraduationCap}>
+        <Chip
+          tone="info"
+          icon={GraduationCap}
+          title={`${group.student_count ?? 0} student${(group.student_count ?? 0) === 1 ? '' : 's'} enrolled in this class and added to the group`}
+        >
           {group.student_count ?? 0} students
         </Chip>
         {group.is_active === false ? (

@@ -8,8 +8,9 @@ component and every existing feature were kept, and the same clock service the t
 use now drives this one.
 
 **Verification**
-`node scripts/student-render.mjs` → **PASSED · 515 checks** (the real React portal mounted in a DOM, signed
+`node scripts/student-render.mjs` → **PASSED · 546 checks** (the real React portal mounted in a DOM, signed
 in as one student, 15 sections including 11 staged data scenarios, a real class change and a restore).
+515 of those are round 1; **§7 below is round 2**, which added 31.
 `node scripts/teacher-render.mjs` → **PASSED · 243 checks**, `node scripts/dashboard-integrity.mjs` →
 **PASSED · 101 checks**, `node scripts/dashboard-render.mjs` → **PASSED · 95 checks** — all re-run, because
 `primitives.jsx`, `charts.jsx`, `useSchool.jsx` and `supabase.js` are shared with those portals.
@@ -21,7 +22,8 @@ as **stu-01 Gurpreet Singh Sandhu** (`gurpreet.sandhu@student.chronocampus.edu.i
 who starts with **no enrolment at all** and is seated in **11-A Science** with the school's own code
 `SCI11A-2026-K7Q`. That class: 30 published periods across Monday–Saturday, 5 a day, P0–P4 08:00–11:40 on
 `bell-senior`; **14 of the 30 carry a homework note**; **0 cover records**; class teacher `tch-01`
-Dr. Neelam Kaur (Physics), home room 1110; one unread notice (`ntf-4`, *Homework updated for 11-A Science*).
+Dr. Neelam Kaur (Physics), home room 1110; one unread notice (`ntf-4`, *Homework published for 11-A Science*,
+scoped to that class and quoting a note really on its board — see §7.1 R2-5).
 At 10:30 the class is in **P3 10:20–11:00** with **P4 Physical Education at 11:00** still to come.
 
 ---
@@ -544,10 +546,162 @@ found.
    out-of-hours states by rendering the hero from a forced plan.
 10. **The rate limit is keyed differently in the two modes**: `verification_attempts` by email in demo,
     `class_code_attempts` by `user_id` in live. Same rule (five in ten minutes), different ledger.
-11. **`MyGroups.jsx` still prints `0 students` and `Students reached 1`** without checking `group_members`. The
-    page is outside this audit's scope; §7 asserts only that the student lands in the right group and is a
-    member of it.
+11. **`MyGroups.jsx` reads its counts from `group_members`, not from the enrolment roll** (`shapeGroup` in
+    `src/lib/supabase.js`), so `Students reached` and the group card's `students` chip count *group members*.
+    Verified correct in round 2: with the demo student enrolled, `grp-11a` holds `stu-01` and `stu-02`, and the
+    card prints `2 students`. The `teachers` chip counted only `role: 'teacher'` members and so silently
+    excluded the class teacher, who is the group's `manager` and is named on the same card — round 2 relabelled
+    it `subject teachers` with a title stating the definition. The two ledgers can still disagree: a student
+    enrolled by the office but never synced into the group is on the roll and not in the count (see §6.3).
 12. **`weekCapacity(periods)`** (admin) is still one schedule × configured days, which under-counts a school
     running several bells. Unchanged by this work.
 13. **`server.allowedHosts: ['.e2b.app']`** in `vite.config.js` is a sandbox convenience for the live preview
     and can be removed for a real deployment.
+
+---
+
+## 7. Round 2 — accuracy and functionality audit
+
+**Date** 10 Dec 2026 · same branch, same frozen instant (Thursday 10 Dec 2026, 10:30 Asia/Kolkata), same
+student. Round 1 built the dashboard against the shared clock and figure layers; round 2 re-read every
+figure it prints against the records those layers are built from, and then read the records themselves.
+
+**Verification** `student-render` **546** · `layout-render` **676** · `teacher-render` **243** ·
+`dashboard-integrity` **101** · `dashboard-render` **95** — **1,661 checks**, all passing.
+`npx vite build` clean in 3.6 s. The three non-student harnesses were re-run because `pitchStore.js` and
+`MyGroups.jsx` are shared with the teacher and admin portals.
+
+### 7.1 Issues discovered
+
+Seven defects: five in what the dashboard printed, one in the demo data it printed it from, one in the
+harness that was supposed to catch the first four.
+
+| # | Where | What was wrong |
+| --- | --- | --- |
+| **R2-1** | `StudentPortal.jsx` Today card · `studentStats.js` | The card printed a count of *finished* periods beside a duration covering the *whole day*: **"3 held · 3 h 40 of class"** at 10:30, when 3 of 5 periods had run and 3 h 40 (220 min) is all five. At 11:05 it printed "4 held · 3 h 40". `minutesHeld` sums every non-cancelled row of the day, so it is the length of the board, not the time sat through. |
+| **R2-2** | `StudentPortal.jsx` rest-of-today list | With the last period running and nothing after it, the empty list said **"Every period published for Thursday has been held."** — directly contradicting the "1 running" printed four lines below it. |
+| **R2-3** | `StudentPortal.jsx` *With homework set* card | The split read **"9 held · 4 still to come"** = 13, against the figure **14** printed above it. The note on the period running now was in neither half. The homework page itself split the same 14 correctly (9 held · 0 later today · 1 running now · 4 later this week). |
+| **R2-4** | `studentStats.js` notice note | No pluralisation, on a sentence read aloud on the Overview card: **"1 notice are addressed to you (1 about homework) and 1 of them are unread."** `pl()` existed in the same file and was used everywhere else. |
+| **R2-5** | `pitchStore.js` seed `ntf-4` | The one notice every student received promised **"Physics — derive the projectile range formula before the next period."** No slot on any of the 56 sections' boards carries that note: 11-A's only Physics notes are *HC Verma Ch 3 — objective questions 1 to 15*, on Tuesday P2 and Saturday P4. Tapping "Open homework" led to a page that did not contain it — invented homework, which is exactly what the brief forbids. The same row carried no class scoping, so the card beside it read **"Addressed to every student"** while its title named one class. |
+| **R2-6** | `MyGroups.jsx` group card (`shapeGroup` in `supabase.js`) | The chips read **"3 teachers · 2 students"** for a group holding four staff: `teacher_count` counts `role: 'teacher'` members only, and the class teacher is the group's `manager`, named separately on the same card. Nothing on the card said which of the two ledgers the numbers came from. |
+| **R2-7** | `scripts/student-render.mjs` | *Harness, not product.* `expected()` called `studentWeek()` **without** the `notices` argument the portal passes, so `week.notices` was always `{total: 0, unread: 0}` and the note text of R2-4 was never asserted against anything. Three further places recomputed "notices addressed to this student" with a narrower rule than the product's own `forMe` (they ignored `payload.class_section`, which is where live keeps the scoping). |
+
+**Audited and found correct — deliberately not changed.** The hero's live period (P3 10:20–11:00, 25 %,
+"30 of 40 minutes left", 10 elapsed + 30 left = 40); *Up next* (P.E. P4 11:00–11:40, "starts in 30 min"),
+including its roll to "Friday 11 Dec · Zero period 08:00–09:00" once nothing is left today; the day
+reconciliation "3 held · 1 running · 1 to come = 5 today"; the week strip Mon–Sat with homework counts
+3/2/2/3/2/2 = 14; "Expected to be held 30 = 30 published − 0 on a holiday"; "Class time on the board 22 h
+across 6 teaching days"; the *47 % of 30 periods* denominator; the notification panel "Inbox 1 · Unread 1 ·
+Read 0" against a badge of 1; the read-only Academic Record and its explanation that a class change needs a
+school-issued code; **"Students reached 2"**, which is `group_members` and is right once the demo student is
+seated (the round-1 limitation blaming it was stale and has been corrected in §6.11); one clock and one
+timezone for the whole portal — `dayPlan` is computed once in `StudentLayout` and shared, and the only other
+`new Date()` calls format enrolment timestamps.
+
+Also re-confirmed rather than fixed: `STUDENT_AT` outside configured hours renders the **simulated** demo
+clock (08:01, labelled "· simulated demo clock"). That is the documented behaviour of `useChronoClock` —
+demo mode plays a school day so a live rail is always demonstrable — not a stuck clock. §10 reaches the
+before-school, after-school, between-bells, weekly-off, holiday, cancelled and empty-board states by
+rendering the hero from a forced plan, which is why they are covered without freezing the wall clock.
+
+### 7.2 Files changed
+
+| File | Change |
+| --- | --- |
+| **`src/lib/studentStats.js`** | `studentDay` gains `minutesCompleted`, `minutesSoFar` and `minutesLeft`, each documented against `minutesHeld`; the notice note pluralises its subject and its unread clause. |
+| **`src/pages/StudentPortal.jsx`** | The Today card's hint prints minutes *so far* and minutes *left*, and its tooltip spells out the addition; the rest-of-today empty state distinguishes "a period is running" from "the day is over"; the homework card's split names the running period. |
+| **`src/lib/pitchStore.js`** | `buildDemoRegister(slots, today, enrollments)` derives the student homework notice from the board: one notice per class the seeded cohort actually sits in, quoting a note a teacher really published (today's if there is one, otherwise the earliest this week), scoped in `payload.class_section`, and **not sent at all** when the class has no published note. Both call sites hand over the roll they already have. |
+| **`src/pages/Groups/MyGroups.jsx`** | The group card's chips say what they count — `N subject teachers` with a title stating the class teacher is not among them, `N students` with a title naming `group_members` as the source. |
+| **`scripts/student-render.mjs`** | +31 checks; one `forStudent()` helper replaces four divergent copies of the scoping rule; `expected()` passes `notices` to `studentWeek` as the portal does. |
+| **`STUDENT_DASHBOARD_AUDIT.md`** | This section, plus the correction to §6.11. |
+
+No route, navigation entry, token, stylesheet rule, animation or component API moved. `schoolClock.js`,
+`schoolTime.js`, `AppShell.jsx`, `NotificationPanel.jsx` and `primitives.jsx` are untouched this round.
+
+### 7.3 Logic and calculations corrected
+
+**Minutes of class.** Four distinct quantities are now named, because one field was serving two of them:
+
+```
+minutesHeld      = Σ durationMinutes over every non-cancelled row of the day   (the board's length)
+minutesCompleted = Σ durationMinutes over rows whose window has ended           (what has been sat)
+minutesElapsed   = clamp(plan.minutes − live.startMinutes, 0, live.duration)    (part of the live row)
+minutesSoFar     = minutesCompleted + minutesElapsed
+minutesLeft      = minutesHeld − minutesSoFar
+```
+
+The invariant `minutesSoFar + minutesLeft = minutesHeld` is asserted, and `minutesElapsed` is asserted
+against the progress bar's own `aria-valuenow`, so the card, the bar and the "N of M minutes left" line
+cannot drift apart. At 10:30 that is 140 + 10 = **150 min = "2 h 30 of class so far · 1 h 10 left"**, and
+2 h 30 + 1 h 10 = 3 h 40, the day's real length. `minutesLeft` cannot go negative: `completed ⊆ held`, and
+`minutesElapsed` is clamped to the live row's own duration.
+
+**Homework split.** `held + running + laterToday + laterThisWeek = total` is now asserted against the figure
+printed above the hint, so a status can no longer fall out of the sentence. 9 + 1 + 0 + 4 = 14. No status was
+invented: the school still records no due date, no submission and no completion, and the page still says so.
+
+**Notice scoping.** One rule, `forStudent()`, mirrors `forMe` in the data layer: a personal notice is for that
+person, a class notice is for that class whether the scoping sits on the row or in its payload, and anything
+else reaches the whole role. The harness and the product now agree by construction rather than by luck.
+
+**Seeded notice.** Derived, not written. The classes are the sections the seed enrols its five students into,
+plus wherever the demo student has since been verified; the note is the class's own published note for today
+or the earliest this week; ids are stable across a day roll so a student's read state follows. If a class has
+no published note, it gets no notice — the seed can no longer claim homework that does not exist.
+
+### 7.4 Tests performed and results
+
+`node scripts/student-render.mjs` → **PASSED · 546 checks**. New this round:
+
+- **Today card** — the hint equals the recomputed `held · so far · left`; `minutesSoFar = minutesCompleted +
+  minutesElapsed`; `minutesSoFar + minutesLeft = minutesHeld`; `minutesHeld` is the board's own sum; the
+  tooltip states the arithmetic; `minutesElapsed` agrees with the bar's `aria-valuenow`.
+- **Homework card** — the hint names every status including the running one; the four parts add back to the
+  printed total.
+- **Notices** — the note's counts equal the store's; its subject and its unread clause both agree in number;
+  every homework notice quotes a note really published on this class's board and starts with a subject that
+  board carries; no notice is scoped to another class; another class's notice never reaches this student's
+  panel (the school does send three, one per walkthrough class).
+- **New clock moment** — *the last period running, nothing after it* (11:05) joins §10's matrix: one honest
+  state, no `undefined`/`NaN`, the weekday dated, the progress arithmetic holding, **an empty list that says a
+  period is running rather than that the day is over**, and `minutesSoFar`/`minutesLeft` counting the elapsed
+  part of the running period.
+- **Class group card** — the teacher and student chips equal the `group_members` counts; both chips state
+  their definition in a title; the class teacher named on the card is the group's manager; this student is one
+  of the counted members; every counted subject teacher really has a slot in this class.
+
+Requirement 8's matrix, all passing: live period (10:30 P3) · between periods (junior board with a break) ·
+no remaining periods (11:05, 11:50, 19:22) · with homework (14 notes) and without (a class seeded with none) ·
+with a substituted period (`sub-1`) · empty timetable · a different school day (Mon 07 Dec, Wed 09 Dec at
+09:15, Sat 12 Dec, Sun 13 Dec weekly off, Christmas Day and the day after). §13 still proves the dashboard,
+the timetable page and the homework page print the same figures.
+
+Regression gates: `layout-render` **676**, `teacher-render` **243**, `dashboard-integrity` **101**,
+`dashboard-render` **95** — all passing, and `npx vite build` clean. The shared `MyGroups.jsx` and
+`pitchStore.js` edits are why the teacher and admin runs were re-run rather than assumed.
+
+### 7.5 Remaining issues requiring attention
+
+1. **No browser measurement.** As in round 1 (§6.8), there is no Chrome in this sandbox, so every
+   narrow-screen claim is an inspection of markup and stylesheet. The one new risk is the longer Today hint
+   ("3 held · 2 h 30 of class so far · 1 h 10 left"): it lives in `Stat`'s `hidden sm:flex` block, is not
+   `truncate`d, wraps on `leading-snug`, and carries the full string in a `title`, so it grows the card
+   rather than clipping it — but that is a reading of the classes, not a measurement. `scripts/shot.mjs`
+   (Chrome on :9222) would confirm it.
+2. **Two ledgers still describe a class's students.** `MyGroups.jsx` counts `group_members`; the enrolment
+   roll counts `student_enrollments`. `enrollInDemo` syncs them, but the live `verify_and_enroll` does not
+   (§6.3), so a student seated against the live database can be on the roll and absent from the group count.
+   The chips now say which ledger they read; reconciling the two needs a migration, not a display change.
+3. **`notifications` has no `class_section` column.** The scoping rides in `payload`, which `forMe` reads in
+   both modes, so this works — but it cannot be indexed or filtered in SQL, and a notice written without the
+   payload silently reaches every student in the role.
+4. **Migration `0011_notification_state.sql` is still unapplied**, and `notices_write` is still
+   `with check (true)` (§6.1, §6.2).
+5. **The demo clock still simulates outside configured hours** (§6.9). Correct and clearly labelled, but it
+   means an evaluator opening `/student` at 19:00 sees a school day in progress rather than an empty
+   building. Turning that off is a product decision, not a bug fix.
+6. **Homework statuses beyond "held" remain impossible.** The school stores no due date, no submission and no
+   completion, so *assigned / due soon / overdue / completed* cannot be shown without a schema change. The
+   dashboard says so in three places rather than guessing; that is the honest state, not a finished one.
+7. **`weekCapacity(periods)`** still under-counts a school running several bell schedules (§6.12), and
+   **`server.allowedHosts: ['.e2b.app']`** is still a sandbox convenience (§6.13).

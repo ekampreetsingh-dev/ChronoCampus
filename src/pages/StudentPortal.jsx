@@ -444,7 +444,11 @@ function HeroNext({ plan, day, next, facts, clockLine, onOpenTimetable }) {
         ))}
         {!day.upcoming.length ? (
           <li className="text-sm t3">
-            {day.scheduled ? `Every period published for ${plan.dayName} has been held.` : `No periods are published for ${facts.name || 'your class'} today.`}
+            {day.liveCount
+              ? `${day.live.periodLabel} is running now${day.live.hasHomework ? ', with homework published against it' : ''}, and nothing follows it today.`
+              : day.scheduled
+                ? `Every period published for ${plan.dayName} has been held.`
+                : `No periods are published for ${facts.name || 'your class'} today.`}
           </li>
         ) : null}
       </ul>
@@ -566,8 +570,12 @@ export function StudentOverview() {
                         ? 'nothing left today'
                         : 'no periods published'
               }
-              hint={plan.runs ? `${day.completed.length} held · ${durationLabel(day.minutesHeld)} of class` : summary.headline}
-              title={`${day.notes.scheduled} ${day.completed.length} held + ${day.liveCount} running + ${day.upcoming.length} to come = ${day.scheduled}${day.cancelled.length ? `, and ${day.cancelled.length} cancelled by the office` : ''}.`}
+              hint={
+                plan.runs
+                  ? `${day.completed.length} held · ${durationLabel(day.minutesSoFar)} of class so far${day.minutesLeft ? ` · ${durationLabel(day.minutesLeft)} left` : ''}`
+                  : summary.headline
+              }
+              title={`${day.notes.scheduled} ${day.completed.length} held + ${day.liveCount} running + ${day.upcoming.length} to come = ${day.scheduled}${day.cancelled.length ? `, and ${day.cancelled.length} cancelled by the office` : ''}. ${durationLabel(day.minutesSoFar)} has gone: ${durationLabel(day.minutesCompleted)} in the ${day.completed.length} finished period${pl(day.completed.length)}${day.minutesElapsed ? ` plus ${durationLabel(day.minutesElapsed)} of the running one` : ''}; ${durationLabel(day.minutesLeft)} is still ahead on the board.`}
               icon={Clock4}
               tone="accent"
             />
@@ -576,7 +584,11 @@ export function StudentOverview() {
               value={formatCount(week.withHomework)}
               to="/student/homework"
               sub={week.homeworkPct === null ? 'no periods published' : `${week.homeworkPct}% of ${week.scheduled} period${pl(week.scheduled)}`}
-              hint={`${homework.held} held · ${homework.laterToday + homework.laterThisWeek} still to come`}
+              hint={
+                homework.running
+                  ? `${homework.held} held · ${homework.running} running now · ${homework.laterToday + homework.laterThisWeek} still to come`
+                  : `${homework.held} held · ${homework.laterToday + homework.laterThisWeek} still to come`
+              }
               title={week.notes.homework}
               icon={BookOpenText}
               tone="success"

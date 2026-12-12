@@ -82,7 +82,7 @@ npm install --no-save jsdom esbuild && node scripts/layout-render.mjs      # 676
 npm install --no-save jsdom esbuild && node scripts/dashboard-render.mjs   # 95 checks: the real admin dashboard in a DOM, ten data scenarios
 npm install --no-save jsdom esbuild && node scripts/teacher-render.mjs     # 243 checks: the real teacher portal in a DOM, clock states, covers, notices, privacy
 DUMP=1 node scripts/teacher-render.mjs                                    # print every teacher page as the signed-in teacher reads it, and stop
-npm install --no-save jsdom esbuild && node scripts/student-render.mjs     # 515 checks: the real student portal in a DOM — the class gate, every clock state, covers, cancellations, an empty board, another school day, privacy
+npm install --no-save jsdom esbuild && node scripts/student-render.mjs     # 546 checks: the real student portal in a DOM — the class gate, every clock state, covers, cancellations, an empty board, another school day, privacy
 DUMP=1 node scripts/student-render.mjs                                    # print every student page as the signed-in student reads them, and stop
 STUDENT_AT=11:50 node scripts/student-render.mjs                          # pin the whole run to another moment of the school day
 node scripts/shot.mjs        # drives a Chrome on :9222, screenshots every portal at 1366x657, audits overflow + console errors
