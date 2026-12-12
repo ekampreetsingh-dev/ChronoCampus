@@ -134,6 +134,19 @@ export function studentDay({ slots = [], plan = null, records = [], periodsForSe
   const upcoming = plan?.runs ? held.filter((r) => r.state === SLOT_STATE.UPCOMING) : []
   const scheduled = plan?.runs ? held.length : 0
 
+  /* Four different minutes, because one field was serving two of them.
+     `minutesHeld` is the length of the whole published day and is a property of
+     the board; `minutesCompleted` is what has already ended; `minutesElapsed` is
+     the part of the running period the hero's bar has filled — the same clamp the
+     bar uses, so the two cannot disagree. Printing `minutesHeld` beside a count
+     of finished periods claimed three periods had run for the whole day. */
+  const sum = (list) => list.reduce((n, r) => n + (r.durationMinutes || 0), 0)
+  const minutesHeld = sum(held)
+  const minutesCompleted = sum(completed)
+  const minutesElapsed = live[0] && plan ? Math.max(0, Math.min(plan.minutes - live[0].startMinutes, live[0].durationMinutes || 0)) : 0
+  /** Minutes the student has really sat through at this instant. */
+  const minutesSoFar = minutesCompleted + minutesElapsed
+
   return {
     dayName: plan?.dayName || '',
     dateKey: plan?.dateKey || '',
@@ -154,8 +167,14 @@ export function studentDay({ slots = [], plan = null, records = [], periodsForSe
     offSchedule: held.filter((r) => !r.onSchedule),
     withHomework: held.filter((r) => r.hasHomework).length,
     covered: held.filter((r) => r.covered).length,
-    minutesHeld: held.reduce((n, r) => n + (r.durationMinutes || 0), 0),
-    minutesElapsed: live[0] && plan ? Math.max(0, Math.min(plan.minutes - live[0].startMinutes, live[0].durationMinutes || 0)) : 0,
+    /** The length of the whole published day, held *and* still to come. */
+    minutesHeld,
+    /** Minutes of the windows that have already ended. */
+    minutesCompleted,
+    minutesElapsed,
+    minutesSoFar,
+    /** Minutes still ahead on today's board, including the tail of the live period. */
+    minutesLeft: minutesHeld - minutesSoFar,
     /** `completed + live + upcoming = scheduled`, computed so a screen can print it. */
     reconciles: completed.length + live.length + upcoming.length === scheduled,
     notes: {
@@ -307,7 +326,11 @@ export function studentWeek({
         ? `${cancelledThisWeek} period${pl(cancelledThisWeek)} your class will not hold because the office cancelled the cover: ${counted.filter((r) => r.cancelled).map((r) => `${r.day} ${r.periodLabel}`).join('; ')}.`
         : 'Nothing on your board has been cancelled this week.',
       progress: today.notes.progress,
-      notices: `${(notices || []).length} notice${pl((notices || []).length)} are addressed to you (${homeworkNotices.length} about homework) and ${(notices || []).filter((n) => !n.read).length} of them are unread. The badge in the bar counts the same rows.`,
+      notices: (() => {
+        const all = (notices || []).length
+        const unread = (notices || []).filter((n) => !n.read).length
+        return `${all} notice${pl(all)} ${all === 1 ? 'is' : 'are'} addressed to you (${homeworkNotices.length} about homework) and ${unread} of ${all === 1 ? 'it' : 'them'} ${unread === 1 ? 'is' : 'are'} unread. The badge in the bar counts the same rows.`
+      })(),
     },
   }
 }

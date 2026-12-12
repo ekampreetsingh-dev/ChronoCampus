@@ -406,6 +406,20 @@ const go = async (label, marker, { timeout = 12000 } = {}) => {
  * shared modules the portal itself uses, so a disagreement is a rendering bug and
  * not two opinions about arithmetic.
  */
+/**
+ * Is this notice addressed to a student of `sectionName`? The rule is the one
+ * `forMe` in the data layer applies — a personal notice is for that person, a
+ * class notice is for that class (the scoping lives in the payload in live as
+ * well as demo), and anything else reaches the whole role. Recomputing it here
+ * with a narrower rule counted other classes' notices as this student's.
+ */
+function forStudent(n, sectionName, studentId = STUDENT.id) {
+  if (n.audience && n.audience !== 'student') return false
+  if (n.user_id) return String(n.user_id) === String(studentId)
+  const to = n.class_section ?? n.payload?.class_section ?? null
+  return to ? to === sectionName : true
+}
+
 async function expected(sectionName = CLASS_A, now = wall('10:30')) {
   const st = await pitchStore.ready()
   const slots = st.timetable_slots.filter((s) => s.class_section === sectionName)
@@ -414,11 +428,13 @@ async function expected(sectionName = CLASS_A, now = wall('10:30')) {
   const rows = rowsForSections([sectionName])
   const todayKey = dateKeyOf(now)
   const plan = dayPlan({ now, rows, holidays, todayKey, timezone: st.school_settings.timezone })
-  const week = studentWeek({ slots, plan, holidays, records, at: now })
+  const notices = (st.notifications || []).filter((n) => forStudent(n, sectionName))
+  /* The portal hands its notices to `studentWeek`; computing the week without
+     them left the note text unverified (and its grammar bug uncaught). */
+  const week = studentWeek({ slots, plan, holidays, records, notices, at: now })
   const next = nextClassPeriod({ slots, plan, holidays, records, at: now })
   const homework = homeworkList({ slots, plan, holidays, records, at: now })
   const facts = classFacts({ section: sectionName, sections: st.class_sections, schedules: st.bell_schedules, teachers: st.teachers, slots })
-  const notices = (st.notifications || []).filter((n) => n.audience === 'student' && (!n.class_section || n.class_section === sectionName))
   const enrolment = enrolmentFacts({ enrollments: (st.student_enrollments || []).filter((x) => String(x.student_id) === STUDENT.id), section: sectionName, sessions: st.academic_sessions })
   return { st, slots, records, rows, plan, week, day: week.today, next, homework, facts, notices, enrolment, todayKey, holidays, now }
 }
@@ -718,6 +734,17 @@ section('4 · Weekly statistics: every figure against the board, with its denomi
   check('today’s tooltip prints the reconciliation', new RegExp(`${day.completed.length} held \\+ ${day.liveCount} running \\+ ${day.upcoming.length} to come = ${day.scheduled}`).test(today?.title || ''), today?.title?.slice(0, 140))
   check('today’s figure opens the timetable', today?.to === '/student/timetable')
 
+  /* The count of finished periods and the duration beside it have to describe the
+     same thing. `minutesHeld` is the length of the whole published day, so
+     printing it next to "3 held" claimed three periods had run for 3 h 40. */
+  const todayHint = `${day.completed.length} held · ${durationLabel(day.minutesSoFar)} of class so far${day.minutesLeft ? ` · ${durationLabel(day.minutesLeft)} left` : ''}`
+  check('today’s minutes describe only the class already sat through', today?.hint === todayHint, today?.hint)
+  check('the minutes so far are the finished windows plus the part of the running one that has gone', day.minutesSoFar === day.minutesCompleted + day.minutesElapsed, `${day.minutesCompleted} + ${day.minutesElapsed} vs ${day.minutesSoFar}`)
+  check('the minutes gone and the minutes left add back up to the published day', day.minutesSoFar + day.minutesLeft === day.minutesHeld, `${day.minutesSoFar} + ${day.minutesLeft} vs ${day.minutesHeld}`)
+  check('the day’s length is the board’s, not the clock’s', day.minutesHeld === day.held.reduce((n, r) => n + (r.durationMinutes || 0), 0), `${day.minutesHeld}`)
+  check('the tooltip spells that arithmetic out', /has gone:/.test(today?.title || '') && /is still ahead on the board/.test(today?.title || ''), today?.title?.slice(-170))
+  check('the elapsed minutes match the bar the hero draws', day.minutesElapsed === Math.round((Number(container.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow') || 0) / 100) * (day.live?.durationMinutes || 0)) || !day.live, `${day.minutesElapsed} vs ${container.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')}`)
+
   const hwStat = stat(container, 'With homework set')
   const realNotes = e.slots.filter((s) => DAYS.includes(s.day) && hasHomework(s)).length
   check(`"With homework set" reads ${week.withHomework} published notes`, hwStat?.value === fmt(week.withHomework), hwStat?.value)
@@ -725,7 +752,11 @@ section('4 · Weekly statistics: every figure against the board, with its denomi
   check('the percentage names its denominator', hwStat?.sub === `${week.homeworkPct}% of ${week.scheduled} period${week.scheduled === 1 ? '' : 's'}`, hwStat?.sub)
   check('the percentage is that division and nothing else', week.homeworkPct === Math.round((week.withHomework / week.scheduled) * 100), `${week.homeworkPct}`)
   check('the tooltip states what "with homework" can mean here', /no due date, no submission and no completion/.test(hwStat?.title || ''), hwStat?.title?.slice(-160))
-  check('the split between held and still to come is shown', hwStat?.hint === `${e.homework.held} held · ${e.homework.laterToday + e.homework.laterThisWeek} still to come`, hwStat?.hint)
+  const hwHint = e.homework.running
+    ? `${e.homework.held} held · ${e.homework.running} running now · ${e.homework.laterToday + e.homework.laterThisWeek} still to come`
+    : `${e.homework.held} held · ${e.homework.laterToday + e.homework.laterThisWeek} still to come`
+  check('the split names every note, including the one on the period running now', hwStat?.hint === hwHint, hwStat?.hint)
+  check('the split adds back up to the figure printed above it', e.homework.held + e.homework.running + e.homework.laterToday + e.homework.laterThisWeek === e.homework.total && hwStat?.value === fmt(e.homework.total), `${e.homework.held}+${e.homework.running}+${e.homework.laterToday}+${e.homework.laterThisWeek} vs ${e.homework.total}`)
   check('the figure opens the homework page', hwStat?.to === '/student/homework')
 
   const subStat = stat(container, 'Covered by a substitute')
@@ -733,6 +764,15 @@ section('4 · Weekly statistics: every figure against the board, with its denomi
   check('with no cover record the figure is zero and says so', week.covered === 0 ? subStat?.sub === 'no cover recorded' : /\d+ teacher/.test(subStat?.sub || ''), subStat?.sub)
   check('the tooltip names the records it counted', /cover record/.test(subStat?.title || ''), subStat?.title?.slice(0, 140))
   check('periods are not reported as "teachers changed"', !has(container, 'teachers changed'))
+
+  /* The note is read aloud on the card, so "1 notice are addressed to you … and 1
+     of them are unread" was a visible grammar bug as well as an unclear one. */
+  const nt = week.notes.notices
+  const ntTotal = week.notices.total
+  const ntUnread = week.notices.unread
+  check('the notice note counts the same rows as the badge', ntTotal === e.notices.length && ntUnread === e.notices.filter((n) => !n.read).length, `${ntTotal}/${ntUnread}`)
+  check('the notice note’s subject agrees in number', nt.startsWith(`${ntTotal} notice${ntTotal === 1 ? '' : 's'} ${ntTotal === 1 ? 'is' : 'are'} addressed to you`), nt.slice(0, 70))
+  check('the notice note’s unread clause agrees in number', nt.includes(`${ntUnread} of ${ntTotal === 1 ? 'it' : 'them'} ${ntUnread === 1 ? 'is' : 'are'} unread`), nt.slice(-130))
   check('the figure opens the timetable, where the cover is visible', subStat?.to === '/student/timetable')
 
   check('the week card names the week’s own date range', has(container, week.weekLabel), week.weekLabel)
@@ -777,15 +817,29 @@ section('5 · Homework: the notes the board really carries, and no status it doe
   check('one status is shown per note', statuses.filter((s) => s !== 'sub').length === hw.total, `${statuses.length} chips`)
   check('no note is called overdue, due, submitted or completed', !statuses.some((s) => /overdue|due|submitted|completed|done/i.test(s)), statuses.join(' | '))
   check('the dashboard’s percentage is repeated with the same denominator', has(container, `the same ${e.week.withHomework} period`) && has(container, `of ${e.week.scheduled}`))
-  const notices = e.st.notifications.filter((n) => n.audience === 'student' && (!n.class_section || n.class_section === CLASS_A) && String(n.kind || '').toLowerCase() === 'homework')
+  const notices = e.st.notifications.filter((n) => forStudent(n, CLASS_A) && String(n.kind || '').toLowerCase() === 'homework')
   const noticeRows = [...container.querySelectorAll('.card-flat')].filter((el) => has(el, 'Addressed to'))
   check(`the ${notices.length} homework notice${notices.length === 1 ? '' : 's'} addressed to this class are listed`, noticeRows.length === notices.length, `${noticeRows.length} rows`)
   for (const n of notices) {
     const row = noticeRows.find((r) => has(r, n.title))
-    check(`the notice "${n.title.slice(0, 34)}" is shown with its own timestamp`, Boolean(row) && has(row, n.class_section || 'every student'), text(row).slice(0, 120))
+    const addressedTo = n.class_section ?? n.payload?.class_section ?? null
+    check(`the notice "${n.title.slice(0, 34)}" is shown with its own timestamp`, Boolean(row) && has(row, addressedTo || 'every student'), text(row).slice(0, 120))
+    check('the notice names the class it is scoped to, and no other', !addressedTo || !text(row).includes('Addressed to every student'), text(row).slice(-90))
     check('the timestamp is a real one, with the full instant behind it', Boolean(row?.querySelector('[title]') && /\d{1,2}:\d{2}/.test(row.querySelector('[title]').getAttribute('title'))), row?.querySelector('[title]')?.getAttribute('title'))
   }
   check('a notice is explained as the announcement, not the homework itself', has(container, 'the note itself is on the card above'))
+
+  /* A homework notice is the one place the dashboard can promise work that does
+     not exist. The seeded one used to describe a Physics derivation no slot on
+     any board carries, so "Open homework" led nowhere. Every notice must quote a
+     note a teacher really published against this class. */
+  const realNotes = e.slots.filter((s) => s.homework_note).map((s) => s.homework_note)
+  check('this class really has published notes for a notice to quote', realNotes.length > 0, `${realNotes.length} notes`)
+  for (const n of notices) {
+    check(`the notice "${n.title.slice(0, 30)}" quotes a note really on this class’s board`, realNotes.some((note) => String(n.body || '').includes(note)), String(n.body || '').slice(0, 90))
+    check('the notice invents no subject the board does not carry', e.slots.some((s) => s.homework_note && String(n.body || '').startsWith(s.subject)), String(n.body || '').slice(0, 40))
+  }
+  check('no notice is scoped to a class other than this one', notices.every((n) => (n.class_section ?? n.payload?.class_section ?? CLASS_A) === CLASS_A), notices.map((n) => n.payload?.class_section).join(', '))
 }
 
 /* ------------------------------------- 6. class, enrolment and profile ----- */
@@ -867,7 +921,7 @@ section('7 · Notifications, badge counts and every student destination')
   await go('Overview', 'Periods this week')
   const e = await expected()
   const st0 = e.st
-  const forMe = (st0.notifications || []).filter((n) => (n.user_id ? String(n.user_id) === STUDENT.id : n.class_section ? n.class_section === CLASS_A : n.audience === 'student'))
+  const forMe = (st0.notifications || []).filter((n) => forStudent(n, CLASS_A))
   const notForMe = (st0.notifications || []).filter((n) => !forMe.includes(n))
   const unread = forMe.filter((n) => !n.read_at).length
 
@@ -922,6 +976,11 @@ section('7 · Notifications, badge counts and every student destination')
     check('the store really has nothing unread for this student now', nowUnread === 0, `${nowUnread} unread`)
     check('the badge agrees with the store', bellAfter === 'Notifications' && !container.querySelector('.badge-count'), bellAfter)
     check('only this student’s notices were touched', (st1.notifications || []).filter((n) => notForMe.some((m) => m.id === n.id) && n.read_at).length === notForMe.filter((n) => n.read_at).length)
+    /* Notices another class received must stay out of this student's panel — the
+       scoping travels in the payload, the same place live keeps it. */
+    const elsewhere = notForMe.filter((n) => n.audience === 'student' && (n.class_section ?? n.payload?.class_section))
+    check('the school sent homework notices to other classes too', elsewhere.length > 0, `${elsewhere.length} elsewhere`)
+    check('another class’s homework notice never reaches this student', elsewhere.every((n) => !has(panelNow() || panel, n.title)), elsewhere.map((n) => n.payload?.class_section).join(', '))
     check('the panel says nothing is unread now', has(panelNow() || panel, '0 unread') || has(panelNow() || panel, 'Nothing unread'), text(panelNow() || panel).slice(-120))
     key(panelNow() || panel, 'Escape')
     await sleep(500)
@@ -939,7 +998,7 @@ section('7 · Notifications, badge counts and every student destination')
   if (noticeLine) {
     const stN = (await expected()).st
     const mineNow = (stN.notifications || [])
-      .filter((n) => (n.user_id ? String(n.user_id) === STUDENT.id : n.class_section ? n.class_section === CLASS_A : n.audience === 'student'))
+      .filter((n) => forStudent(n, CLASS_A))
       .slice()
       .sort((a, b) => (a.at < b.at ? 1 : -1))
     const unreadNow = mineNow.filter((n) => !n.read_at).length
@@ -968,6 +1027,29 @@ section('7 · Notifications, badge counts and every student destination')
     await settle({ min: 300 })
   }
   check('the class group page is this class’s group', has(container, CLASS_A) || has(container, 'My class group'), text(container).slice(0, 140))
+
+  /* The class group card's counts come from `group_members`, not from the
+     enrolment roll, so they have to say which of the two they are. The class
+     teacher is the group's manager and is named on the same card, which made an
+     unqualified "3 teachers" read as the whole staff when the group held four. */
+  await go('My Class Group', 'My class group')
+  {
+    const stG = (await expected()).st
+    const gm = (stG.group_members || []).filter((m) => String(m.group_id) === 'grp-11a' && m.active !== false)
+    const subjectTeachers = gm.filter((m) => m.role === 'teacher').length
+    const groupStudents = gm.filter((m) => m.role === 'student').length
+    const manager = gm.find((m) => m.role === 'manager')
+    const teacherChip = byText(container, '.chip', `${subjectTeachers} subject teachers`)
+    const studentChip = byText(container, '.chip', `${groupStudents} students`)
+    check(`the card counts the ${subjectTeachers} subject teachers really in group_members`, Boolean(teacherChip), text(container).match(/\d+ (?:subject )?teachers/)?.[0])
+    check('the teacher chip says the class teacher is not in that count', /besides the class teacher/.test(teacherChip?.getAttribute('title') || ''), teacherChip?.getAttribute('title'))
+    check(`the card counts the ${groupStudents} students really in group_members`, Boolean(studentChip), text(container).match(/\d+ students/)?.[0])
+    check('the student chip says where its count comes from', /enrolled in this class and added to the group/.test(studentChip?.getAttribute('title') || ''), studentChip?.getAttribute('title'))
+    check('the class teacher named on the card is the group’s manager', Boolean(manager) && has(container, (stG.profiles || []).find((p) => String(p.id) === String(manager.user_id))?.full_name || '\u0000'), manager?.user_id)
+    check('this student is one of the counted group members', gm.some((m) => String(m.user_id) === STUDENT.id && m.role === 'student'), `${groupStudents} students`)
+    check('every subject teacher counted really teaches this class', gm.filter((m) => m.role === 'teacher').every((m) => stG.timetable_slots.some((s) => s.class_section === CLASS_A && String(s.teacher_id) === String(m.user_id))), `${subjectTeachers} counted`)
+  }
+  await go('Overview', 'Periods this week')
   check('the student is a member of the group they landed in', has(container, STUDENT.name) || has(container, 'Gurpreet'), text(container).slice(0, 200))
 
   await go('Overview', 'Periods this week')
@@ -1162,6 +1244,7 @@ section('10 · Closed days, empty boards and cancelled periods, rendered from a 
   const moments = [
     ['before the first bell', '07:30', '2026-12-10', /Before the first bell/],
     ['during a period', '10:30', '2026-12-10', /Live now · P3 10:20–11:00/],
+    ['the last period running, nothing after it', '11:05', '2026-12-10', /Live now · P4 11:00–11:40/],
     ['after the last bell', '11:50', '2026-12-10', /Day finished/],
     ['late in the evening', '19:22', '2026-12-10', /Day finished/],
     ['a weekly off (Sunday)', '10:30', '2026-12-13', /Sunday is not a school day/],
@@ -1193,6 +1276,13 @@ section('10 · Closed days, empty boards and cancelled periods, rendered from a 
       const live = props.day.live
       const elapsed = Math.max(0, Math.min(props.plan.minutes - live.startMinutes, live.durationMinutes))
       check(`${name}: the progress arithmetic holds at this moment too`, elapsed + (live.durationMinutes - elapsed) === live.durationMinutes && shown.includes(`${live.durationMinutes - elapsed} of ${live.durationMinutes} minute`), shown.match(/\d+ of \d+ minutes? left/)?.[0])
+      if (props.day.upcoming.length === 0) {
+        /* With the last period still running the list is empty, but the day is
+           not over: the old copy announced "Every period published for Thursday
+           has been held" beside "1 running". */
+        check(`${name}: an empty list says a period is running, not that the day is over`, !/has been held/.test(shown) && shown.includes(`${live.periodLabel} is running now`), shown.slice(-170))
+        check(`${name}: the minutes so far count the elapsed part of the running period`, props.day.minutesSoFar === props.day.minutesCompleted + elapsed && props.day.minutesLeft === live.durationMinutes - elapsed, `${props.day.minutesSoFar}/${props.day.minutesLeft}`)
+      }
     }
   }
 

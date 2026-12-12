@@ -320,10 +320,56 @@ export function generateSlots() {
  * as it reads a register the office filled in itself, and the two reasons exercise
  * both states the model can express — leave and plain absence.
  */
-function buildDemoRegister(slots, today) {
+function buildDemoRegister(slots, today, enrollments = []) {
   const { dateKey, dayName } = today
   const daySlots = slots.filter((s) => s.day === dayName)
   if (!daySlots.length) return { absences: [], substitutions: [], notifications: [] }
+
+  /* The classes the seeded student cohort really sits in: the sections the seed
+     enrols them into, plus wherever the demo student has since been verified.
+     Deriving this keeps each notice pointed at a board its reader can open. */
+  const demoIds = new Set(STUDENT_SEED.map((s) => String(s.id)))
+  const demoClasses = []
+  const addClass = (name) => { if (name && !demoClasses.includes(name)) demoClasses.push(name) }
+  for (const s of STUDENT_SEED) addClass(s.section)
+  for (const e of enrollments || []) {
+    if (!demoIds.has(String(e.student_id))) continue
+    if (e.enrollment_status && e.enrollment_status !== 'active') continue
+    addClass(e.class_section)
+  }
+
+  /* The student homework notice used to promise a Physics derivation that no slot
+     on any board carries, so the one thing a student was told to open led
+     nowhere, and the card beside it said "Addressed to every student" while the
+     title named one class. Each notice now quotes a note a teacher really
+     published — today's if that class has one, otherwise the earliest this week
+     — is scoped to the class it names, and is not sent at all when the class has
+     no published note. */
+  const notedByClass = new Map()
+  for (const s of slots) {
+    if (!s.homework_note || !s.class_section) continue
+    if (!notedByClass.has(s.class_section)) notedByClass.set(s.class_section, [])
+    notedByClass.get(s.class_section).push(s)
+  }
+  const hwNotices = demoClasses.filter((name) => (notedByClass.get(name) || []).length).map((name, i) => {
+    const rows = notedByClass.get(name)
+    const pick = rows.find((s) => s.day === dayName)
+      || [...rows].sort((a, b) => DAYS.indexOf(a.day) - DAYS.indexOf(b.day) || Number(a.period) - Number(b.period))[0]
+    return {
+      /* Ids stay stable across a day roll, so a student's read state follows. */
+      id: `ntf-4${i ? `-${i + 1}` : ''}`,
+      audience: 'student',
+      kind: 'homework',
+      link: '/student/homework',
+      title: `Homework published for ${pick.class_section}`,
+      body: `${pick.subject}, ${pick.day} — ${pick.homework_note}`,
+      /* The class scoping travels in the payload, which is where live keeps it
+         too, so the notice reaches the class it names and nobody else. */
+      payload: { class_section: pick.class_section, link: '/student/homework' },
+      at: new Date(Date.now() - 9000_000 - i * 600_000).toISOString(),
+      seeded: true,
+    }
+  })
 
   const loadOf = (id) => daySlots.filter((s) => String(s.teacher_id) === String(id)).length
   const byLoad = [...TEACHERS].sort((a, b) => loadOf(b.id) - loadOf(a.id) || String(a.id).localeCompare(String(b.id)))
@@ -427,16 +473,7 @@ function buildDemoRegister(slots, today) {
         at: new Date(Date.now() - 9000_000).toISOString(),
         seeded: true,
       },
-      {
-        id: 'ntf-4',
-        audience: 'student',
-        kind: 'homework',
-        link: '/student/homework',
-        title: 'Homework updated for 11-A Science',
-        body: 'Physics — derive the projectile range formula before the next period.',
-        at: new Date(Date.now() - 9000_000).toISOString(),
-        seeded: true,
-      },
+      ...hwNotices,
     ],
   }
 }
@@ -471,7 +508,7 @@ function refreshDemoDay(st) {
   const edited = st.register_edited_on === today.dateKey
   if (edited) return true
 
-  const seeded = buildDemoRegister(st.timetable_slots || [], today)
+  const seeded = buildDemoRegister(st.timetable_slots || [], today, st.student_enrollments || [])
   st.teacher_absences.push(...seeded.absences)
   st.timetable_substitutions.push(...seeded.substitutions)
   /* Read state follows the notification id, so a rolled-forward demo notice does
@@ -529,8 +566,8 @@ function enrollmentRows() {
 async function buildSeed() {
   const slots = generateSlots()
   const today = schoolDayFrom(nowInTimezone(), DAYS)
-  const seeded = buildDemoRegister(slots, today)
   const enrollments = enrollmentRows()
+  const seeded = buildDemoRegister(slots, today, enrollments)
   const community = buildGroups({ sections: CLASS_SECTIONS, teachers: TEACHERS, slots, enrollments })
   const groupData = {
     class_groups: community.groups,
