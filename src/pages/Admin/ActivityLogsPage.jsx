@@ -247,7 +247,7 @@ export function ActivityLogsPage() {
       </div>
 
       {error ? (
-        <div className="card p-5 mb-4">
+        <div className="card p-4 mb-4">
           <Alert tone="danger" title="The audit trail could not be read" icon={History}>
             {error}
             <div className="mt-2">

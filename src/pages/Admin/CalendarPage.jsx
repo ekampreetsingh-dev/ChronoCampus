@@ -232,9 +232,9 @@ export function CalendarPage() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
         <NextUpCard label="Next holiday" event={nextHoliday} todayIso={todayIso} emptyHint="No holiday is due" tone="danger" />
         <NextUpCard label="Next exam" event={nextExam} todayIso={todayIso} emptyHint="No exam block scheduled" tone="warning" />
-        <div data-tone={activeSession ? 'brand' : 'neutral'} className="card p-4 flex flex-col gap-1.5 min-w-0">
+        <div data-tone={activeSession ? 'brand' : 'neutral'} className="card p-3.5 flex flex-col gap-1.5 min-w-0">
           <p className="field-label mb-0">Events {termLabel}</p>
-          <p className="num text-2xl font-extrabold t1 leading-none mt-1.5">{events ? termCount : '—'}</p>
+          <p className="num text-lg sm:text-xl font-extrabold t1 leading-none mt-1">{events ? termCount : '—'}</p>
           <p className="meta">
             {upcoming.length} {upcoming.length === 1 ? 'entry remains' : 'entries remain'} from today
             {activeSession ? '' : ' · no active session, so the next quarter is used'}
@@ -269,7 +269,7 @@ export function CalendarPage() {
       </div>
 
       {error ? (
-        <div className="card p-5 mb-4">
+        <div className="card p-4 mb-4">
           <Alert tone="danger" title="Could not read the calendar" icon={CalendarDays}>
             {error}
             <div className="mt-2">
@@ -283,7 +283,7 @@ export function CalendarPage() {
         <SkeletonRows rows={6} className="max-w-2xl" />
       ) : (
         <>
-          <section aria-label="Month grid" className="card p-5 mb-4">
+          <section aria-label="Month grid" className="card p-4 mb-4">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <h2 className="display text-lg font-bold">{monthLabel}</h2>
               <div className="flex items-center gap-1.5">
@@ -376,13 +376,13 @@ export function CalendarPage() {
               }
             />
           ) : (
-            <section aria-label="All calendar entries" className="card p-5">
+            <section aria-label="All calendar entries" className="card p-4">
               <SectionTitle
                 title="All entries, in date order"
                 sub="Past entries stay — the calendar is the school’s record, not just its plan."
                 right={<Chip tone="neutral">{filtered.length} shown</Chip>}
               />
-              <div className="flex flex-col gap-5">
+              <div className="flex flex-col gap-4">
                 {groups.map((g) => (
                   <div key={g.label} className="min-w-0">
                     <p className="eyebrow mb-1.5">{g.label}</p>
@@ -523,7 +523,7 @@ export function CalendarPage() {
 function NextUpCard({ label, event, todayIso, emptyHint, tone }) {
   if (!event) {
     return (
-      <div data-tone="neutral" className="card p-4 flex flex-col gap-1.5 min-w-0">
+      <div data-tone="neutral" className="card p-3.5 flex flex-col gap-1.5 min-w-0">
         <p className="field-label mb-0">{label}</p>
         <p className="display text-md font-bold t3 mt-1">—</p>
         <p className="meta">{emptyHint}</p>
@@ -533,7 +533,7 @@ function NextUpCard({ label, event, todayIso, emptyHint, tone }) {
   const ongoing = event.date < todayIso && event.ends_on >= todayIso
   const days = Math.round((parseISO(event.date).getTime() - parseISO(todayIso).getTime()) / 86400000)
   return (
-    <div data-tone={tone} className="card p-4 flex flex-col gap-1.5 min-w-0">
+    <div data-tone={tone} className="card p-3.5 flex flex-col gap-1.5 min-w-0">
       <p className="field-label mb-0">{label}</p>
       <p className="display text-md font-bold t1 mt-1 truncate">{event.title}</p>
       <p className="meta tabular-nums">

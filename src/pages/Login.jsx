@@ -123,7 +123,7 @@ export default function Login() {
 
   if (booting) {
     return (
-      <div className="min-h-screen grid place-items-center">
+      <div className="min-h-dvh grid place-items-center">
         <div className="flex flex-col items-center gap-3">
           <Brand showWord={false} />
           <Spinner label="Opening the campus…" size={18} />
@@ -199,7 +199,7 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-3 sm:p-5">
+    <div className="min-h-dvh flex items-center justify-center p-3 sm:p-4">
       <div className="shell w-full max-w-[1180px] grid lg:grid-cols-[1.15fr_.85fr] overflow-hidden">
         {/* -------------------------------------------------------------- left */}
         <section className="hidden lg:flex flex-col justify-between p-8 xl:p-10 border-r border-[color:var(--color-line-soft)]">
@@ -219,7 +219,7 @@ export default function Login() {
             </div>
           </div>
 
-          <div className="card-flat p-5 mt-8">
+          <div className="card-flat p-4 mt-8">
             <BoardPreview />
           </div>
 

@@ -234,7 +234,7 @@ export default function AdminGroupsPage() {
   ]
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       <PageHeader
         eyebrow="ChronoConnect"
         title="Class group management"
@@ -305,7 +305,7 @@ export default function AdminGroupsPage() {
         </div>
       </Card>
 
-      <Card className="p-5">
+      <Card className="p-4">
         <h3 className="display text-md font-bold mb-3">Membership coverage</h3>
         <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
           {groups.slice(0, 9).map((g) => {

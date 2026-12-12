@@ -139,7 +139,7 @@ export function TeacherOverview() {
   const realClock = formatTimeInZone(new Date(), tz)
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       {todayCovers.length ? (
         <Alert
           tone="accent"
@@ -443,7 +443,7 @@ export function TeacherTimetable() {
   const isCover = open ? isMySub(open, profile) : false
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       <PageHeader
         eyebrow="My week"
         title="My timetable"
@@ -509,7 +509,7 @@ export function TeacherTimetable() {
         }
       >
         {open ? (
-          <div className="flex flex-col gap-5">
+          <div className="flex flex-col gap-4">
             {isCover ? (
               <Alert tone="accent" icon={ArrowRightLeft} title="You are standing in for this period">
                 {open.teacher_name} is off{open.sub_notes ? ` — ${open.sub_notes}` : ''}. The class teacher or the office
@@ -588,7 +588,7 @@ export function TeacherHomework() {
   const isCover = open ? isMySub(open, profile) : false
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       <PageHeader
         eyebrow="My week"
         title="Homework & notes"
@@ -809,7 +809,7 @@ export function TeacherSubstitutions() {
   const listed = groups.reduce((n, g) => n + g.items.length, 0)
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       <PageHeader
         eyebrow="My week"
         title="Substitutions"
@@ -878,7 +878,7 @@ export function TeacherProfile() {
   const tz = settings?.timezone || 'Asia/Kolkata'
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       <PageHeader
         eyebrow="Account"
         title="Profile"
@@ -887,8 +887,8 @@ export function TeacherProfile() {
       />
 
       <div className="grid lg:grid-cols-3 gap-4">
-        <Card className="lg:col-span-2 p-5">
-          <div className="flex items-center gap-4 mb-5">
+        <Card className="lg:col-span-2 p-4">
+          <div className="flex items-center gap-4 mb-4">
             <Avatar name={profile?.full_name || ''} size="lg" tone="brand" />
             <div className="min-w-0">
               <h2 className="display text-lg font-bold truncate">{profile?.full_name}</h2>
@@ -913,7 +913,7 @@ export function TeacherProfile() {
           />
         </Card>
 
-        <Card className="p-5">
+        <Card className="p-4">
           <h3 className="display text-md font-bold mb-1">Workload</h3>
           <p className="meta mb-3" title={week.notes.total}>
             {formatCount(week.total)} periods · {week.perSchoolDayLabel} per school day ({week.total} ÷ {week.schoolDays}) ·{' '}

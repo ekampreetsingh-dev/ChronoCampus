@@ -189,7 +189,7 @@ export function DonutChart({ data = [], size = 180, thickness = 24, centerLabel,
   let offset = 0
 
   return (
-    <div className={`flex flex-wrap items-center gap-5 ${className || ''}`}>
+    <div className={`flex flex-wrap items-center gap-4 ${className || ''}`}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={centerLabel || 'Distribution'} className="shrink-0 -rotate-90">
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--cell-empty)" strokeWidth={thickness} />
         {total > 0 &&
@@ -218,7 +218,7 @@ export function DonutChart({ data = [], size = 180, thickness = 24, centerLabel,
           })}
       </svg>
       <div className="min-w-[120px] flex-1">
-        <p className="num text-2xl font-extrabold t1 leading-none">{centerValue ?? total}</p>
+        <p className="num text-xl sm:text-2xl font-extrabold t1 leading-none">{centerValue ?? total}</p>
         {centerLabel ? <p className="meta mt-1">{centerLabel}</p> : null}
         {total === 0 && emptyHint ? <p className="text-xs t3 mt-2 leading-relaxed">{emptyHint}</p> : null}
         <ul className="list-none m-0 p-0 mt-3 space-y-1.5">

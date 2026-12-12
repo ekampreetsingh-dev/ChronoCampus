@@ -159,7 +159,7 @@ export function SubjectsPage() {
       </div>
 
       {error ? (
-        <div className="card p-5 mb-4">
+        <div className="card p-4 mb-4">
           <Alert tone="danger" title="Could not read the catalogue" icon={BookOpen}>
             {error}
             <div className="mt-2">
@@ -249,7 +249,7 @@ function SubjectModal({ entry, onClose, scheduledFor, teacherOf }) {
       }
     >
       {entry ? (
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-4">
           {LAB_FOR[entry.subject] ? (
             <div data-tone="info" className="well px-4 py-3 flex items-center gap-2.5">
               <FlaskConical size={16} className="shrink-0" aria-hidden />

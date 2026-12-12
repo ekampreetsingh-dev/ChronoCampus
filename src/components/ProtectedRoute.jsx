@@ -9,12 +9,12 @@ const HOME = { admin: '/admin', teacher: '/teacher', student: '/student' }
 function Screen({ icon: Icon, tone, title, body, action }) {
   const navigate = useNavigate()
   return (
-    <div className="min-h-screen grid place-items-center px-5 py-8">
+    <div className="min-h-dvh grid place-items-center px-4 py-8">
       <div className="w-full max-w-[460px]">
         <div className="mb-6">
           <Brand />
         </div>
-        <Card data-tone={tone} className="px-6 py-8 text-center">
+        <Card data-tone={tone} className="px-4 py-6 text-center">
           <span className="avatar avatar-lg mx-auto mb-4" data-tone={tone} aria-hidden>
             <Icon size={22} />
           </span>
@@ -41,7 +41,7 @@ export default function ProtectedRoute({ role, children }) {
 
   if (booting) {
     return (
-      <div className="min-h-screen grid place-items-center">
+      <div className="min-h-dvh grid place-items-center">
         <div className="flex flex-col items-center gap-3">
           <Brand showWord={false} />
           <Spinner label="Checking your authorization…" size={18} />

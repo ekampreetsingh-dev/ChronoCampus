@@ -109,7 +109,7 @@ export function Card({ as: Tag = 'div', tone, hover, className, children, style,
 
 export function CardHead({ title, sub, right, icon: Icon, className }) {
   return (
-    <div className={cx('flex flex-wrap items-start gap-x-4 gap-y-3 px-5 pt-5 pb-3', className)}>
+    <div className={cx('flex flex-wrap items-start gap-x-4 gap-y-2.5 px-4 pt-4 pb-2.5', className)}>
       {/* The title keeps a real floor width, so a wide control on the right drops
           onto its own row instead of crushing this column to a few characters. */}
       <div className="min-w-0 flex-1 basis-[min(100%,220px)]">
@@ -437,7 +437,7 @@ export function Modal({ open, onClose, title, sub, icon: Icon, children, footer,
   useOverlay({ open, onClose, containerRef: box })
   if (!open) return null
   return createPortal(
-    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-6">
+    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-5">
       <div className="scrim" onClick={onClose} aria-hidden />
       <div
         ref={box}
@@ -448,7 +448,7 @@ export function Modal({ open, onClose, title, sub, icon: Icon, children, footer,
         tabIndex={-1}
         className={cx('modal rounded-b-none sm:rounded-[24px] max-h-[92vh] flex flex-col', width)}
       >
-        <header className="flex items-start gap-3 px-5 pt-5 pb-4 border-b border-[color:var(--color-line-soft)] shrink-0">
+        <header className="flex items-start gap-3 px-4 pt-4 pb-4 border-b border-[color:var(--color-line-soft)] shrink-0">
           {Icon ? (
             <span className="avatar avatar-sm shrink-0" data-tone={tone || 'brand'}>
               <Icon size={16} aria-hidden />
@@ -460,9 +460,9 @@ export function Modal({ open, onClose, title, sub, icon: Icon, children, footer,
           </div>
           {onClose ? <IconButton label="Close" icon={X} size="sm" onClick={onClose} /> : null}
         </header>
-        <div className="scroll overflow-y-auto px-5 py-5 flex-1 min-h-0">{children}</div>
+        <div className="scroll overflow-y-auto px-4 py-4 flex-1 min-h-0">{children}</div>
         {footer ? (
-          <footer className="px-5 py-4 border-t border-[color:var(--color-line-soft)] flex flex-wrap items-center justify-end gap-2 shrink-0 bg-[color:var(--well)]">
+          <footer className="px-4 py-4 border-t border-[color:var(--color-line-soft)] flex flex-wrap items-center justify-end gap-2 shrink-0 bg-[color:var(--well)]">
             {footer}
           </footer>
         ) : null}
@@ -488,16 +488,16 @@ export function Drawer({ open, onClose, title, sub, children, footer, width = 's
         tabIndex={-1}
         className={cx('drawer w-full max-w-[520px] flex flex-col', width)}
       >
-        <header className="flex items-start gap-3 px-5 pt-5 pb-4 border-b border-[color:var(--color-line-soft)] shrink-0">
+        <header className="flex items-start gap-3 px-4 pt-4 pb-4 border-b border-[color:var(--color-line-soft)] shrink-0">
           <div className="min-w-0 flex-1">
             <h2 className="display text-lg font-bold leading-snug truncate">{title}</h2>
             {sub ? <p className="lede mt-1">{sub}</p> : null}
           </div>
           {onClose ? <IconButton label="Close" icon={X} size="sm" onClick={onClose} /> : null}
         </header>
-        <div className="scroll overflow-y-auto px-5 py-5 flex-1 min-h-0">{children}</div>
+        <div className="scroll overflow-y-auto px-4 py-4 flex-1 min-h-0">{children}</div>
         {footer ? (
-          <footer className="px-5 py-4 border-t border-[color:var(--color-line-soft)] flex items-center justify-end gap-2 shrink-0 bg-[color:var(--well)]">
+          <footer className="px-4 py-4 border-t border-[color:var(--color-line-soft)] flex items-center justify-end gap-2 shrink-0 bg-[color:var(--well)]">
             {footer}
           </footer>
         ) : null}
@@ -889,7 +889,7 @@ export function SkeletonBoard() {
 
 export function EmptyState({ icon: Icon, title, hint, action, tone = 'neutral', className }) {
   return (
-    <div data-tone={tone} className={cx('flex flex-col items-center text-center py-12 px-6 gap-3', className)}>
+    <div data-tone={tone} className={cx('flex flex-col items-center text-center py-9 px-4 gap-3', className)}>
       {Icon ? (
         <span className="avatar avatar-lg" data-tone={tone}>
           <Icon size={22} aria-hidden />
@@ -1012,20 +1012,20 @@ export function Breadcrumbs({ items = [], className }) {
 
 export function PageHeader({ eyebrow, title, sub, actions, breadcrumbs, icon: Icon, className }) {
   return (
-    <header className={cx('flex flex-col gap-4', className)}>
+    <header className={cx('flex flex-col gap-3', className)}>
       {breadcrumbs?.length ? <Breadcrumbs items={breadcrumbs} /> : null}
-      <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
+      <div className="flex flex-wrap items-start gap-x-4 gap-y-2.5">
         <div className="min-w-0 flex-1 basis-[min(100%,260px)]">
-          {eyebrow ? <p className="eyebrow mb-1.5">{eyebrow}</p> : null}
+          {eyebrow ? <p className="eyebrow mb-1">{eyebrow}</p> : null}
           <div className="flex items-center gap-3 min-w-0">
             {Icon ? (
               <span className="avatar shrink-0" aria-hidden>
                 <Icon size={19} />
               </span>
             ) : null}
-            <h1 className="display text-xl sm:text-2xl font-extrabold">{title}</h1>
+            <h1 className="display text-lg sm:text-xl font-extrabold">{title}</h1>
           </div>
-          {sub ? <p className="lede mt-2">{sub}</p> : null}
+          {sub ? <p className="lede mt-1.5">{sub}</p> : null}
         </div>
         {actions ? <div className="flex flex-wrap items-center gap-2 shrink-0 max-w-full">{actions}</div> : null}
       </div>
@@ -1035,7 +1035,7 @@ export function PageHeader({ eyebrow, title, sub, actions, breadcrumbs, icon: Ic
 
 export function SectionTitle({ eyebrow, title, sub, right, className }) {
   return (
-    <div className={cx('flex flex-wrap items-end gap-x-4 gap-y-3 mb-3.5', className)}>
+    <div className={cx('flex flex-wrap items-end gap-x-4 gap-y-2.5 mb-3', className)}>
       <div className="min-w-0 flex-1 basis-[min(100%,240px)]">
         {eyebrow ? <p className="eyebrow mb-1">{eyebrow}</p> : null}
         <h2 className="display text-lg font-bold">{title}</h2>
@@ -1065,7 +1065,7 @@ export function Stat({ label, value, sub, hint, title, tone = 'brand', trend, ic
     <Tag
       data-tone={tone}
       title={title || [sub, hint].filter(Boolean).join(' · ') || undefined}
-      className={cx('card p-4 flex flex-col gap-2 min-w-0', (to || onClick) && 'card-raise', className)}
+      className={cx('card p-3.5 flex flex-col gap-1.5 min-w-0', (to || onClick) && 'card-raise', className)}
       {...nav}
     >
       <div className="flex items-start justify-between gap-2 min-w-0">
@@ -1076,7 +1076,7 @@ export function Stat({ label, value, sub, hint, title, tone = 'brand', trend, ic
           </span>
         ) : null}
       </div>
-      <p className="num text-xl sm:text-2xl font-extrabold t1 leading-none truncate" title={String(value)}>
+      <p className="num text-lg sm:text-xl font-extrabold t1 leading-none truncate" title={String(value)}>
         {value}
       </p>
       {/* Two columns on a phone leaves roughly 170px per card; the supporting line

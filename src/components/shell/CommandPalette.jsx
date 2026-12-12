@@ -364,7 +364,7 @@ export default function CommandPalette({ onClose }) {
               ))}
             </div>
           ) : flat.length === 0 ? (
-            <div className="py-12 text-center">
+            <div className="py-10 text-center">
               <p className="display text-md font-bold">No match for “{query}”</p>
               <p className="lede mt-1.5 mx-auto">Try a class name like 10-A, a teacher, a subject, or a room.</p>
             </div>

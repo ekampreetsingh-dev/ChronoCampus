@@ -118,7 +118,7 @@ export default function GroupPage({ base } = {}) {
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       <Link to={`${root}/groups`} className="tapline text-sm font-bold inline-flex items-center gap-1.5 w-fit">
         <ArrowLeft size={14} aria-hidden /> {role === 'student' ? 'My class group' : 'My groups'}
       </Link>
@@ -178,7 +178,7 @@ export default function GroupPage({ base } = {}) {
 
         {/* ---------------------------------------------------------- sidebar */}
         <aside className="flex flex-col gap-4">
-          <Card className="p-5">
+          <Card className="p-4">
             <p className="field-label mb-3">Class teacher</p>
             <div className="flex items-center gap-3 min-w-0">
               <Avatar name={teacher?.full_name || 'Not assigned'} size="lg" tone="accent" />
@@ -206,7 +206,7 @@ export default function GroupPage({ base } = {}) {
             ) : null}
           </Card>
 
-          <Card className="p-5">
+          <Card className="p-4">
             <div className="flex items-center justify-between mb-3">
               <p className="field-label mb-0">Teachers in the group</p>
               <Chip tone="sage">{group.teachers?.length || 0}</Chip>
@@ -237,7 +237,7 @@ export default function GroupPage({ base } = {}) {
             ) : null}
           </Card>
 
-          <Card className="p-5">
+          <Card className="p-4">
             <div className="flex items-center justify-between">
               <p className="field-label mb-0">Students enrolled</p>
               <Chip tone="info" icon={GraduationCap}>
@@ -260,7 +260,7 @@ export default function GroupPage({ base } = {}) {
             ) : null}
           </Card>
 
-          <Card className="p-5">
+          <Card className="p-4">
             <p className="field-label mb-2.5">Group rules</p>
             <ul className="list-none m-0 p-0 space-y-2 text-xs t2">
               <li className="flex items-center justify-between gap-3">
@@ -638,7 +638,7 @@ function GroupSettingsModal({ open, onClose, group, profile, onSaved, pushToast,
         </>
       }
     >
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-4">
         <Switch
           label="Students can publish"
           hint="Off means students may only comment, where commenting is allowed."

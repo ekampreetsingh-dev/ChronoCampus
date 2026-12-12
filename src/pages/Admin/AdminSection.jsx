@@ -510,7 +510,7 @@ export function AdminOverview() {
             icon={Layers}
             right={<Chip tone={weekly.pct === null ? 'neutral' : weekly.pct >= 90 ? 'success' : 'warning'}>{weekly.pct === null ? 'no data' : `${weekly.pct}%`}</Chip>}
           />
-          <div className="px-5 pb-5 flex flex-col gap-4">
+          <div className="px-4 pb-4 flex flex-col gap-4">
             {booting ? <Skeleton className="h-[46px] w-full rounded-[10px]" /> : (
             <ProgressBar
               value={weekly.assigned}
@@ -607,7 +607,7 @@ export function AdminOverview() {
                 </Chip>
               }
             />
-            <div className="px-5 pb-5">
+            <div className="px-4 pb-4">
               {booting ? (
                 <Skeleton className="h-[140px] w-full rounded-[12px]" />
               ) : register.hasAnyRecord ? (
@@ -727,7 +727,7 @@ export function AdminOverview() {
             icon={AlertTriangle}
             right={<Chip tone={alerts.length ? 'danger' : 'success'}>{alerts.length ? `${alerts.length} open` : 'all clear'}</Chip>}
           />
-          <div className="px-5 pb-5 flex flex-col gap-2">
+          <div className="px-4 pb-4 flex flex-col gap-2">
             {booting ? (
               <Skeleton className="h-32 w-full rounded-[12px]" />
             ) : alerts.length ? (
@@ -834,7 +834,7 @@ export function AdminOverview() {
 
       <Card className="p-0">
         <CardHead title="Quick actions" sub="Jump straight to the desk that handles it." icon={Sparkles} />
-        <div className="px-5 pb-5 grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="px-4 pb-4 grid grid-cols-2 lg:grid-cols-4 gap-3">
           <QuickAction icon={Layers} title="Build timetable" sub={`${formatCount(weekly.unassigned)} periods open`} onClick={() => navigate('/admin/timetable')} />
           <QuickAction icon={ArrowRightLeft} title="Substitute desk" sub={`${today.needsCover} need cover today`} onClick={() => navigate('/admin/substitutes')} />
           <QuickAction icon={TrendingUp} title="Workload analytics" sub={`${staff.onBoard} of ${staff.registered} staff on the board`} onClick={() => navigate('/admin/workload')} />
@@ -1108,7 +1108,7 @@ export function AdminTimetable() {
           icon={Layers}
           right={<Segmented label="Reading mode" value={mode} onChange={(id) => { setMode(id); setValue('') }} items={VIEWS} />}
         />
-        <div className="px-5 pb-5 flex flex-col gap-4">
+        <div className="px-4 pb-4 flex flex-col gap-4">
           <div className="grid lg:grid-cols-[1fr_1.1fr] gap-4 items-end">
             <Field label="Show" className="min-w-0">
               <SearchSelect
@@ -1275,7 +1275,7 @@ export function AdminReports() {
 
       <Card className="p-0">
         <CardHead title="Choose a class" sub="The sheet carries the school name, session, signature lines and the substitution marker." icon={Printer} />
-        <div className="px-5 pb-5 flex flex-wrap gap-1.5">
+        <div className="px-4 pb-4 flex flex-wrap gap-1.5">
           {active.map((s) => {
             const count = slots.filter((x) => x.class_section === s.name).length
             return (
@@ -1350,7 +1350,7 @@ export function AdminSettings() {
       <div className="grid lg:grid-cols-2 gap-3 items-start">
         <Card className="p-0">
           <CardHead title="Identity" sub="Printed on every report sheet and shown across the portal." icon={School} />
-          <div className="px-5 pb-5 flex flex-col gap-3 min-w-0">
+          <div className="px-4 pb-4 flex flex-col gap-3 min-w-0">
             <Field label="School name">
               <Input value={form.school_name || ''} onChange={(e) => set({ school_name: e.target.value })} placeholder="ChronoCampus Public School" />
             </Field>
@@ -1365,7 +1365,7 @@ export function AdminSettings() {
 
         <Card className="p-0">
           <CardHead title="Schedule" sub="These values drive every timetable, the live rail and the print sheet." icon={CalendarClock} />
-          <div className="px-5 pb-5 flex flex-col gap-3">
+          <div className="px-4 pb-4 flex flex-col gap-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Field label="Timezone">
                 <Input value={form.timezone || ''} onChange={(e) => set({ timezone: e.target.value })} placeholder="Asia/Kolkata" />

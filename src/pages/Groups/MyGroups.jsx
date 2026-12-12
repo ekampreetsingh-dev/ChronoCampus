@@ -56,7 +56,7 @@ export default function MyGroups() {
   const managed = groups.filter((g) => g.my_role === GROUP_ROLE.manager).length
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       <PageHeader
         eyebrow="ChronoConnect"
         title={role === 'student' ? 'My class group' : 'My class groups'}
