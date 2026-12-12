@@ -249,7 +249,7 @@ export function StudentHero({ plan, day, week, next, facts, clockLine, onOpenTim
           hint={`${plan.dayName} ${formatKey(plan.dateKey)} · ${holiday ? `The office published ${plan.holiday?.title || 'a holiday'} for this date, so the school is closed whatever the weekday says.` : plan.state === DAY_STATE.NO_SCHEDULE ? 'No bell schedule applies to your class, so no period can be timed.' : `${plan.dayName} is not one of the school's working days.`} ${day.boardRows ? `${facts.name || 'Your class'} has ${day.boardRows} period${pl(day.boardRows)} on the board for ${plan.dayName}; none of them are held.` : ''}`}
           action={<div className="flex flex-col items-center gap-2">{nextLine}</div>}
         />
-        <p className="meta px-6 pb-5">{clockLine} · {summary.headline}</p>
+        <p className="meta px-4 pb-4">{clockLine} · {summary.headline}</p>
       </Card>
     )
   }
@@ -257,15 +257,15 @@ export function StudentHero({ plan, day, week, next, facts, clockLine, onOpenTim
   if (cancelledNow) {
     return (
       <div className="grid lg:grid-cols-[1.35fr_1fr] gap-3 items-start">
-        <Card tone="warning" className="p-5 h-full">
+        <Card tone="warning" className="p-4 h-full">
           <div className="flex items-center gap-2.5 mb-3">
             <span className="dot" data-tone="warning" aria-hidden />
             <span className="eyebrow" style={{ color: 'var(--tone-ink)' }}>
               Cancelled · {cancelledNow.periodLabel} {cancelledNow.time}
             </span>
           </div>
-          <h2 className="display text-2xl font-extrabold leading-none">{cancelledNow.subject}</h2>
-          <p className="lede mt-3">
+          <h2 className="display text-xl sm:text-2xl font-extrabold leading-none">{cancelledNow.subject}</h2>
+          <p className="lede mt-2.5">
             The office cancelled this period{cancelledNow.cancelReason ? `: ${cancelledNow.cancelReason}` : ''}. It is not being held, and it is not
             counted as one of today's periods.
           </p>
@@ -285,14 +285,14 @@ export function StudentHero({ plan, day, week, next, facts, clockLine, onOpenTim
           hint={`The school is open on ${plan.dayName} ${formatKey(plan.dateKey)}, but the office published nothing to ${facts.name || 'your class'} for it. ${week.scheduled} period${pl(week.scheduled)} are published across the rest of the week.`}
           action={<div className="flex flex-col items-center gap-2">{nextLine}</div>}
         />
-        <p className="meta px-6 pb-5">{clockLine}</p>
+        <p className="meta px-4 pb-4">{clockLine}</p>
       </Card>
     )
   }
 
   return (
     <div className="grid lg:grid-cols-[1.35fr_1fr] gap-3 items-start">
-      <Card tone={live ? subjectTone(live.subject) : 'neutral'} className="p-5 h-full">
+      <Card tone={live ? subjectTone(live.subject) : 'neutral'} className="p-4 h-full">
         {live ? (
           <>
             <div className="flex items-center gap-2.5 mb-3">
@@ -301,8 +301,8 @@ export function StudentHero({ plan, day, week, next, facts, clockLine, onOpenTim
                 Live now · {live.periodLabel} {live.time}
               </span>
             </div>
-            <h2 className="display text-2xl font-extrabold leading-none">{live.subject}</h2>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-3 text-sm t2">
+            <h2 className="display text-xl sm:text-2xl font-extrabold leading-none">{live.subject}</h2>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-2.5 text-sm t2">
               <span className="flex items-center gap-1.5 t1">
                 <UserRound size={14} className="t3" aria-hidden />
                 {live.covered ? (
@@ -325,7 +325,7 @@ export function StudentHero({ plan, day, week, next, facts, clockLine, onOpenTim
               )}
             </div>
 
-            <div className="mt-5">
+            <div className="mt-4">
               <ProgressBar
                 value={progressPct}
                 tone={subjectTone(live.subject)}
@@ -477,7 +477,7 @@ export function StudentOverview() {
   const coveredToday = day.held.filter((r) => r.covered)
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       <PageHeader
         eyebrow={`${facts.name || 'Class not verified'}${facts.grade ? ` · Grade ${facts.grade}${facts.stream ? ` ${facts.stream}` : ''}` : ''} · read only`}
         title={`This week, ${firstName(profile?.full_name) || 'there'}`}
@@ -740,7 +740,7 @@ export function StudentTimetable() {
   const legend = useMemo(() => week.subjects.slice(0, 10), [week.subjects])
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       <PageHeader
         eyebrow="My studies"
         title="My timetable"
@@ -890,7 +890,7 @@ export function StudentHomework() {
   const published = notices.filter((n) => String(n.kind || '').toLowerCase() === 'homework')
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       <PageHeader
         eyebrow="My studies"
         title="Homework"
@@ -1009,7 +1009,7 @@ export function StudentAcademic() {
   const enrolledIn = (row) => (row?.enrolled_at ? formatInZone(new Date(row.enrolled_at), tz, { month: 'short', year: 'numeric' }) : '—')
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       <PageHeader
         eyebrow="My studies"
         title="Academic information"
@@ -1083,7 +1083,7 @@ export function StudentAcademic() {
           </div>
         </Card>
 
-        <Card className="p-5">
+        <Card className="p-4">
           <h3 className="display text-md font-bold mb-3">Current standing</h3>
           <KeyValue
             rows={[
@@ -1127,7 +1127,7 @@ export function StudentProfile() {
   const tz = settings?.timezone || 'Asia/Kolkata'
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       <PageHeader
         eyebrow="Account"
         title="Profile"
@@ -1135,8 +1135,8 @@ export function StudentProfile() {
         breadcrumbs={[{ label: 'Student', to: '/student' }, { label: 'Profile' }]}
       />
       <div className="grid lg:grid-cols-3 gap-4">
-        <Card className="lg:col-span-2 p-5">
-          <div className="flex items-center gap-4 mb-5">
+        <Card className="lg:col-span-2 p-4">
+          <div className="flex items-center gap-4 mb-4">
             <Avatar name={profile?.full_name || ''} size="lg" tone="sage" />
             <div className="min-w-0">
               <h2 className="display text-lg font-bold truncate">{profile?.full_name}</h2>
@@ -1164,7 +1164,7 @@ export function StudentProfile() {
           <Alert
             tone="info"
             icon={ShieldCheck}
-            className="mt-5"
+            className="mt-4"
             action={
               <Button variant="ghost" size="sm" icon={Unlock} onClick={onChangeClass}>
                 Change class with a code
@@ -1176,7 +1176,7 @@ export function StudentProfile() {
           </Alert>
         </Card>
 
-        <Card className="p-5">
+        <Card className="p-4">
           <h3 className="display text-md font-bold mb-1">Your week</h3>
           <p className="meta mb-3" title={week.notes.scheduled}>
             {week.scheduled} period{pl(week.scheduled)} across {week.teachingDays} teaching day{pl(week.teachingDays)} · {week.weekLabel}

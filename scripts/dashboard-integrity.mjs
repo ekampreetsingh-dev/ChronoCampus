@@ -10,7 +10,7 @@
  * Exits non-zero on the first failing rule, so it can gate a demo.
  */
 
-import { configureSchedule, DAYS, PERIODS } from '../src/lib/bellSchedule.js'
+import { configureSchedule, DAYS, PERIODS, nowInTimezone } from '../src/lib/bellSchedule.js'
 import { pitchStore } from '../src/lib/pitchStore.js'
 import {
   ATTENDANCE,
@@ -363,7 +363,13 @@ section('6 · Calendar and alerts')
 
 section('7 · Demo seed coherence')
 {
-  check('the seeded register is filed under the demonstrated school day', store.demo_day.date === schoolDayFrom(new Date(), DAYS).dateKey, `${store.demo_day.date} vs ${schoolDayFrom(new Date(), DAYS).dateKey}`)
+  /* The seed picks its day on the school's clock (`nowInTimezone()`), so the
+     check has to as well. Compared against `new Date()` instead, this failed on
+     any evening when UTC and Asia/Kolkata were on different days — 18:36 UTC on
+     a Saturday is already Sunday in the school's timezone, and the seed had
+     correctly rolled forward to Monday. */
+  const demoToday = schoolDayFrom(nowInTimezone(), DAYS)
+  check('the seeded register is filed under the demonstrated school day', store.demo_day.date === demoToday.dateKey, `${store.demo_day.date} vs ${demoToday.dateKey}`)
   check('seeded absences are flagged so they can be rolled forward', store.teacher_absences.every((a) => a.seeded === true))
   check('every seeded absence names a teacher on the register', store.teacher_absences.every((a) => Boolean(teacher(a.teacher_id))))
   const covered = store.timetable_slots.filter((s) => s.is_substitution)

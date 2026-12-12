@@ -322,7 +322,13 @@
 
   body {
     margin: 0;
+    /* The shell is exactly one dynamic viewport tall, so the document itself has
+       nothing to scroll: `dvh` follows a mobile browser's collapsing toolbar,
+       which is what used to leave a few pixels of phantom document scroll under
+       the frame. The `vh` line above it is the fallback for a browser that has
+       never heard of `dvh`. */
     min-height: 100vh;
+    min-height: 100dvh;
     font-family: var(--font-sans);
     font-size: var(--text-base);
     line-height: 1.6;
@@ -506,13 +512,19 @@
    Responsive contract — one place, four bands. Tailwind v4 defaults are used so
    the classes in JSX and these tokens agree:
 
-     base          < 768px   mobile   bottom bar + More sheet, no sidebar, no hamburger
-     md  768–1023px          tablet   hamburger + overlay drawer, no bottom bar, no rail
+     base          < 768px   mobile   bottom bar + More, which slides the sidebar
+                                      out as a drawer; no rail, no second menu button
+     md  768–1023px          tablet   the same sidebar, fixed and collapsed to a
+                                      rail by default, expandable; no bottom bar
      lg  1024–1279px         desktop  persistent sidebar (collapsible to a rail)
      xl  ≥ 1280px            wide     sidebar expanded by default, wider gutters
 
-   Anything that must move between bands is driven by these two variables, never
-   by a magic number repeated in a component.
+   One navigation affordance is visible per band — `scripts/viewport-audit.mjs`
+   counts them and calls a second one DUPNAV — so a band never gains a rail
+   without losing the control that stood in for it.
+
+   Anything that must move between bands is driven by these variables, never by a
+   magic number repeated in a component.
    ========================================================================== */
 
 :root {
@@ -521,7 +533,7 @@
   --tap-min: 44px; /* WCAG 2.5.5 target size */
 }
 
-/* Narrow phones get a shorter bar so the sheet and content keep their room. */
+/* Narrow phones get a shorter bar so the drawer and the content keep their room. */
 @media (max-width: 374px) {
   :root {
     --nav-bar-h: 58px;
@@ -552,6 +564,30 @@
    ========================================================================== */
 
 @layer components {
+
+/* The application frame: exactly one viewport tall and never scrolling itself.
+   The sidebar is a flex child of a box that cannot move, so it stays put while
+   the page scrolls inside <main> — the only scrolling region in the app. `dvh`
+   rather than `vh` so a mobile browser's collapsing toolbar cannot push the
+   bottom bar off screen, and `overflow: hidden` here is what removes the second
+   scrollbar, instead of hiding one page at a time. */
+.app-frame {
+  height: 100dvh;
+  overflow: hidden;
+}
+@supports not (height: 100dvh) {
+  .app-frame {
+    height: 100vh;
+  }
+}
+
+/* The one scroller. `overscroll-behavior: contain` stops a fling at the end of a
+   page from dragging the frame — and the sidebar with it — and a stable gutter
+   keeps the content from jumping sideways when a page grows a scrollbar. */
+.app-main {
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
 
 .glass {
   background: var(--glass-1);
@@ -602,7 +638,10 @@
   border-color: rgba(206, 226, 248, 0.1);
 }
 
-@media (max-width: 1023px) {
+/* Phones run the shell edge to edge: no frame to inset, and the ambient
+   background is the page's own. From `md` up the shell is a framed glass panel
+   sitting inside the frame's padding, sidebar included. */
+@media (max-width: 767px) {
   .shell {
     border-radius: 0;
     border: none;
@@ -1343,41 +1382,9 @@
   white-space: nowrap;
 }
 
-/* Slide-up navigation sheet. Full height is capped so a long admin list scrolls
-   inside the sheet rather than running off the bottom of the screen. */
-.sheet {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 61;
-  display: flex;
-  flex-direction: column;
-  max-height: min(76dvh, 620px);
-  padding: 0 0 calc(10px + env(safe-area-inset-bottom));
-  border-radius: 26px 26px 0 0;
-  background: var(--glass-3);
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  border-bottom: none;
-  box-shadow: var(--shadow-pop), var(--shadow-inset);
-  backdrop-filter: blur(var(--glass-blur-3)) saturate(1.6);
-  -webkit-backdrop-filter: blur(var(--glass-blur-3)) saturate(1.6);
-  animation: sheet-up 0.3s var(--ease-glass);
-}
-[data-theme='dark'] .sheet {
-  border-color: rgba(206, 226, 248, 0.12);
-}
-.sheet-grabber {
-  width: 40px;
-  height: 4px;
-  border-radius: 99px;
-  background: var(--color-line-strong);
-  margin: 9px auto 2px;
-  flex: none;
-}
-
-/* Tablet / mobile navigation drawer, opened from the hamburger. Distinct from
-   .drawer, which is the right-side detail panel used by the portals. */
+/* The sidebar itself on a phone, slid out over a scrim from the bar's More.
+   Distinct from .drawer, which is the right-side detail panel used by the
+   portals. */
 .nav-drawer {
   position: relative;
   z-index: 61;
@@ -1907,20 +1914,12 @@
 }
 @keyframes drawer-in {
   from {
-    opacity: 0.4;
-    transform: translateX(-26px);
+    opacity: 0.6;
+    transform: translateX(-100%);
   }
   to {
     opacity: 1;
     transform: translateX(0);
-  }
-}
-@keyframes sheet-up {
-  from {
-    transform: translateY(100%);
-  }
-  to {
-    transform: translateY(0);
   }
 }
 @keyframes toast-in {
@@ -1973,6 +1972,19 @@
 @media print {
   body {
     background: #fff;
+  }
+  /* The frame exists to keep one viewport's worth of app from scrolling itself.
+     Paper has no viewport: let the page flow to its real height again, or a
+     printed dashboard comes out as whichever slice fitted the screen. The notice
+     board still prints from #print-root, which hides #root entirely. */
+  .app-frame,
+  .shell {
+    height: auto;
+    overflow: visible;
+  }
+  .app-main {
+    overflow: visible;
+    max-height: none;
   }
   body::before,
   body::after {

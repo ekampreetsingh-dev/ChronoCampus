@@ -144,7 +144,7 @@ export function DataTable({
       ) : null}
 
       {!sorted.length ? (
-        <div className="px-5 py-10 text-center">
+        <div className="px-4 py-8 text-center">
           <p className="display text-md font-bold">Nothing matches that search</p>
           <p className="lede mt-1.5 mx-auto">
             No row contains “{query.trim()}”. Try a shorter term, or clear it to see all {rows.length} rows.
@@ -156,7 +156,7 @@ export function DataTable({
       ) : (
         <div
           className="scroll min-w-0 overflow-x-auto overflow-y-auto"
-          style={stickyHeader ? { maxHeight: maxHeight || 'min(70vh, 640px)' } : undefined}
+          style={stickyHeader ? { maxHeight: maxHeight || 'min(62vh, 560px)' } : undefined}
         >
           <table className="tbl">
             <thead>

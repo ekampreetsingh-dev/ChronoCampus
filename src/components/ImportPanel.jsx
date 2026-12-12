@@ -155,7 +155,7 @@ export default function ImportPanel({ title, fields, template, sample, filename,
             e.preventDefault()
             handleFiles(e.dataTransfer.files)
           }}
-          className="well px-4 py-6 text-center cursor-pointer hover:bg-[color:var(--well-hover)] transition-colors"
+          className="well px-4 py-4 text-center cursor-pointer hover:bg-[color:var(--well-hover)] transition-colors"
         >
           <input
             ref={input}

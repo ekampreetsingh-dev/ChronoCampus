@@ -370,7 +370,7 @@ export default function BellSchedulesPage() {
           </nav>
 
           {draft ? (
-            <div className="card p-5 rise min-w-0">
+            <div className="card p-4 rise min-w-0">
               <SectionTitle
                 title={draft.name}
                 sub={`${draft.periods.length} periods · first bell ${to12h(draft.periods[0]?.start || '08:00')} · ${gaps.length} break${

@@ -4,7 +4,6 @@ import {
   Bell,
   ChevronLeft,
   LogOut,
-  Menu,
   Moon,
   MoreHorizontal,
   MoveRight,
@@ -32,11 +31,11 @@ const isApple = () => /Mac|iPhone|iPad|iPod/i.test(navigator.platform || '')
 
 /* ------------------------------------------------------------------ sidebar */
 
-function NavList({ items, collapsed, role }) {
+function NavList({ items, collapsed, role, onNavigate }) {
   return (
-    <nav aria-label={`${role} navigation`} className="flex-1 min-h-0 overflow-y-auto scroll px-3 pb-3">
+    <nav aria-label={`${role} navigation`} className="flex-1 min-h-0 overflow-y-auto scroll px-3 pt-1 pb-3">
       {items.map((group) => (
-        <div key={group.group} className="mb-5 last:mb-2">
+        <div key={group.group} className="mb-4 last:mb-1.5">
           {collapsed ? (
             <div className="h-px bg-[color:var(--color-line)] mx-1 mb-3" aria-hidden />
           ) : (
@@ -50,6 +49,10 @@ function NavList({ items, collapsed, role }) {
                   to={it.to}
                   end={it.end}
                   className={({ isActive }) => `nav-item ${isActive ? 'is-active' : ''} ${collapsed ? 'justify-center px-0' : ''}`}
+                  /* In the drawer a tap has to close it even when it lands on the
+                     page already open, which is the one case a route change cannot
+                     cover. On the desktop rail there is nothing to close. */
+                  onClick={onNavigate}
                 >
                   <it.icon size={18} aria-hidden />
                   {collapsed ? null : <span className="truncate">{it.label}</span>}
@@ -91,7 +94,11 @@ function Sidebar({ role, collapsed, onToggle, onNavigate, mobile }) {
       aria-label="Primary"
     >
       <div className={`flex items-center gap-2 px-3 h-[62px] shrink-0 overflow-hidden border-b border-[color:var(--color-line-soft)] ${collapsed && !mobile ? 'justify-center' : 'justify-between'}`}>
-        <Brand compact={collapsed && !mobile} showWord={!collapsed || mobile} />
+        {/* The mark is a link, so it points at this role's own home: a drawer or a
+            rail that sent you to `/` sent you somewhere you then had to be
+            redirected back from, and a student's navigation should hold nothing
+            outside their own routes. */}
+        <Brand to={`/${role}`} compact={collapsed && !mobile} showWord={!collapsed || mobile} />
         {mobile ? (
           <IconButton label="Close menu" icon={X} onClick={onNavigate} />
         ) : collapsed ? null : (
@@ -114,9 +121,9 @@ function Sidebar({ role, collapsed, onToggle, onNavigate, mobile }) {
         </div>
       ) : null}
 
-      <NavList items={items} collapsed={collapsed && !mobile} role={role} />
+      <NavList items={items} collapsed={collapsed && !mobile} role={role} onNavigate={mobile ? onNavigate : undefined} />
 
-      <div className="shrink-0 border-t border-[color:var(--color-line-soft)] p-3 space-y-2.5">
+      <div className="shrink-0 border-t border-[color:var(--color-line-soft)] p-3 space-y-2">
         {demoOn && !(collapsed && !mobile) ? (
           <span className="demo-flag w-full justify-center" data-tone="warning" title="This build runs on seeded local demo data.">
             <span className="dot" aria-hidden /> Demo data
@@ -141,7 +148,7 @@ function Sidebar({ role, collapsed, onToggle, onNavigate, mobile }) {
 
 /* ------------------------------------------------------------------ topbar */
 
-function Topbar({ role, onOpenMenu, onOpenSearch, onOpenPalette }) {
+function Topbar({ role, onOpenPalette }) {
   const { pathname } = useLocation()
   const { profile, theme, toggleTheme, demoOn, signOut } = useApp()
   const navigate = useNavigate()
@@ -153,10 +160,8 @@ function Topbar({ role, onOpenMenu, onOpenSearch, onOpenPalette }) {
 
   return (
     <header className="topbar-glass sticky top-0 z-40 shrink-0 h-[62px] flex items-center gap-2 sm:gap-3 px-3 sm:px-5 border-b border-[color:var(--color-line-soft)] bg-[color:var(--glass-1)] backdrop-blur-xl">
-      {/* Tablet only: the drawer is the tablet strategy, and on phones the bottom
-          bar plus More already own navigation — two menu buttons would compete. */}
-      <IconButton label="Open navigation" icon={Menu} className="hidden md:inline-flex lg:hidden" onClick={onOpenMenu} />
-
+      {/* No menu button: from `md` up the rail is on screen, and below it the bar
+          carries More. One affordance per band, never two that both mean "menu". */}
       <div className="min-w-0 flex-1">
         <p className="eyebrow truncate leading-none mb-1">{crumb?.group || role}</p>
         <h1 className="display text-md font-extrabold leading-none truncate">{crumb?.label || 'ChronoCampus'}</h1>
@@ -268,8 +273,9 @@ function Topbar({ role, onOpenMenu, onOpenSearch, onOpenPalette }) {
 /** "My Timetable" → "Timetable": the first word alone is meaningless in a tab bar. */
 const shortLabel = (label) => String(label).replace(/^(My|Master)\s+/i, '').split(' ')[0] || label
 
-/** Locks the page behind an open overlay so the sheet and drawer never scroll
-    the document underneath them. */
+/** Locks the document behind an open drawer. The frame already cannot scroll,
+    so this is the belt to its braces: it also stops a rubber-band on a phone from
+    dragging the page behind the dialog. */
 function useScrollLock(active) {
   useEffect(() => {
     if (!active) return undefined
@@ -283,122 +289,70 @@ function useScrollLock(active) {
 
 /**
  * Mobile: a fixed bottom bar carries the three primary destinations, and More
- * opens a grouped sheet with everything else. There is deliberately no hamburger
- * here — two controls that both open "the menu" is the thing this replaces.
+ * slides the sidebar itself out as a drawer. There is deliberately no hamburger
+ * here — two controls that both open "the menu" is the thing this replaces — and
+ * deliberately no second copy of the navigation: the drawer the shell owns *is*
+ * the sidebar, so the grouping, the scroll, the lock and the close-on-selection
+ * all live in one place.
  */
 function MobileNav({ role }) {
   const groups = NAV[role] || []
   const flat = useMemo(() => groups.flatMap((g) => g.items.map((i) => ({ ...i, group: g.group }))), [groups])
   const primary = flat.slice(0, 3)
-  const rest = useMemo(() => {
-    const byGroup = []
-    for (const g of groups) {
-      const items = g.items.filter((i) => !primary.some((p) => p.to === i.to))
-      if (items.length) byGroup.push({ group: g.group, items })
-    }
-    return byGroup
-  }, [groups, primary])
-  const [more, setMore] = useState(false)
-  const { pathname } = useLocation()
-  const sheet = useRef(null)
-
-  useScrollLock(more)
-
-  useEffect(() => {
-    if (!more) return undefined
-    const onKey = (e) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation()
-        setMore(false)
-      }
-    }
-    document.addEventListener('keydown', onKey, true)
-    sheet.current?.focus?.()
-    return () => document.removeEventListener('keydown', onKey, true)
-  }, [more])
-
-  // leaving the route closes the sheet, so a selection never leaves it hanging
-  useEffect(() => setMore(false), [pathname])
+  const { openMenu, menuOpen } = useShell()
 
   return (
-    <>
-      <nav aria-label="Primary mobile" className="bottombar md:hidden">
-        {primary.map((it) => (
-          <NavLink
-            key={it.to}
-            to={it.to}
-            end={it.end}
-            className={({ isActive }) => `bottombar-item ${isActive ? 'is-active' : ''}`}
-          >
-            <it.icon size={20} aria-hidden />
-            <span className="bottombar-label">{shortLabel(it.label)}</span>
-          </NavLink>
-        ))}
-        <button
-          type="button"
-          onClick={() => setMore(true)}
-          aria-haspopup="dialog"
-          aria-expanded={more}
-          className={`bottombar-item ${more ? 'is-active' : ''}`}
+    <nav aria-label="Primary mobile" className="bottombar md:hidden">
+      {primary.map((it) => (
+        <NavLink
+          key={it.to}
+          to={it.to}
+          end={it.end}
+          className={({ isActive }) => `bottombar-item ${isActive ? 'is-active' : ''}`}
         >
-          <MoreHorizontal size={20} aria-hidden />
-          <span className="bottombar-label">More</span>
-        </button>
-      </nav>
-
-      {more ? (
-        <div className="fixed inset-0 z-[60] md:hidden">
-          <div className="scrim" onClick={() => setMore(false)} aria-hidden />
-          <div ref={sheet} className="sheet" role="dialog" aria-modal="true" aria-label="All sections" tabIndex={-1}>
-            <span className="sheet-grabber" aria-hidden />
-            <div className="flex items-center justify-between gap-3 px-4 pt-1 pb-3 shrink-0">
-              <h2 className="display text-lg font-bold">All sections</h2>
-              <IconButton label="Close menu" icon={X} onClick={() => setMore(false)} />
-            </div>
-            <div className="scroll overflow-y-auto px-4 pb-2 min-h-0">
-              {rest.map((g) => (
-                <div key={g.group} className="mb-4">
-                  <p className="nav-group-label">{g.group}</p>
-                  <ul className="list-none m-0 p-0 space-y-1">
-                    {g.items.map((it) => (
-                      <li key={it.to}>
-                        <NavLink
-                          to={it.to}
-                          end={it.end}
-                          className={({ isActive }) => `nav-item ${isActive ? 'is-active' : ''}`}
-                          aria-current={undefined}
-                        >
-                          <it.icon size={19} aria-hidden />
-                          <span className="truncate">{it.label}</span>
-                        </NavLink>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-              {!rest.length ? <p className="text-sm t3 pb-3">Everything is already on the bar.</p> : null}
-            </div>
-          </div>
-        </div>
-      ) : null}
-    </>
+          <it.icon size={20} aria-hidden />
+          <span className="bottombar-label">{shortLabel(it.label)}</span>
+        </NavLink>
+      ))}
+      {/* More does not open a second menu of its own: it slides the sidebar out,
+          so there is one navigation in this app, drawn three ways. */}
+      <button
+        type="button"
+        onClick={openMenu}
+        aria-haspopup="dialog"
+        aria-expanded={Boolean(menuOpen)}
+        className={`bottombar-item ${menuOpen ? 'is-active' : ''}`}
+      >
+        <MoreHorizontal size={20} aria-hidden />
+        <span className="bottombar-label">More</span>
+      </button>
+    </nav>
   )
 }
 
 /* ------------------------------------------------------------------ shell */
 
+/** What the rail does when nobody has chosen: a tablet keeps it collapsed to a
+    74px rail so the content keeps its width, and from `lg` it opens out. */
+const bandDefault = () => (typeof window === 'undefined' ? false : window.innerWidth < 1024)
+
+/** The remembered choice, or null when the app is still free to pick. */
+function storedRail() {
+  try {
+    const v = localStorage.getItem(RAIL_KEY)
+    return v === '1' || v === '0' ? v === '1' : null
+  } catch {
+    return null
+  }
+}
+
 export default function AppShell({ role, children, actions }) {
-  const [collapsed, setCollapsed] = useState(() => {
-    try {
-      return localStorage.getItem(RAIL_KEY) === '1'
-    } catch {
-      return false
-    }
-  })
+  const [collapsed, setCollapsed] = useState(() => storedRail() ?? bandDefault())
   const [mobileMenu, setMobileMenu] = useState(false)
   const [palette, setPalette] = useState(false)
   const location = useLocation()
   const shellRef = useRef(null)
+  const drawerRef = useRef(null)
 
   const toggleRail = useCallback(() => {
     setCollapsed((c) => {
@@ -422,12 +376,24 @@ export default function AppShell({ role, children, actions }) {
     return () => document.removeEventListener('keydown', onKey)
   }, [])
 
+  /* Crossing a band re-applies that band's default — but only while the choice is
+     still the app's. The preference is read inside the handler, not when the
+     listener is attached, so a rail somebody collapses mid-session survives the
+     next resize instead of being reset underneath them. */
+  useEffect(() => {
+    const onResize = () => {
+      if (storedRail() === null) setCollapsed(bandDefault())
+    }
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+
   useEffect(() => {
     setMobileMenu(false)
     shellRef.current?.scrollTo?.({ top: 0 })
   }, [location.pathname])
 
-  // the tablet drawer behaves like a dialog: Escape closes it, page locks behind it
+  // the drawer behaves like a dialog: Escape closes it, the page locks behind it
   useEffect(() => {
     if (!mobileMenu) return undefined
     const onKey = (e) => e.key === 'Escape' && setMobileMenu(false)
@@ -435,52 +401,83 @@ export default function AppShell({ role, children, actions }) {
     return () => document.removeEventListener('keydown', onKey)
   }, [mobileMenu])
 
+  /* Focus goes into the drawer and comes back to whatever opened it, so the
+     control that summoned it is where a keyboard lands when it closes. */
+  useEffect(() => {
+    if (!mobileMenu) return undefined
+    const returnTo = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    drawerRef.current?.focus?.()
+    return () => returnTo?.focus?.()
+  }, [mobileMenu])
+
   useScrollLock(mobileMenu)
 
   const value = useMemo(
-    () => ({ openPalette: () => setPalette(true), openMenu: () => setMobileMenu(true) }),
-    [],
+    () => ({
+      openPalette: () => setPalette(true),
+      openMenu: () => setMobileMenu(true),
+      closeMenu: () => setMobileMenu(false),
+      menuOpen: mobileMenu,
+    }),
+    [mobileMenu],
   )
 
   return (
     <ShellCtx.Provider value={value}>
-      <div className="relative z-10 lg:p-3 2xl:p-4">
-        {/* On desktop the shell is exactly the viewport tall and only <main>
-            scrolls. With min-height instead, a long page grew the shell and the
-            sidebar scrolled away with it — the rail ended up above the viewport. */}
-        <div className="shell flex lg:h-[calc(100dvh-24px)] lg:overflow-hidden 2xl:lg:h-[calc(100dvh-32px)]">
-          <div className="hidden lg:flex h-full">
+      {/* The frame is exactly one viewport tall at every width and never scrolls
+          itself, so the sidebar cannot move with the page and there is only ever
+          one scrollbar — <main>'s. A min-height here instead grew the shell with
+          the content and took the rail off screen on any page longer than the
+          window. */}
+      <div className="app-frame relative z-10 md:p-2 lg:p-3 2xl:p-4">
+        <div className="shell flex h-full overflow-hidden">
+          {/* Tablet and up: the sidebar is a flex child of a box that does not
+              scroll, which is what keeps it stationary — a full-height column,
+              the mark pinned at the top, the account pinned at the bottom, and
+              only the navigation between them scrolling when it runs out of room. */}
+          <div className="hidden md:flex h-full min-h-0">
             <Sidebar role={role} collapsed={collapsed} onToggle={toggleRail} />
           </div>
 
-          {mobileMenu ? (
-            <div className="fixed inset-0 z-[60] hidden md:block lg:hidden">
-              <div className="scrim" onClick={() => setMobileMenu(false)} aria-hidden />
-              <div className="nav-drawer absolute inset-y-0 left-0">
-                <Sidebar role={role} mobile onNavigate={() => setMobileMenu(false)} onToggle={toggleRail} />
-              </div>
-            </div>
-          ) : null}
-
-          <div className="flex-1 min-w-0 flex flex-col lg:overflow-hidden">
-            <Topbar
-              role={role}
-              onOpenMenu={() => setMobileMenu(true)}
-              onOpenPalette={() => setPalette(true)}
-            />
+          <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
+            <Topbar role={role} onOpenPalette={() => setPalette(true)} />
             {actions ? (
-              <div className="px-4 sm:px-6 pt-4 flex flex-wrap items-center gap-2">{actions}</div>
+              <div className="shrink-0 px-4 sm:px-5 lg:px-6 pt-3 flex flex-wrap items-center gap-2">{actions}</div>
             ) : null}
             <main
               ref={shellRef}
               key={location.pathname}
-              className="flex-1 min-w-0 min-h-0 px-4 sm:px-6 lg:px-7 py-5 pb-[calc(var(--nav-bar-h)+28px)] md:pb-8 lg:pb-8 lg:overflow-y-auto rise"
+              className="app-main scroll flex-1 min-w-0 min-h-0 px-4 sm:px-5 lg:px-6 pt-4 pb-[calc(var(--nav-bar-h)+24px)] md:pb-6 overflow-y-auto rise"
             >
               {children ?? <Outlet />}
             </main>
           </div>
         </div>
       </div>
+
+      {/* Below `md` the same sidebar slides out over a scrim, opened from the
+          bar's More. It is the sidebar, not a second copy of it — and it sits
+          outside the frame on purpose: the frame is a z-10 stacking context, so a
+          dialog rendered inside it would paint *under* the fixed bottom bar
+          (z-45) that summoned it. */}
+      {mobileMenu ? (
+        <div className="fixed inset-0 z-[60] md:hidden">
+          <div className="scrim" onClick={() => setMobileMenu(false)} aria-hidden />
+          <div
+            ref={drawerRef}
+            className="nav-drawer absolute inset-y-0 left-0"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="nav-drawer-title"
+            tabIndex={-1}
+          >
+            <h2 id="nav-drawer-title" className="sr-only">
+              All sections
+            </h2>
+            <Sidebar role={role} mobile onNavigate={() => setMobileMenu(false)} />
+          </div>
+        </div>
+      ) : null}
 
       <MobileNav role={role} />
 
