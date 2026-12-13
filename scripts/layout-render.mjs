@@ -616,6 +616,23 @@ for (const who of ROLES) {
       const root = page?.firstElementChild
       const where = `${role} · ${item.label}`
 
+      /* The reference puts a search field on the right of a dashboard header. It
+         is the palette's trigger and not a second search: a field that only
+         looked like one would be exactly the decorative control this app
+         forbids, so what is asserted is that clicking it opens the palette. */
+      if (item.label === 'Overview') {
+        const search = byLabel(page, 'Search')
+        check(`${where}: the dashboard header offers the reference's search field`, Boolean(search) && onScreenAt(search, 1440), search?.className || 'no search control')
+        check(`${where}: the search field is a trigger, not an input that filters nothing`, search?.tagName === 'BUTTON' && search?.getAttribute('aria-haspopup') === 'dialog', search?.tagName)
+        click(search)
+        await sleep(280)
+        const pal = doc().querySelector('[role="dialog"]')
+        check(`${where}: clicking it opens the palette, the same place Ctrl-K goes`, Boolean(pal?.querySelector('input')), pal ? 'a dialog with no field' : 'no dialog')
+        key(pal?.querySelector('input'), 'Escape')
+        await sleep(240)
+        check(`${where}: the palette closes again and the page is still underneath it`, !doc().querySelector('[role="dialog"]') && Boolean(page.querySelector('h1')), page.querySelector('h1')?.textContent?.slice(0, 40))
+      }
+
       /* A page root that stacks its own sections: the gap between them is the
          single largest lever on how much of a dashboard fits on a screen. */
       const gap = tokens(root).find((t) => /^gap-\d/.test(t))

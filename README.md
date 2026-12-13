@@ -54,7 +54,7 @@ Role comes from `public.profiles`, which a database trigger fills from `allowed_
 
 One navigation affordance per band, never two that both mean "menu": a phone gets the fixed bottom bar, whose **More** slides the *same* sidebar out as a modal drawer — background locked, `Escape`, scrim, **Close menu**, and a tap on a destination closes it even when that destination is the page already open. From `md` up the sidebar is on screen, collapsed to a 74px rail by default until `lg`. The rail remembers an explicit choice in `localStorage['chronocampus.rail']` and re-applies the band default only while nobody has made one.
 
-Pages share one rhythm so a dashboard fits a laptop screen: `gap-4` between the sections of a page, `p-4` on a statistic and `px-4 pt-4 pb-2.5` on a card header, one display line (`text-xl` extrabold monospace) per page and one headline figure (`text-2xl`) per statistic, with a ceiling on both so neither can grow into the other. `scripts/layout-render.mjs` holds that contract (694 checks: the flush frame, the one scroller, every band, the drawer, and the rhythm on all 29 destinations of the three roles); `scripts/viewport-audit.mjs` measures it in a real browser.
+Pages share one rhythm so a dashboard fits a laptop screen: `gap-4` between the sections of a page, `p-4` on a statistic and `px-4 pt-4 pb-2.5` on a card header, one display line (`text-xl` extrabold monospace) per page and one headline figure (`text-2xl`) per statistic, with a ceiling on both so neither can grow into the other. `scripts/layout-render.mjs` holds that contract (706 checks: the flush frame, the one scroller, every band, the drawer, and the rhythm on all 29 destinations of the three roles); `scripts/viewport-audit.mjs` measures it in a real browser.
 
 **Print** — `PrintLayer` renders the notice board into a body-level `#print-root`; `@media print` hides the app and shows only that paper sheet, ink-first, A4 landscape.
 
@@ -78,11 +78,11 @@ Verification harnesses live in `scripts/`:
 npx esbuild scripts/check-engine.mjs --bundle --platform=node --format=esm --outfile=engine.mjs && node engine.mjs   # conflict engine, 14 assertions
 npx esbuild scripts/check-seed.mjs   --bundle --platform=node --format=esm --outfile=seed.mjs   && node seed.mjs     # demo school integrity report
 node scripts/dashboard-integrity.mjs   # 101 rules: every admin KPI recomputed from its source records
-npm install --no-save jsdom esbuild && node scripts/layout-render.mjs      # 694 checks: the app shell in a DOM — one frame, one scroller, a sidebar that cannot move, one navigation per band, the phone drawer, the spacing rhythm on every page of all three roles
+npm install --no-save jsdom esbuild && node scripts/layout-render.mjs      # 706 checks: the app shell in a DOM — one frame, one scroller, a sidebar that cannot move, one navigation per band, the phone drawer, the spacing rhythm on every page of all three roles
 npm install --no-save jsdom esbuild && node scripts/dashboard-render.mjs   # 96 checks: the real admin dashboard in a DOM, ten data scenarios
 npm install --no-save jsdom esbuild && node scripts/teacher-render.mjs     # 241 checks: the real teacher portal in a DOM, clock states, covers, notices, privacy
 DUMP=1 node scripts/teacher-render.mjs                                    # print every teacher page as the signed-in teacher reads it, and stop
-npm install --no-save jsdom esbuild && node scripts/student-render.mjs     # 556 checks: the real student portal in a DOM — the class gate, every clock state, covers, cancellations, an empty board, another school day, privacy
+npm install --no-save jsdom esbuild && node scripts/student-render.mjs     # 557 checks: the real student portal in a DOM — the class gate, every clock state, covers, cancellations, an empty board, another school day, privacy
 DUMP=1 node scripts/student-render.mjs                                    # print every student page as the signed-in student reads them, and stop
 STUDENT_AT=11:50 node scripts/student-render.mjs                          # pin the whole run to another moment of the school day
 node scripts/shot.mjs        # drives a Chrome on :9222, screenshots every portal at 1366x657, audits overflow + console errors

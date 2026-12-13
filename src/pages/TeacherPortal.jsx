@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import AppShell from '../components/shell/AppShell'
 import { DayRows, TimetableBoard } from '../components/timetable/Board'
+import HeaderSearch from '../components/shell/HeaderSearch'
 import { db } from '../lib/supabase'
 import { useApp } from '../context/AppContext'
 import { useSchool } from '../hooks/useSchool'
@@ -185,15 +186,18 @@ export function TeacherOverview() {
           todayCovers.length ? `${todayCovers.length} cover${todayCovers.length === 1 ? '' : 's'} assigned` : 'no cover today'
         }`}
         actions={
-          <Chip
-            tone={chip.tone}
-            icon={chip.icon}
-            dot
-            title={`${plan.dayName} ${formatKey(plan.dateKey)} · ${plan.clock} ${zoneLabel(tz)}${simulating ? ' · simulated demo clock' : ''}. ${summary.detail}`}
-          >
-            {chip.text}
-            {simulating ? ' · simulated' : ''}
-          </Chip>
+          <>
+            <HeaderSearch hint="Search classes, periods, homework" className="hidden sm:inline-flex" />
+            <Chip
+              tone={chip.tone}
+              icon={chip.icon}
+              dot
+              title={`${plan.dayName} ${formatKey(plan.dateKey)} · ${plan.clock} ${zoneLabel(tz)}${simulating ? ' · simulated demo clock' : ''}. ${summary.detail}`}
+            >
+              {chip.text}
+              {simulating ? ' · simulated' : ''}
+            </Chip>
+          </>
         }
       />
 

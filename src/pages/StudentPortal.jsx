@@ -24,6 +24,7 @@ import {
 import AppShell from '../components/shell/AppShell'
 import ClassCodeModal from '../components/ClassCodeModal'
 import { DayRows, TimetableBoard } from '../components/timetable/Board'
+import HeaderSearch from '../components/shell/HeaderSearch'
 import { useNotifications } from '../components/shell/NotificationPanel'
 import { useApp } from '../context/AppContext'
 import { useSchool } from '../hooks/useSchool'
@@ -489,10 +490,13 @@ export function StudentOverview() {
           next?.start ? `Next up: ${next.label || next.row?.subject || 'class'} in ${next.room || next.row?.room || 'room'} at ${next.start}` : summary.headline
         }`}
         actions={
-          <Chip tone={chip.tone} icon={chip.icon} dot title={`${clockLine}. ${summary.detail}`}>
-            {chip.text}
-            {simulating ? ' · simulated' : ''}
-          </Chip>
+          <>
+            <HeaderSearch hint="Search classes, periods, notes" className="hidden sm:inline-flex" />
+            <Chip tone={chip.tone} icon={chip.icon} dot title={`${clockLine}. ${summary.detail}`}>
+              {chip.text}
+              {simulating ? ' · simulated' : ''}
+            </Chip>
+          </>
         }
       />
       {loading ? (

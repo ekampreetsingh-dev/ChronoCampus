@@ -65,6 +65,7 @@ import {
 } from '../../lib/schoolTime'
 import { AreaLine, BarChart, ChartCard, DonutChart, ProgressBar } from '../../components/ui/charts'
 import TimetableBoard, { BoardLegend, DayRows } from '../../components/timetable/Board'
+import HeaderSearch from '../../components/shell/HeaderSearch'
 import SlotEditor from '../../components/SlotEditor'
 import BoardTools from '../../components/BoardTools'
 import {
@@ -358,6 +359,7 @@ export function AdminOverview() {
         }${simulating ? ' · simulated clock' : ''}`}
         actions={
           <>
+            <HeaderSearch hint="Search people, classes, rooms" className="hidden sm:inline-flex" />
             <Chip tone={conflicts.length ? 'danger' : 'success'} icon={conflicts.length ? AlertTriangle : CheckCircle2}>
               {conflicts.length ? `${conflicts.length} timetable clash${conflicts.length > 1 ? 'es' : ''}` : 'timetable is clean'}
             </Chip>
