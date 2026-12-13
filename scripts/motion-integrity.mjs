@@ -459,6 +459,34 @@ section('11 · the palette is one a parent can read at nine in the evening, and 
     return base !== n ? !consumed(base) : !consumed(n)
   })
   check('every token the palette declares is consumed somewhere', unused.length === 0, unused.join(' | ') || 'none')
+  /* The neon is on a budget, and the budget is a list. This is the failure mode
+     a dark theme has that a light one does not: on paper an over-bright element
+     is a garish one, and on a near-black canvas it is the only thing anybody can
+     see, so every saturated fill added after this point quietly removes the one
+     that was supposed to mean something. A solid tone is therefore allowed only
+     where a control is being pressed or a state is being lit, and only in sizes
+     too small to be an area — a pill, a dot, a bar, a digit, an indicator. A
+     sixteenth site has to argue for itself here. */
+  const NEON = [
+    '.nav-active', '.badge', '.badge-count', '.bottombar-item.is-active',
+    '.btn-primary', '.btn-primary:hover:not(:disabled)',
+    '.btn-accent', '.btn-accent:hover:not(:disabled)', '.btn-danger:hover:not(:disabled)',
+    '.check:checked', '.switch[aria-checked=\'true\']::after', '.tab-line',
+    '.chip-dot::before', '.dot', '.bar-fill',
+  ]
+  const saturated = [...glassCss.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .map(([, sel, body]) => [sel.split(',').map((s) => s.trim()).join(' | '), body.match(/(?:^|[{;\s])background(?:-color)?:\s*([^;}]+)/)?.[1]?.trim()])
+    .filter(([, bg]) => bg && /^var\(--(color-(brand|accent|success|warning|danger|info)|tone[,)])/i.test(bg))
+    .map(([sel]) => sel)
+  const unlisted = saturated.filter((s) => !NEON.includes(s))
+  const stale = NEON.filter((s) => !saturated.includes(s))
+  check('a saturated fill appears only where a control is pressed or a state is lit', unlisted.length === 0 && stale.length === 0, `new: ${unlisted.join(', ') || 'none'} · gone: ${stale.join(', ') || 'none'}`)
+  /* Same argument for the bloom. Two destinations are lit — the rail's and the
+     bar's, never both on screen at once — and a glow on anything else competes
+     with the one that says where you are. */
+  const glowing = [...glassCss.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, , body]) => /box-shadow:[^;]*var\(--glow-brand\)/.test(body)).map(([, sel]) => sel.trim())
+  check('only the destination you are on glows', glowing.length === 2 && glowing.every((s) => /nav-active|bottombar-item\.is-active/.test(s)), glowing.join(', ') || 'none')
+
   /* The radius scale is a vocabulary like the palette is: five steps for
      anything read, one pill for anything pressed. Two ways it rots — a component
      types its own number, and the number drifts off the scale one page at a time
