@@ -1443,7 +1443,7 @@ export function AdminReports() {
       </Card>
 
       {job ? (
-        <div className="overflow-x-auto scroll rounded-[10px] border border-[color:var(--color-line-soft)] bg-[color:var(--glass-2)]">
+        <div className="overflow-x-auto scroll rounded-[10px] border border-[color:var(--color-line-soft)] bg-[color:var(--glass-1)]">
           <NoticeBoardSheet {...job} />
         </div>
       ) : (

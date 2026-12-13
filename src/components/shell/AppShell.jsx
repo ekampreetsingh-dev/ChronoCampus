@@ -4,14 +4,13 @@ import {
   Bell,
   ChevronLeft,
   LogOut,
-  Moon,
   MoreHorizontal,
   MoveRight,
+  Download,
   PanelLeftClose,
   PanelLeftOpen,
   Search,
   Settings,
-  Sun,
   User,
   X,
 } from 'lucide-react'
@@ -19,10 +18,11 @@ import { useApp } from '../../context/AppContext'
 import { NAV, findCrumb } from '../../config/navigation'
 import { db } from '../../lib/supabase'
 import Brand from '../Brand'
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, motion, useDragControls } from 'framer-motion'
 import CommandPalette from './CommandPalette'
-import { DRAWER_LEFT, DURATION, EASE_SOFT, SCRIM, SPRING_SNAPPY, t as tween } from '../../lib/motion'
-import NotificationPanel, { useNotifications } from './NotificationPanel'
+import { SHEET_DISMISS, SHEET_DRAG, SHEET_UP, DURATION, EASE_SOFT, SCRIM, SPRING_SNAPPY, t as tween } from '../../lib/motion'
+import { useNotifications } from './NotificationPanel'
+import { useInstallPrompt } from '../../lib/pwa'
 import { Avatar, Button, Dropdown, IconButton, MenuItem, Tooltip } from '../ui/primitives'
 import { AmbientGlow } from '../ui/motion'
 
@@ -114,6 +114,9 @@ function Sidebar({ role, collapsed, onToggle, onNavigate, mobile }) {
   const go = useNavigate()
   /* The rail is the only place notifications live now, so it owns the count. */
   const { unread } = useNotifications(role)
+  /* The install prompt is held here, in the rail's account menu, because the rail
+     is the one surface every role and every width shares. */
+  const { canInstall, install, iosHint } = useInstallPrompt()
   /* An administrator has no profile page of their own — the directory is the
      record, and the menu offers nothing it cannot open. */
   const hasProfile = items.some((g) => (g.items || []).some((it) => it.to === `/${role}/profile`))
@@ -122,16 +125,15 @@ function Sidebar({ role, collapsed, onToggle, onNavigate, mobile }) {
     <aside
       className={
         mobile
-          ? 'flex flex-col h-full w-full bg-[color:var(--glass-1)]'
-          : `shrink-0 flex flex-col border-r border-[color:var(--color-line)] bg-[color:var(--glass-1)] transition-[width] duration-300 ease-[var(--ease-glass)] ${
+          ? /* Inside a sheet the sidebar is transparent: the sheet is the
+               material, and a second opaque panel inside it would be a panel
+               floating on a panel. */
+            'flex flex-col h-full w-full min-h-0'
+          : `nav-rail shrink-0 flex flex-col border-r border-[color:var(--color-line)] transition-[width] duration-300 ease-[var(--ease-glass)] ${
               collapsed ? 'w-[74px]' : 'w-[254px]'
             }`
       }
       aria-label="Primary"
-      /* The one dark surface in a light app, and the same one on a phone: the
-         drawer is this sidebar, so it inherits the ink rather than growing a
-         second look for a narrow screen. */
-      data-surface="ink"
     >
       <div className={`flex items-center gap-2 px-3 h-[62px] shrink-0 overflow-hidden border-b border-[color:var(--color-line-soft)] ${collapsed && !mobile ? 'justify-center' : 'justify-between'}`}>
         {/* The mark is a link, so it points at this role's own home: a drawer or a
@@ -231,6 +233,25 @@ function Sidebar({ role, collapsed, onToggle, onNavigate, mobile }) {
                     Your profile
                   </MenuItem>
                 ) : null}
+                {/* Chromium offers this app from the address bar, the three-dot
+                    menu and a right-click on the page; this is the fourth door,
+                    the one the app holds open itself. It exists only while the
+                    browser is offering an install — a button that cannot work is
+                    worse than none. */}
+                {canInstall ? (
+                  <MenuItem
+                    icon={Download}
+                    onClick={() => {
+                      close()
+                      install()
+                    }}
+                  >
+                    Install app
+                  </MenuItem>
+                ) : null}
+                {iosHint ? (
+                  <p className="field-label px-1 pt-1.5">On this device: Share, then Add to Home Screen.</p>
+                ) : null}
               </>
             )}
           </Dropdown>
@@ -277,7 +298,7 @@ function MobileNav({ role }) {
   const { openMenu, menuOpen } = useShell()
 
   return (
-    <nav aria-label="Primary mobile" className="bottombar md:hidden" data-surface="ink">
+    <nav aria-label="Primary mobile" className="bottombar md:hidden">
       {primary.map((it) => (
         <NavLink
           key={it.to}
@@ -327,7 +348,11 @@ export default function AppShell({ role, children, actions }) {
   const [palette, setPalette] = useState(false)
   const location = useLocation()
   const shellRef = useRef(null)
-  const drawerRef = useRef(null)
+  const sheetRef = useRef(null)
+  /* The sheet's drag is driven from its handle rather than listened for on the
+     panel, so the controls handed to Framer and the one that starts them are
+     declared together. */
+  const sheetDrag = useDragControls()
 
   const toggleRail = useCallback(() => {
     setCollapsed((c) => {
@@ -376,12 +401,12 @@ export default function AppShell({ role, children, actions }) {
     return () => document.removeEventListener('keydown', onKey)
   }, [mobileMenu])
 
-  /* Focus goes into the drawer and comes back to whatever opened it, so the
+  /* Focus goes into the sheet and comes back to whatever opened it, so the
      control that summoned it is where a keyboard lands when it closes. */
   useEffect(() => {
     if (!mobileMenu) return undefined
     const returnTo = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    drawerRef.current?.focus?.()
+    sheetRef.current?.focus?.()
     return () => returnTo?.focus?.()
   }, [mobileMenu])
 
@@ -445,31 +470,42 @@ export default function AppShell({ role, children, actions }) {
         </div>
       </div>
 
-      {/* Below `md` the same sidebar slides out over a scrim, opened from the
-          bar's More. It is the sidebar, not a second copy of it — and it sits
-          outside the frame on purpose: the frame is a z-10 stacking context, so a
-          dialog rendered inside it would paint *under* the fixed bottom bar
-          (z-45) that summoned it. */}
+      {/* Below `md` the same sidebar rises as a sheet over a frosted scrim,
+          opened from the bar's More. It is the sidebar, not a second copy of it —
+          and it sits outside the frame on purpose: the frame is a z-10 stacking
+          context, so a dialog rendered inside it would paint *under* the fixed
+          bottom bar (z-45) that summoned it. */}
       <AnimatePresence>
         {mobileMenu ? (
-          <motion.div key="nav-drawer" className="fixed inset-0 z-[60] md:hidden">
+          <motion.div key="nav-sheet" className="fixed inset-0 z-[60] md:hidden">
             <motion.div className="scrim" onClick={() => setMobileMenu(false)} aria-hidden {...SCRIM} />
             <motion.div
-              ref={drawerRef}
-              className="nav-drawer absolute inset-y-0 left-0"
-              data-surface="ink"
+              ref={sheetRef}
+              className="nav-sheet"
               role="dialog"
               aria-modal="true"
-              aria-labelledby="nav-drawer-title"
+              aria-labelledby="nav-sheet-title"
               tabIndex={-1}
-              /* Out is quicker than in. A reader who has chosen a destination is
-                 already looking at the page it leads to, and a drawer that
-                 finishes leaving after the page has arrived feels like it is
-                 lagging behind them. */
-              {...DRAWER_LEFT}
-              exit={{ x: '-100%', transition: tween(0.17, EASE_SOFT) }}
+              {...SHEET_UP}
+              {...SHEET_DRAG}
+              dragControls={sheetDrag}
+              onDragEnd={(_, info) => {
+                /* Either a deliberate pull or a flick dismisses; anything less
+                   springs home, so a fumbled grip is not a closed menu. */
+                if (info.offset.y > SHEET_DISMISS.distance || info.velocity.y > SHEET_DISMISS.velocity) {
+                  setMobileMenu(false)
+                }
+              }}
+              /* Out is quicker than in, and it is a tween rather than the spring
+                 it arrived with: a reader who has chosen a destination is
+                 already looking at the page it leads to, and a sheet that is
+                 still settling behind them feels like it is lagging. */
+              exit={{ y: '100%', transition: tween(0.2, EASE_SOFT) }}
             >
-              <h2 id="nav-drawer-title" className="sr-only">
+              {/* The handle owns the drag. Nothing else on the sheet does, so
+                  every destination stays tappable and the list stays scrollable. */}
+              <div className="sheet-grab" onPointerDown={(e) => sheetDrag.start(e)} aria-hidden />
+              <h2 id="nav-sheet-title" className="sr-only">
                 All sections
               </h2>
               <Sidebar role={role} mobile onNavigate={() => setMobileMenu(false)} />

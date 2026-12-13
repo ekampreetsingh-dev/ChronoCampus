@@ -398,7 +398,7 @@ export function Badge({ tone = 'danger', count, className, children }) {
   )
 }
 
-const AVATAR_TONES = ['brand', 'accent', 'info', 'sage', 'clay', 'rose', 'sky']
+const AVATAR_TONES = ['brand', 'accent', 'info', 'sage', 'violet', 'rose', 'sky']
 
 export function Avatar({ name = '', initials, size = 'md', tone, src, className }) {
   const text =

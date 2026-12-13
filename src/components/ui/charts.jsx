@@ -94,7 +94,7 @@ export function Ring({ value = 0, max = 100, tone = 'brand', size = 84, label, s
   return (
     <div data-tone={tone} className="flex items-center gap-3">
       <span className="ring" style={{ '--pct': pct, width: size, height: size }}>
-        <span className="grid place-content-center w-full h-full rounded-full bg-[color:var(--glass-2)]">
+        <span className="grid place-content-center w-full h-full rounded-full bg-[color:var(--glass-1)]">
           <span className="num text-md font-extrabold t1 leading-none">{Math.round(pct)}%</span>
         </span>
       </span>
@@ -406,7 +406,7 @@ export function HeatCell({ value = 0, max = 1, tone = 'brand', label, className 
            fails on blue at 3.4:1. A cell that stays a tint keeps one ink that
            works everywhere, and the hottest cell is still unmistakably the
            hottest. */
-        background: `color-mix(in oklab, var(--tone) ${8 + pct * 0.36}%, var(--glass-2))`,
+        background: `color-mix(in oklab, var(--tone) ${8 + pct * 0.36}%, var(--glass-1))`,
         color: 'var(--tone-ink)',
         minHeight: 34,
       }}

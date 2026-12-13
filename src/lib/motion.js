@@ -109,12 +109,56 @@ export const DRAWER_RIGHT = {
   exit: { opacity: 0, x: 16 },
   transition: t(DURATION.modal, EASE_SOFT),
 }
-export const DRAWER_LEFT = {
-  initial: { x: '-100%' },
-  animate: { x: 0 },
-  exit: { x: '-100%' },
-  transition: t(DURATION.sidebar, EASE_SOFT),
+/** A sheet's own spring. Stiff enough to arrive in about the time the sidebar
+    tween took, damped enough that it settles without a second bounce: a panel
+    that oscillates is a panel the reader waits for. */
+export const SHEET_SPRING = { stiffness: 470, damping: 42, mass: 0.85 }
+
+/**
+ * The phone's navigation, rising from the bottom edge.
+ *
+ * It used to slide in from the left, which is a desk gesture borrowed for a
+ * thumb: the panel arrives from the far side of the screen from the hand that
+ * summoned it, and it covers the destination it is offering until it has finished
+ * travelling. A sheet comes from where the hand already is, leaves the page
+ * visible above it, and can be dragged back down.
+ *
+ * In is a spring, so the sheet arrives with a little of its own weight instead of
+ * stopping dead on a tween's last frame. Out is a tween, supplied by the caller,
+ * because a dismissal should feel decided rather than bouncy. Both animate `y`
+ * alone: the whole gesture is one composited transform and never a layout.
+ */
+export const SHEET_UP = {
+  initial: { y: '100%' },
+  animate: { y: 0 },
+  exit: { y: '100%' },
+  transition: { type: 'spring', ...SHEET_SPRING },
 }
+
+/**
+ * Dragging that sheet back down.
+ *
+ * The gesture belongs to the handle and not to the panel — `dragListener` is off
+ * and the handle starts it — because a sheet full of navigation has to stay
+ * tappable and its list has to stay scrollable, and a drag listener on the whole
+ * panel would take the scroll away from the reader. Constraints are hard at the
+ * top, so the sheet cannot be pulled up over the status bar, and elastic at the
+ * bottom, so a pull that was not meant as a dismissal springs back rather than
+ * sticking where it was let go.
+ */
+export const SHEET_DRAG = {
+  drag: 'y',
+  dragListener: false,
+  dragMomentum: false,
+  dragConstraints: { top: 0, bottom: 0 },
+  dragElastic: { top: 0, bottom: 0.55 },
+  dragSnapToOrigin: true,
+  dragTransition: { power: 0.1, timeConstant: 160, bounceStiffness: 520, bounceDamping: 40 },
+}
+
+/** How far down, or how fast, a drag has to travel before it means "dismiss"
+    rather than "I changed my mind". A third of a sheet, or a flick. */
+export const SHEET_DISMISS = { distance: 110, velocity: 620 }
 
 /** A popover or a menu: it grows from the corner it was opened from. */
 export const POP = {

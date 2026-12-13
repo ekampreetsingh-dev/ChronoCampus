@@ -44,9 +44,14 @@ ChronoCampus is a multi-role school timetable & academic operations platform (ad
 
 - Tailwind v4 only; no CSS-in-JS, no styled-components, no separate `.css` files per component.
 - Design tokens live in `src/index.css` (`@theme`, `@utility`, `@layer components`). Use `var(--tone)`, `var(--glass-*)`, `var(--color-*)` and the `data-tone` attribute for semantic coloring.
-- Responsive contract: base `<768px` mobile (bottom bar + More sheet), `md` 768–1023 tablet (hamburger drawer), `lg` 1024–1279 desktop (collapsible sidebar), `xl` ≥1280 wide (expanded sidebar).
+- Responsive contract: base `<768px` mobile (fixed bottom bar + **More raises the sidebar as a sheet from the bottom**), `md` 768–1023 tablet (rail on screen, collapsed), `lg` 1024–1279 desktop (collapsible sidebar), `xl` ≥1280 wide (expanded sidebar). One navigation affordance per band, never two.
 - WCAG 2.5.5: touch targets minimum 44px (`--tap-min`).
-- Dark theme supported via `[data-theme='dark']`; always check both light and dark variants.
+- One design, and it is dark: `color-scheme: dark`, canvas `#08090d`, no `[data-theme]` and no `data-surface` anywhere — there is exactly one palette, so a component never switches tokens for a surface.
+- Glass is a bounded list: `.nav-rail`, `.bottombar`, `.nav-sheet`, `.scrim` and the overlay family (`.modal`, `.drawer`, `.pop`, `.toast`) pair a `--veil-*` with a `--blur-*` and `saturate(var(--saturate))`. Nothing else gets a `backdrop-filter` — a card holds content and blurring a flat colour pays for nothing. `scripts/motion-integrity.mjs` §4 fails a ninth.
+- Pill for anything pressed (`--radius-pill`), card radii (8/12/16/22/26) for anything read.
+- Contrast is computed, not eyeballed: 4.5:1 for text, 3:1 for a graphic, measured on the canvas, on a panel, and *through each veil* composited over both. Ink on a saturated fill is `--on-brand`, never white (white on `#ff6a1a` is 2.9:1). A tone appears as tint + ink + edge; small text never sits on a tone fill.
+- No rule may set both `font-size` and `opacity` — secondary text is a colour, never a fade.
+- Motion lives in `src/lib/motion.js` and nowhere else: no component types a duration, an easing or a spring. Only `transform` and `opacity` animate (exceptions: the rail's width, a bar fill that is static once set).
 - Print: `@media print` hides the app shell and shows only the print layer.
 
 ## What not to do

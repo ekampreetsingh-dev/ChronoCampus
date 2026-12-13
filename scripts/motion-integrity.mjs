@@ -69,7 +69,7 @@ const everywhere = (re) => {
 
 section('1 · the whole app animates with one vocabulary, kept in one file')
 
-const PRESETS = ['DURATION', 'EASE', 'EASE_SOFT', 'SPRING_SNAPPY', 'PAGE', 'RISE', 'STAGGER', 'STAGGER_ITEM', 'HOVER_LIFT', 'TAP', 'PRESS', 'MODAL', 'SCRIM', 'DRAWER_RIGHT', 'DRAWER_LEFT', 'POP', 'TOAST', 'COUNT', 't']
+const PRESETS = ['DURATION', 'EASE', 'EASE_SOFT', 'SPRING_SNAPPY', 'SHEET_SPRING', 'PAGE', 'RISE', 'STAGGER', 'STAGGER_ITEM', 'HOVER_LIFT', 'TAP', 'PRESS', 'MODAL', 'SCRIM', 'DRAWER_RIGHT', 'SHEET_UP', 'SHEET_DRAG', 'SHEET_DISMISS', 'POP', 'TOAST', 'COUNT', 't']
 check('src/lib/motion.js exists and names every preset', PRESETS.every((name) => new RegExp(`export const ${name}\\b`).test(motion)), PRESETS.filter((n) => !new RegExp(`export const ${n}\\b`).test(motion)).join(', '))
 
 /* Stylesheet durations are the CSS half of the system and have their own rule
@@ -143,12 +143,27 @@ check('the pointer glow cannot be clicked through and never scrolls', /\.ambient
 check('the component behind it does not even mount one on a touch device', /if \(!on\) return null/.test(uiMotion) && /useDecorativeMotion/.test(uiMotion))
 check('decorative motion is refused for reduced motion as well as for a thumb', /setOn\(Boolean\(hover\) && !reduced\)/.test(uiMotion) && /const reduced = useReducedMotion\(\)/.test(uiMotion))
 
-/* ------------------------------------------------------------- 4. no glass tax */
+/* --------------------------------------------------------- 4. a bounded glass */
 
-section('4 · no blur, and no overlay animated twice')
+section('4 · glass only where something moves behind it')
 
-check('the stylesheet has no backdrop-filter', !/backdrop-filter/.test(css.replace(/\/\*[\s\S]*?\*\//g, '')))
+/* A blur is the most expensive thing a compositor can be asked for, and the
+   app used to forbid it outright. It is allowed now, on an explicit list, because
+   a translucent panel with nothing to refract is a grey rectangle and a
+   translucent one over a scrolling page is a material. The list is the rule: the
+   phone bar (the page scrolls under it), the sheet, the scrim that frosts the
+   page behind an overlay, the overlay family, and the rail over the wash behind
+   the app. Everything else — above all a surface that holds content — stays
+   opaque, because blurring a flat colour is paying for nothing. */
+const GLASS = ['.nav-rail', '.bottombar', '.nav-sheet', '.scrim', '.modal', '.drawer', '.pop', '.toast']
+const glassCss = css.replace(/\/\*[\s\S]*?\*\//g, '')
+const blurred = [...glassCss.matchAll(/([^{}\n]+)\{([^{}]*)\}/g)]
+  .filter(([, , body]) => /backdrop-filter:/.test(body))
+  .map(([, sel]) => sel.split(',').map((s) => s.trim()).find((s) => s.startsWith('.')))
+check('the only frosted surfaces are the chrome that floats over something moving', blurred.length === GLASS.length && blurred.every((s) => GLASS.includes(s)), blurred.join(', ') || 'none')
 check('no component reaches for backdrop-blur', everywhere(/backdrop-blur/).length === 0)
+check('a card, which holds content, is never frosted', !/\.card \{[^}]*backdrop-filter/.test(glassCss))
+check('and a blur is never transitioned, so its cost is one paint and not a ramp', !/transition:[^;]*backdrop/.test(glassCss.replace(/\s+/g, ' ')))
 
 const retired = ['pop-in', 'slide-in', 'drawer-in', 'toast-in']
 check('the keyframes that used to introduce overlays are gone, so they cannot outrank the exit', retired.every((name) => !css.includes(name)), retired.filter((n) => css.includes(n)).join(', '))
@@ -160,7 +175,7 @@ const presence = [
   ['the toasts', /export function Toaster\([\s\S]*?AnimatePresence/],
 ]
 for (const [name, re] of presence) check(`${name} animates out as well as in`, re.test(primitives))
-check('the phone navigation animates out as well as in', /AnimatePresence>[\s\S]{0,400}nav-drawer/.test(shell))
+check('the phone navigation animates out as well as in', /AnimatePresence>[\s\S]{0,400}nav-sheet/.test(shell))
 
 /* ------------------------------------------------------- 5. the page transition */
 
@@ -251,7 +266,7 @@ check('the drag is offered only where a cell means what it says', /onMoveRequest
 
 /* ---------------------------------------------------- 11. a palette you can read */
 
-section('11 · the palette is one a parent can read in daylight, and it is measured')
+section('11 · the palette is one a parent can read at nine in the evening, and it is measured')
 {
   /* Contrast is the one visual property that can rot without anybody noticing:
      a token is nudged a step lighter, a tint goes in behind small type, and the
@@ -290,22 +305,22 @@ section('11 · the palette is one a parent can read in daylight, and it is measu
       .map((v) => v.toString(16).padStart(2, '0'))
       .join('')
 
-  /* The rail re-declares all eleven tones for its own dark surface, so the
-     palette under test here is the part of the stylesheet before that block: the
-     light one every page is drawn with. */
-  const inkStart = css.indexOf("[data-surface='ink'] {")
-  const lightCss = css.slice(0, inkStart)
-  const tones = [...lightCss.matchAll(/\[data-tone='([a-z]+)'\]\s*\{([^}]*)\}/g)].map(([, name, body]) => ({
+  /* One palette. The app used to carry two — a light page and an ink rail, with
+     every token declared twice — and the dark rewrite deleted the second rather
+     than leaving it behind, so there is exactly one set of tone blocks to parse
+     and exactly one set of ratios to hold. */
+  const tones = [...css.matchAll(/\[data-tone='([a-z]+)'\]\s*\{([^}]*)\}/g)].map(([, name, body]) => ({
     name,
     fill: token('--tone', body),
     ink: token('--tone-ink', body),
   }))
 
   const page = token('--bg-base')
-  const panel = token('--glass-2')
+  const panel = token('--glass-1')
 
-  check('the app is a light one, and says so in both places', /color-scheme:\s*light/.test(css) && !/class="dark"/.test(html), page)
+  check('the app is a dark one, and says so in both places', /color-scheme:\s*dark/.test(css) && /name="color-scheme" content="dark"/.test(html), page)
   check('a panel sits above the page rather than being painted the same colour', ratio(panel, page) >= 1.02 && luminance(panel) > luminance(page), `${panel} on ${page}`)
+  check('and neither of them is pure black, which is where a dark theme turns harsh', luminance(page) > 0 && luminance(page) < 0.01 && luminance(panel) < 0.02, `page ${page}, panel ${panel}`)
 
   const prose = [
     ['--text-1', 12],
@@ -321,38 +336,57 @@ section('11 · the palette is one a parent can read in daylight, and it is measu
 
   check('every tone was parsed out of the stylesheet', tones.length === 11, `${tones.length} found`)
   for (const t of tones) {
-    check(`the ${t.name} tone reads as a graphic on white (3:1)`, ratio(t.fill, panel) >= 3, `${t.fill} → ${ratio(t.fill, panel).toFixed(2)}:1`)
-    check(`the ${t.name} ink reads as text on white (4.5:1)`, ratio(t.ink, panel) >= 4.5, `${t.ink} → ${ratio(t.ink, panel).toFixed(2)}:1`)
+    check(`the ${t.name} tone glows as a graphic against a panel (3:1)`, ratio(t.fill, panel) >= 3, `${t.fill} → ${ratio(t.fill, panel).toFixed(2)}:1`)
+    check(`the ${t.name} ink reads as text on a panel (4.5:1)`, ratio(t.ink, panel) >= 4.5, `${t.ink} → ${ratio(t.ink, panel).toFixed(2)}:1`)
+  }
+  /* "Not over the top" is a measurement, not a mood: no tone in the palette is
+     allowed to sit at the acid end of the spectrum, which is where a dark theme
+     stops being a place a parent reads a notice and starts being a console. */
+  check('no tone is so saturated that it stops being a place to read', tones.every((t) => {
+    const [r, g, b] = rgbOf(t.fill).map((v) => v / 255)
+    return Math.max(r, g, b) - Math.min(r, g, b) < 0.98
+  }), tones.map((t) => `${t.name} ${t.fill}`).join(' '))
+
+  /* The rail is no longer a second palette — it is the deepest step of this one,
+     behind a blur. What still has to hold is that the chrome reads on it: the
+     veil is translucent, so the ratios that matter are the ones measured against
+     the panel the veil sits in front of. */
+  check('the rail is a material over the page, not a second theme', /\.nav-rail \{[^}]*background: var\(--veil-rail\)/.test(css) && /\.nav-rail \{[^}]*backdrop-filter:/.test(css) && !/data-surface/.test(glassCss), 'veil + blur, and no rule left that answers the old attribute')
+
+  /* Glass is translucent, so the ratio that matters is not ink-on-veil but
+     ink-on-whatever-is-behind-the-veil. The worst case behind the rail is the
+     brightest surface the page can put there — a raised card, or a neon bloom —
+     so the chrome inks are measured against the veil composited over both ends
+     of the palette, and they have to clear their floors on both. */
+  const rgbaOf = (v) => {
+    const m = String(v).match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+))?\s*\)/)
+    return m ? [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? 1 : Number(m[4])] : null
+  }
+  const hex = (rgb) => '#' + rgb.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')
+  const composite = (veilValue, behind) => {
+    const [r, g, b, a] = rgbaOf(veilValue)
+    const [br, bg, bb] = rgbOf(behind)
+    return hex([r * a + br * (1 - a), g * a + bg * (1 - a), b * a + bb * (1 - a)])
+  }
+  const brightest = token('--glass-1')
+  for (const [layer, veilName] of [['rail', '--veil-rail'], ['phone bar', '--veil-bar'], ['sheet', '--veil-sheet']]) {
+    const veil = token(veilName)
+    check(`the ${layer} names its own veil, and that veil is translucent`, rgbaOf(veil)?.[3] > 0.5 && rgbaOf(veil)?.[3] < 1, `${veilName}: ${veil}`)
+    for (const [name, floor] of prose) {
+      const v = token(name)
+      const worst = Math.min(ratio(v, composite(veil, page)), ratio(v, composite(veil, brightest)))
+      check(`${name} clears ${floor}:1 through the ${layer}’s glass, on canvas and on a lit card`, worst >= floor, `${v} → ${worst.toFixed(2)}:1`)
+    }
   }
 
-  /* The rail is a dark column beside a light page, so it carries a second
-     palette — and a second palette is a second set of ratios, measured against
-     its own background rather than against white. */
-  const inkBlock = css.slice(inkStart, css.indexOf("[data-surface='ink'][data-tone='neutral']"))
-  const ink = token('--glass-1', inkBlock)
-  check('the ink surface is a real second palette, not a nudge of the first', inkStart > 0 && /^#[0-9a-f]{6}$/i.test(ink) && luminance(ink) < luminance(page) / 8, ink)
-  for (const [name, floor] of prose) {
-    const v = token(name, inkBlock)
-    check(`${name} clears ${floor}:1 on the rail too`, ratio(v, ink) >= floor, `${v} → ${ratio(v, ink).toFixed(2)}:1 on ${ink}`)
-  }
-  const inkTones = [...css.matchAll(/\[data-surface='ink'\] \[data-tone='([a-z]+)'\] \{\s*--tone-ink: (#[0-9a-f]{6});/g)]
-  check('all eleven tones flip their ink on the rail', inkTones.length === 11, `${inkTones.length} flipped`)
-  for (const [, toneName, toneInk] of inkTones) {
-    check(`the ${toneName} ink reads on the rail (4.5:1)`, ratio(toneInk, ink) >= 4.5, `${toneInk} → ${ratio(toneInk, ink).toFixed(2)}:1`)
-  }
-  /* Worn in three places, all of them the navigation: the rail, the drawer that
-     is the same sidebar on a phone, and the bar that replaces it below `md`. The
-     scan is over components only — the stylesheet names the attribute too, in the
-     rule that answers it and in the comment that explains it. */
-  const wearers = everywhere(/data-surface="ink"/).filter((f) => f.path.endsWith('.jsx'))
-  check('only the navigation wears it — the rail, the drawer and the phone bar', wearers.length === 3 && wearers.every((f) => f.path.endsWith('src/components/shell/AppShell.jsx')), wearers.map((f) => f.path).join(', '))
-  check('the destination you are on is a lit pill, and white clears 4.5:1 on it', /\.nav-active \{[^}]*background: var\(--color-brand-strong\)/.test(css) && ratio('#ffffff', token('--color-brand-strong', themeBlock)) >= 4.5, token('--color-brand-strong', themeBlock))
-
-  /* A count badge is a digit at 11px on a solid tone, and white on the amber is
-     2.1:1 — so the fill is deepened until it is not, for every tone at once. */
-  const badgeMix = Number((css.match(/color-mix\(in srgb, var\(--tone, var\(--color-brand\)\) ([0-9]+)%, black\)/) || [])[1])
-  const badgeWorst = Math.min(...tones.map((x) => ratio('#ffffff', mixBlack(x.fill, badgeMix || 100))))
-  check('a count badge deepens every tone until white reads on it', badgeMix > 0 && badgeMix < 100 && badgeWorst >= 4.5, `${badgeMix}% of the tone → worst ${badgeWorst.toFixed(2)}:1`)
+  /* The one place the app puts text on a saturated fill — the lit destination,
+     a count badge — and the ink it puts there is the canvas's own near-black,
+     because white on a neon is the 2.6:1 mistake that made the old look
+     unreadable in reverse. */
+  const onBrand = token('--on-brand')
+  const brand = token('--color-brand', themeBlock)
+  check('the destination you are on is a lit pill, and the ink on it clears 4.5:1', /\.nav-active \{[^}]*background: var\(--color-brand\)/.test(css) && ratio(onBrand, brand) >= 4.5, `${onBrand} on ${brand} = ${ratio(onBrand, brand).toFixed(2)}:1`)
+  check('a count badge is the tone at full neon with the same dark ink on it', /\.badge \{[^}]*background: var\(--tone, var\(--color-brand\)\)/.test(css) && Math.min(...tones.map((x) => ratio(onBrand, x.fill))) >= 4.5, `worst ${Math.min(...tones.map((x) => ratio(onBrand, x.fill))).toFixed(2)}:1 across eleven tones`)
 
   /* The rule the whole palette is built around. A solid tone fill is a graphic —
      a bar, a dot, a ring, the brand's own button. Text on a tone is a tint with
@@ -362,17 +396,21 @@ section('11 · the palette is one a parent can read in daylight, and it is measu
   check('the running period on the board is a tint with an ink, not a stamp on a fill', /\.period\[data-now='true'\] \{[^}]*background: var\(--tone-soft\)[^}]*color: var\(--tone-ink\)/.test(css))
   check('the hottest cell of a heat grid stays a tint a dark ink can sit on', /8 \+ pct \* 0\.36/.test(charts) && /color: 'var\(--tone-ink\)'/.test(charts))
   check('no page puts white text on a tone fill', everywhere(/text-white/).length === 0, everywhere(/text-white/).map((f) => f.path).join(', '))
-  const brandDeep = token('--color-brand-strong', themeBlock)
-  check('white ink appears only where the fill is the brand’s own, and it clears 4.5:1 there', ratio('#ffffff', brandDeep) >= 4.5 && [...css.matchAll(/color: #ffffff;/g)].length > 0, `#ffffff on ${brandDeep} = ${ratio('#ffffff', brandDeep).toFixed(2)}:1`)
+  check('no page puts white text on a tone fill', everywhere(/text-white/).length === 0, everywhere(/text-white/).map((f) => f.path).join(', '))
+  /* White ink was the mistake this palette is built to avoid: on a neon fill it
+     is 2.6:1, and on a dark canvas it is the harshest thing to read at length.
+     The rule is that no colour literal in the stylesheet is white — the ink that
+     sits on a saturated fill is `--on-brand`, the canvas's own near-black. */
+  const whites = [...glassCss.matchAll(/(?:^|[{;\s])(?:color|fill|stroke):\s*(#[fF]{3,8}|white|#fff\b)\s*[;}]/g)].map((m) => m[0].trim())
+  check('and no rule paints white ink anywhere', whites.length === 0, whites.join(' ') || 'none')
 
-  /* The one surface that stays dark, because it floats over whatever is beneath
-     it and has to be legible on all of it. */
+  /* The one surface that inverts. A tooltip floats over whatever is beneath it,
+     and on an app that is already near-black a dark tooltip is a dark rectangle
+     you find by moving the pointer until something changes — so it is the pale
+     end of the palette with the canvas for its ink, the highest-contrast pair the
+     app owns, on the smallest text it sets. */
   const tipBlock = css.slice(css.indexOf('  .tip {'), css.indexOf('  .toast {'))
-  check('the tooltip is dark ink on paper, whichever theme the app is wearing', (() => {
-    const bg = token('background', tipBlock).trim()
-    const fg = token('color', tipBlock).trim()
-    return /^#[0-9a-f]{6}$/i.test(bg) && /^#[0-9a-f]{6}$/i.test(fg) && ratio(fg, bg) >= 7
-  })(), `${token('color', tipBlock)} on ${token('background', tipBlock)}`)
+  check('the tooltip is the pale end of the palette on the darkest colour in it', /background:\s*var\(--text-1\)/.test(tipBlock) && /color:\s*var\(--bg-base\)/.test(tipBlock) && ratio(token('--text-1'), token('--bg-base')) >= 7, `${ratio(token('--text-1'), token('--bg-base')).toFixed(2)}:1`)
 
   check('both faces are bundled locally, so no reader waits on a network font', /@fontsource-variable\/inter/.test(entry) && /@fontsource\/jetbrains-mono/.test(entry) && !/fonts\.googleapis\.com/.test(html))
   check('prose is set in the reading face and figures in the counting one', /--font-sans: 'Inter Variable'/.test(css) && /--font-mono: 'JetBrains Mono'/.test(css))

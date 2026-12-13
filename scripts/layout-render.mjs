@@ -312,9 +312,9 @@ const railWrap = () => aside()?.parentElement
 const mainEl = () => container.querySelector('main')
 const topbar = () => container.querySelector('.topbar-glass')
 const bottombar = () => container.querySelector('.bottombar')
-/* The dialog *is* the drawer panel, so it has to be matched as well as searched. */
+/* The dialog *is* the sheet panel, so it has to be matched as well as searched. */
 const navDialog = () =>
-  [...doc().querySelectorAll('[role="dialog"]')].find((d) => d.matches('.nav-drawer') || d.querySelector('.nav-drawer')) || null
+  [...doc().querySelectorAll('[role="dialog"]')].find((d) => d.matches('.nav-sheet') || d.querySelector('.nav-sheet')) || null
 const navScroller = () => aside()?.querySelector('nav')
 const destinations = (role) => (NAV[role] || []).flatMap((g) => g.items.map((i) => ({ ...i, group: g.group })))
 const sidebarLinks = () => [...(navScroller()?.querySelectorAll('a') || [])].map((a) => a.getAttribute('href'))
@@ -378,11 +378,25 @@ section('0 · The stylesheet promises a frame that cannot scroll')
   check('the shell sits flush against the viewport, with no frame of its own', /border:\s*0/.test(shellRule) && /border-radius:\s*0/.test(shellRule), shellRule.trim().slice(0, 90))
   check('the phone band still caps the shell, and only the phone band does', /@media \(max-width: 767px\) \{\s*\.shell \{/.test(cssText))
   check('no tablet band is left stripping the shell', !/@media \(max-width: 1023px\) \{\s*\.shell \{/.test(cssText))
-  check('the drawer is never wider than the narrowest phone', /--drawer-w:\s*min\(300px,\s*86vw\)/.test(cssText))
+  /* A sheet is not a drawer: it spans the phone and rises from under the bar, so
+     the geometry that can rot is its height cap — a sheet taller than the screen
+     is a drawer wearing a sheet's clothes, and the page behind it stops being
+     visible at all. `dvh` and not `vh`, because a phone browser's own chrome is
+     part of what a `vh` would be measured against. */
+  check('the sheet is capped at most of the phone, in dynamic viewport units', /--sheet-max:\s*min\(\d+dvh,\s*\d+px\)/.test(cssText), cssText.match(/--sheet-max:[^;]*/)?.[0] || 'not declared')
+  const sheetRule = cssText.match(/\.nav-sheet\s*{([^}]*)}/)?.[1] || ''
+  check('the sheet spans the phone and is pinned to its bottom edge', /left:\s*0/.test(sheetRule) && /right:\s*0/.test(sheetRule) && /bottom:\s*0/.test(sheetRule) && /position:\s*absolute/.test(sheetRule))
+  check('the sheet takes that cap, and its corners are the top pair only', /max-height:\s*var\(--sheet-max\)/.test(sheetRule) && /border-radius:\s*var\(--radius-xl\) var\(--radius-xl\) 0 0/.test(sheetRule))
+  check('the sheet clears a home indicator', /padding-bottom:\s*env\(safe-area-inset-bottom\)/.test(sheetRule))
+  /* The drag contract, which is the part a rewrite loses first: the handle owns
+     the vertical gesture and the sheet keeps it for its own list. */
+  check('the sheet keeps vertical panning for the list inside it', /touch-action:\s*pan-y/.test(sheetRule), sheetRule.match(/touch-action:[^;]*/)?.[0] || 'none declared')
+  const grabRule = cssText.match(/\.sheet-grab\s*{([^}]*)}/)?.[1] || ''
+  check('and the handle that drags it refuses the browser’s own pan', /touch-action:\s*none/.test(grabRule) && /user-select:\s*none/.test(grabRule), grabRule.match(/touch-action:[^;]*/)?.[0] || 'none declared')
   const barRule = cssText.match(/\.bottombar\s*{([^}]*)}/)?.[1] || ''
   check('the phone bar stays put while the page scrolls', /position:\s*fixed/.test(barRule) && /bottom:\s*0/.test(barRule))
   check('the phone bar clears a home indicator', /env\(safe-area-inset-bottom\)/.test(barRule))
-  check('the bar sits under the drawer and its scrim', Number(cssText.match(/\.bottombar\s*{[^}]*z-index:\s*(\d+)/)?.[1]) < Number(cssText.match(/\.scrim\s*{[^}]*z-index:\s*(\d+)/)?.[1]))
+  check('the bar sits under the sheet and its scrim', Number(cssText.match(/\.bottombar\s*{[^}]*z-index:\s*(\d+)/)?.[1]) < Number(cssText.match(/\.scrim\s*{[^}]*z-index:\s*(\d+)/)?.[1]))
   /* A variant order Tailwind does not generate — `2xl:lg:h-[…]` was on the shell
      and silently never applied, which is how the height cap went missing. */
   const srcFiles = []
@@ -511,7 +525,7 @@ for (const who of ROLES) {
     check('a tablet rail can be expanded by hand', Boolean(byLabel(container, 'Expand sidebar')))
     check('the tablet band has no phone bar', !onScreenAt(bottombar(), 900), bottombar()?.className)
     const moreBtn = byText(container, 'button', 'More')
-    check('the tablet band has no drawer control', !byLabel(container, 'Open navigation') && !onScreenAt(moreBtn, 900), moreBtn?.className)
+    check('the tablet band has no sheet control', !byLabel(container, 'Open navigation') && !onScreenAt(moreBtn, 900), moreBtn?.className)
 
     /* Crossing a band re-applies that band's default — unless the choice is the
        reader's, in which case it survives. */
@@ -552,54 +566,59 @@ for (const who of ROLES) {
     check('no hamburger survives anywhere in the shell', ![...container.querySelectorAll('button[aria-label]')].some((b) => /open navigation/i.test(b.getAttribute('aria-label') || '')))
   }
 
-  section(`4 · ${role}: on a phone the sidebar itself slides out, and the page behind it stops`)
+  section(`4 · ${role}: on a phone the sidebar itself rises from the bottom, and the page behind it stops`)
   {
     await setWidth(390)
     const bar = bottombar()
     const barLinks = [...bar.querySelectorAll('a')]
     check('the phone bar carries the three primary destinations', barLinks.length === 3, `${barLinks.length}`)
-    /* The bar is navigation, so it is the same surface as the rail — an attribute
-       on the element, not a rule buried in the stylesheet where a shell rewrite
-       would quietly drop it and leave pale text on a white bar. */
-    check('the phone bar is the rail’s own dark surface', bar.getAttribute('data-surface') === 'ink', bar.getAttribute('data-surface') || 'no surface declared')
+    /* The bar floats over a page that scrolls, so it is a material rather than a
+       colour: a veil over a blur. The claim is checked in the stylesheet because
+       that is where the material lives, and the element is checked for the thing
+       it must *not* carry any more — the `data-surface` attribute that used to
+       switch a whole second palette on. */
+    const barRule = cssText.match(/\.bottombar\s*{([^}]*)}/)?.[1] || ''
+    check('the phone bar is frosted glass over the page it floats on', /background:\s*var\(--veil-bar\)/.test(barRule) && /backdrop-filter:/.test(barRule), barRule.match(/background:[^;]*/)?.[0] || 'no rule')
+    check('and it carries no palette of its own', bar.getAttribute('data-surface') == null, bar.getAttribute('data-surface') || 'clean')
     check('the phone bar’s destinations are this role’s own', barLinks.every((a) => String(a.getAttribute('href')).startsWith(`/${role}`)), barLinks.map((a) => a.getAttribute('href')).join(', '))
     check('every destination the bar drops is reachable from More', destinations(role).length > barLinks.length)
     const more = byText(bar.parentElement, 'button', 'More') || byText(container, 'button', 'More')
     /* A real click focuses what it lands on; jsdom's synthetic one does not, and
-       the shell returns focus to whatever opened the drawer. */
+       the shell returns focus to whatever opened the sheet. */
     more?.focus?.()
     check('More says what it will do', more?.getAttribute('aria-haspopup') === 'dialog' && more?.getAttribute('aria-expanded') === 'false', `${more?.getAttribute('aria-haspopup')}/${more?.getAttribute('aria-expanded')}`)
 
     click(more)
-    await waitFor(() => navDialog(), { timeout: 6000, label: 'the drawer' })
+    await waitFor(() => navDialog(), { timeout: 6000, label: 'the sheet' })
     const dialog = navDialog()
     check('More opens a modal dialog', dialog.getAttribute('aria-modal') === 'true' && dialog.getAttribute('role') === 'dialog')
     const labelId = dialog.getAttribute('aria-labelledby')
     check('the dialog is named, and the name is every section', Boolean(labelId) && text(doc().getElementById(labelId)) === 'All sections', text(doc().getElementById(labelId)))
     check('More now reports that it is open', more.getAttribute('aria-expanded') === 'true')
     check('the dialog is the sidebar, not a second copy of it', Boolean(dialog.querySelector('aside[aria-label="Primary"]')) && Boolean(dialog.querySelector(`nav[aria-label="${role} navigation"]`)))
-    check('and being the sidebar, it is the sidebar’s surface', dialog.getAttribute('data-surface') === 'ink' && dialog.querySelector('aside[aria-label="Primary"]').getAttribute('data-surface') === 'ink')
-    const drawerLinks = [...dialog.querySelectorAll('nav a')].map((a) => a.getAttribute('href'))
-    check('the drawer reaches every destination', destinations(role).every((d) => drawerLinks.includes(d.to)), `${drawerLinks.length} of ${destinations(role).length}`)
-    check('the drawer keeps the groups', dialog.querySelectorAll('.nav-group-label').length === (NAV[role] || []).length)
-    check('the drawer keeps the mark and the account block', Boolean(dialog.querySelector('aside a[href="/' + role + '"]')) && Boolean(byLabel(dialog, 'Sign out')))
-    check('the drawer offers a close control', Boolean(byLabel(dialog, 'Close menu')))
-    check('the drawer’s own list can scroll when it runs out of room', hasAll(dialog.querySelector('nav'), 'flex-1', 'min-h-0', 'overflow-y-auto'))
-    check('the drawer cannot be wider than the phone', /width:\s*var\(--drawer-w\)/.test(cssText.match(/\.nav-drawer\s*{([^}]*)}/)?.[1] || ''))
-    check('the drawer is painted above the bar that opened it', !dialog.closest('.app-frame'), 'rendered inside the frame’s z-10 stacking context')
-    check('the page behind the drawer is locked', doc().body.style.overflow === 'hidden', doc().body.style.overflow)
-    check('focus moved into the drawer', dialog.contains(doc().activeElement), doc().activeElement?.className || doc().activeElement?.tagName)
+    check('and being the sidebar, it is the same glass the rail is', dialog.getAttribute('data-surface') == null && dialog.querySelector('aside[aria-label="Primary"]').getAttribute('data-surface') == null && /background:\s*var\(--veil-sheet\)/.test(cssText.match(/\.nav-sheet\s*{([^}]*)}/)?.[1] || ''))
+    const sheetLinks = [...dialog.querySelectorAll('nav a')].map((a) => a.getAttribute('href'))
+    check('the sheet reaches every destination', destinations(role).every((d) => sheetLinks.includes(d.to)), `${sheetLinks.length} of ${destinations(role).length}`)
+    check('the sheet keeps the groups', dialog.querySelectorAll('.nav-group-label').length === (NAV[role] || []).length)
+    check('the sheet keeps the mark and the account block', Boolean(dialog.querySelector('aside a[href="/' + role + '"]')) && Boolean(byLabel(dialog, 'Sign out')))
+    check('the sheet offers a close control', Boolean(byLabel(dialog, 'Close menu')))
+    check('the sheet’s own list can scroll when it runs out of room', hasAll(dialog.querySelector('nav'), 'flex-1', 'min-h-0', 'overflow-y-auto'))
+    check('the sheet cannot be taller than the phone', /max-height:\s*var\(--sheet-max\)/.test(cssText.match(/\.nav-sheet\s*{([^}]*)}/)?.[1] || ''))
+    check('the sheet offers a handle to drag it down with', Boolean(dialog.querySelector('.sheet-grab')))
+    check('the sheet is painted above the bar that opened it', !dialog.closest('.app-frame'), 'rendered inside the frame’s z-10 stacking context')
+    check('the page behind the sheet is locked', doc().body.style.overflow === 'hidden', doc().body.style.overflow)
+    check('focus moved into the sheet', dialog.contains(doc().activeElement), doc().activeElement?.className || doc().activeElement?.tagName)
 
     /* The one case a route change cannot cover: the destination already open. */
     const here = [...dialog.querySelectorAll('nav a')].find((a) => a.getAttribute('href') === who.home)
     click(here)
     const again = await goneBy(navDialog)
-    check('choosing the page already open still closes the drawer', again < 700, `gone after ${again}ms`)
-    check('the lock is released when the drawer closes', doc().body.style.overflow === '', `'${doc().body.style.overflow}'`)
+    check('choosing the page already open still closes the sheet', again < 700, `gone after ${again}ms`)
+    check('the lock is released when the sheet closes', doc().body.style.overflow === '', `'${doc().body.style.overflow}'`)
     check('focus returns to the control that opened it', doc().activeElement === more, doc().activeElement?.textContent?.trim() || doc().activeElement?.tagName)
 
     click(more)
-    await waitFor(() => navDialog(), { timeout: 6000, label: 'the drawer again' })
+    await waitFor(() => navDialog(), { timeout: 6000, label: 'the sheet again' })
     const target = [...navDialog().querySelectorAll('nav a')].find((a) => a.getAttribute('href') !== who.home)
     const where = target.getAttribute('href')
     click(target)
@@ -607,25 +626,25 @@ for (const who of ROLES) {
     /* The harness runs a MemoryRouter, so `window.location` never moves; what
        proves the navigation is the rail's own active link. */
     const landed = aside()?.querySelector('a.nav-item.is-active')?.getAttribute('href')
-    check('choosing a destination navigates and closes the drawer', went < 700 && landed === where, `gone after ${went}ms, active link ${landed}`)
-    check('the page behind a closed drawer scrolls again', doc().body.style.overflow === '')
+    check('choosing a destination navigates and closes the sheet', went < 700 && landed === where, `gone after ${went}ms, active link ${landed}`)
+    check('the page behind a closed sheet scrolls again', doc().body.style.overflow === '')
 
     click(more)
-    await waitFor(() => navDialog(), { timeout: 6000, label: 'the drawer once more' })
+    await waitFor(() => navDialog(), { timeout: 6000, label: 'the sheet once more' })
     key(navDialog(), 'Escape')
     const esc = await goneBy(navDialog)
-    check('Escape closes the drawer', esc < 700, `gone after ${esc}ms`)
+    check('Escape closes the sheet', esc < 700, `gone after ${esc}ms`)
     click(more)
-    await waitFor(() => navDialog(), { timeout: 6000, label: 'the drawer for the scrim' })
+    await waitFor(() => navDialog(), { timeout: 6000, label: 'the sheet for the scrim' })
     click(navDialog().parentElement.querySelector('.scrim'))
     const scrim = await goneBy(navDialog)
-    check('the scrim closes the drawer', scrim < 700, `gone after ${scrim}ms`)
-    /* Re-open once more to read the wrapper: the drawer must not exist on the
+    check('the scrim closes the sheet', scrim < 700, `gone after ${scrim}ms`)
+    /* Re-open once more to read the wrapper: the sheet must not exist on the
        bands that already have the rail on screen. */
     click(more)
-    const wrap = await waitFor(() => navDialog()?.parentElement, { timeout: 6000, label: 'the drawer wrapper' })
-    check('the drawer is a phone-only affordance', hasAll(wrap, 'fixed', 'inset-0', 'md:hidden'), wrap.className)
-    check('the drawer sits above the bar in the same stacking order the CSS declares', tokens(wrap).includes('z-[60]'), wrap.className)
+    const wrap = await waitFor(() => navDialog()?.parentElement, { timeout: 6000, label: 'the sheet wrapper' })
+    check('the sheet is a phone-only affordance', hasAll(wrap, 'fixed', 'inset-0', 'md:hidden'), wrap.className)
+    check('the sheet sits above the bar in the same stacking order the CSS declares', tokens(wrap).includes('z-[60]'), wrap.className)
     key(navDialog(), 'Escape')
     await sleep(300)
     await setWidth(1440)
@@ -1040,11 +1059,12 @@ section('8 · admin: a page arrives once, the shell around it never moves, and n
   check('the rail was never rebuilt', aside() === railWas)
   check('the frame was never rebuilt', frame() === frameWas)
 
-  /* One dark column beside a light page. The claim is which surfaces are which:
-     the rail is ink, and nothing that holds content is — a page that inherited
-     the rail's tokens would be near-black text on a near-black panel. */
-  check('the rail is the ink surface', aside().getAttribute('data-surface') === 'ink', aside().getAttribute('data-surface') || 'no surface declared')
-  check('the page beside it is not', frame()?.getAttribute('data-surface') == null && mainEl()?.getAttribute('data-surface') == null && shellEl()?.getAttribute('data-surface') == null)
+  /* One palette now. The rail used to be a dark column beside a light page and
+     carried its own set of every token; it is a frosted column over the wash
+     behind the app instead, so the claim that can rot is that nothing in the
+     shell asks for a second palette any more. */
+  check('no element in the shell switches palette', [aside(), frame(), mainEl(), shellEl()].every((el) => el?.getAttribute('data-surface') == null), [aside(), frame(), mainEl(), shellEl()].map((el) => el?.getAttribute('data-surface')).filter(Boolean).join(' ') || 'clean')
+  check('the rail is the stylesheet’s own glass rule, not a utility stack', tokens(aside()).includes('nav-rail') && /\.nav-rail\s*{[^}]*background:\s*var\(--veil-rail\)/.test(cssText), tokens(aside()).filter((t) => /bg-|backdrop/.test(t)).join(' ') || 'clean')
 
   /* The rail's own state is the easiest thing for a navigation to lose, because it
      lives above the outlet and a rebuild of anything above it would reset it. */

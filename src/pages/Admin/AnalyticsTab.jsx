@@ -406,7 +406,7 @@ export default function AnalyticsTab({
       series: [
         { name: 'Assigned periods', tone: 'brand', values: DAYS.map((d) => slots.filter((s) => s.day === d).length) },
         { name: 'Classes in use', tone: 'sage', values: DAYS.map((d) => new Set(slots.filter((s) => s.day === d).map((s) => s.class_section)).size) },
-        { name: 'Teachers on duty', tone: 'clay', values: DAYS.map((d) => new Set(slots.filter((s) => s.day === d && s.teacher_id).map((s) => String(s.teacher_id))).size) },
+        { name: 'Teachers on duty', tone: 'violet', values: DAYS.map((d) => new Set(slots.filter((s) => s.day === d && s.teacher_id).map((s) => String(s.teacher_id))).size) },
       ],
     }),
     [slots],

@@ -17,7 +17,7 @@ const KIND_TONE = {
   approval: 'success',
   system: 'neutral',
   absence: 'danger',
-  calendar: 'clay',
+  calendar: 'violet',
 }
 
 const KIND_LABEL = {

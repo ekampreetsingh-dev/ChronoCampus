@@ -11,6 +11,11 @@ import { BrowserRouter } from 'react-router-dom'
 import './index.css'
 import App from './App'
 import { AppProvider } from './context/AppContext'
+import { registerServiceWorker } from './lib/pwa'
+
+/* The worker that makes the app installable. It is registered here, once, so no
+   route has to remember to ask for it. */
+registerServiceWorker()
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

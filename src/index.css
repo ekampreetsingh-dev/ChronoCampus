@@ -15,33 +15,35 @@
 
 @theme {
   /* ---- the palette ------------------------------------------------------- */
-  /* One action colour, and it is deep enough to carry white text: an orange
-     button with white ink reads as a button at a glance and passes 4.5:1, which
-     the pale stamp-on-black of a dark console never had to. Every tone keeps two
-     values — the fill, which is bright, and the ink, which is the same hue dark
-     enough to read as text on white. */
-  --color-brand: #ea580c;
-  --color-brand-strong: #c2410c;
-  --color-brand-ink: #9a3412;
-  --color-accent: #5f9c0b;
-  --color-accent-strong: #4d7c0f;
-  --color-accent-ink: #3f6212;
-  --color-success-ink: #15803d;
-  --color-warning-ink: #92400e;
-  --color-danger: #dc2626;
-  --color-danger-ink: #b91c1c;
+  /* Black, one orange, and a neon set that earns its place on black rather than
+     shouting over it. The orange is the only colour in the app that asks for a
+     click; every other hue is a subject or a status. "Neon" is a brightness, not
+     an attitude — nothing here sits at the acid end of the spectrum, because a
+     parent reading a notice at nine in the evening and a principal reading the
+     same page at eight in the morning are both supposed to find it restful.
 
-  /* ---- hairlines and fills ----------------------------------------------- */
-  /* The page, the panel and the three steps of text are runtime tokens on
-     `:root`, not `@theme` entries. They used to be declared in both places under
-     two names for one colour — `--color-shell` and `--bg-base` were both
-     `#f5f6f8`, `--color-ink` and `--text-1` both `#121417` — and only one of the
-     two names was ever read. `--color-lavender` stays because it is a line: a
-     switch track at rest, not a surface anything is written on. */
-  --color-lavender: #e4e7ec;
-  --color-line: #e3e6ea;
-  --color-line-soft: rgba(15, 18, 25, 0.075);
-  --color-line-strong: #cfd4da;
+     Each colour keeps two values: the fill, bright enough to glow against
+     near-black, and the ink, the same hue pale enough to be *read* at 11px. The
+     ink is what carries text; the fill is what carries bars, dots, rings and
+     edges. */
+  --color-brand: #ff6a1a;
+  --color-brand-strong: #ff8c47;
+  --color-brand-ink: #ffb380;
+  --color-accent: #a3e635;
+  --color-accent-strong: #bef264;
+  --color-accent-ink: #d9f99d;
+  --color-success-ink: #6ee7b7;
+  --color-warning-ink: #fcd34d;
+  --color-danger: #f43f5e;
+  --color-danger-ink: #fda4af;
+
+  /* ---- hairlines --------------------------------------------------------- */
+  /* On black a hairline is the only thing that separates two panels, so it is
+     white at a low alpha rather than a colour: it lifts whatever it edges
+     without introducing a second hue into a page that already has eleven. */
+  --color-line: rgba(255, 255, 255, 0.1);
+  --color-line-soft: rgba(255, 255, 255, 0.062);
+  --color-line-strong: rgba(255, 255, 255, 0.18);
 
   /* ---- typography -------------------------------------------------------- */
   /* Two voices, and each does the one job it is good at. Inter carries prose —
@@ -55,13 +57,16 @@
   --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* An 11px floor. Prose is set a step larger than the console was, because a
-     parent on a phone in daylight is not a developer at a desk at night. */
-  --text-2xs: 11px;
-  --text-2xs--line-height: 1.4;
-  --text-xs: 12px;
+  /* A 11.5px floor, half a pixel above where a light theme can sit. Light ink on
+     a dark field bleeds outward — the same stroke that reads as hairline-grey on
+     paper reads as slightly bolder and slightly softer on black — so the small
+     steps are set a touch larger and a touch looser to keep a figure legible
+     without anyone having to lean in. */
+  --text-2xs: 11.5px;
+  --text-2xs--line-height: 1.45;
+  --text-xs: 12.5px;
   --text-xs--line-height: 1.5;
-  --text-sm: 13px;
+  --text-sm: 13.5px;
   --text-sm--line-height: 1.55;
   --text-md: 15.5px;
   --text-md--line-height: 1.45;
@@ -75,273 +80,188 @@
   --text-3xl--line-height: 1.1;
 
   /* ---- corners ----------------------------------------------------------- */
-  /* 8–10px is the corner. Nothing here is a bubble. */
-  --radius-xs: 6px;
-  --radius-sm: 8px;
-  --radius-md: 10px;
-  --radius-lg: 12px;
-  --radius-xl: 14px;
+  /* Two shapes, and which one an element gets says what it is for. Anything you
+     press is a pill — a button, a field, a chip, a segmented control, the
+     search field, a tab — because a pill is the one corner that reads as
+     "handle this" at every size down to 26px tall. Anything you read is a
+     rounded card, and the corner grows with the surface so a full-screen sheet
+     does not look like a button that got away. */
+  --radius-xs: 8px;
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-xl: 26px;
+  --radius-pill: 999px;
 
   /* ---- motion ------------------------------------------------------------ */
   /* The one curve a CSS transition uses, and it is `EASE` in `src/lib/motion.js`.
      Its softer companion is declared only there, where motion is authored. */
   --ease-glass: cubic-bezier(0.22, 1, 0.36, 1);
 
-  /* ---- shadows ---------------------------------------------------------- */
-  /* On white, depth is the only way a panel can sit above the page, so the lift
-     is real: a tight contact shadow and a wide soft one, rather than the single
-     dark bloom a black canvas needed. */
-  --shadow-ambient: 0 1px 2px rgba(16, 20, 28, 0.05);
-  --shadow-raise: 0 1px 2px rgba(16, 20, 28, 0.06), 0 10px 24px -14px rgba(16, 20, 28, 0.28);
-  --shadow-pop: 0 2px 6px rgba(16, 20, 28, 0.08), 0 24px 56px -24px rgba(16, 20, 28, 0.38);
+  /* ---- depth ------------------------------------------------------------- */
+  /* A shadow on black is almost invisible, so depth is carried three ways at
+     once: the hairline that edges a surface, a shadow that still separates two
+     panels of the same fill, and — on the one colour that means "act" — a glow.
+     The glow is the neon: a soft bloom of the brand's own hue under the thing
+     that is lit, which is how a sign reads as a sign rather than as a shape. */
+  --shadow-ambient: 0 1px 2px rgba(0, 0, 0, 0.55);
+  --shadow-raise: 0 2px 8px rgba(0, 0, 0, 0.5), 0 20px 44px -22px rgba(0, 0, 0, 0.9);
+  --shadow-pop: 0 6px 18px rgba(0, 0, 0, 0.55), 0 36px 80px -28px rgba(0, 0, 0, 0.95);
+  /* The lip of light along the top inside edge of a sheet of glass. This is the
+     detail that makes a translucent panel read as a *surface* with thickness
+     rather than as a rectangle somebody made slightly see-through. */
+  --edge-glass: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --glow-brand: 0 0 0 1px rgba(255, 106, 26, 0.45), 0 8px 28px -8px rgba(255, 106, 26, 0.55);
 }
 
-/* ============================================================================
+/* ==========================================================================
    Runtime tokens.
    These are consumed through var() — by the stylesheet and by a handful of
    inline styles in the pages — so they live on :root rather than in @theme,
    which would turn each of them into a utility nobody asked for.
+
+   One palette. This app used to carry two: a light page and a dark rail, with
+   every token declared twice and a `data-surface="ink"` attribute to say which
+   one an element was wearing. It is dark now, all of it, so the second palette
+   is gone rather than left behind — the rail is not a different theme, it is the
+   deepest step of the same one plus a blur.
    ========================================================================== */
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 
-  /* Surfaces, page to panel. A panel is flat: one fill, one hairline, one lift. */
-  --bg-base: #f5f6f8;
-  --glass-1: #fbfbfc;
-  --glass-2: #ffffff;
-  --glass-3: #f8f9fa;
-  --well: #f3f5f7;
-  --well-hover: #eef0f3;
-  --hovered: rgba(15, 18, 25, 0.045);
-  --selected: rgba(234, 88, 12, 0.1);
-  --scrim: rgba(15, 18, 25, 0.42);
+  /* Surfaces, five steps up from the canvas. A panel is not painted with a
+     colour so much as lifted: each step is a little less black, a little more
+     edged, and the three that float are translucent so the blur behind them has
+     something to do. */
+  --bg-base: #08090d;
+  --glass-1: #14171e;
+  --glass-2: #1b1f28;
+  --well: #0b0d12;
+  --well-hover: #11141a;
+  --hovered: rgba(255, 255, 255, 0.055);
+  --selected: rgba(255, 106, 26, 0.16);
+  --scrim: rgba(3, 4, 7, 0.62);
 
-  /* Text, three steps and one accent. Every one of them clears 4.5:1 on white,
-     and the third still clears it on the page. */
-  --text-1: #121417;
-  --text-2: #4b5158;
-  --text-3: #697077;
-  --text-accent: #c2410c;
+  /* The glass. Each floating layer names its own veil — how much of the world
+     behind it stays legible — and how far that world is blurred. iOS gets its
+     look from the pairing: a blur on its own is fog, a translucent fill on its
+     own is a grey rectangle, and together they are a material. The saturate is
+     what keeps a neon bloom behind the rail from turning to mud inside it. */
+  --veil-rail: rgba(9, 11, 16, 0.72);
+  --veil-bar: rgba(11, 13, 19, 0.66);
+  --veil-pop: rgba(20, 23, 31, 0.78);
+  --veil-sheet: rgba(15, 18, 24, 0.8);
+  --blur-chrome: 22px;
+  --blur-overlay: 30px;
+  --saturate: 1.6;
+
+  /* Text: three steps and one accent, soft white rather than pure white. Pure
+     #fff on near-black is the harshest pairing a screen can make and it is what
+     makes a dark theme feel like a console; two points off the top costs
+     nothing measurable — the first step is still above 15:1 — and takes the
+     glare out of a page somebody reads for an hour. */
+  --text-1: #f2f4f8;
+  --text-2: #b7bfcb;
+  --text-3: #8a93a2;
+  --text-accent: #ff9a52;
+  /* The ink that sits on the brand's own fill. It is near-black, and that is the
+     honest choice on a neon: white on this orange is 2.6:1, so a white label on
+     a bright button is a button you cannot read. */
+  --on-brand: #1a0a04;
 
   /* The timetable board and its empty cell. */
-  --board: #fbfbfc;
-  --board-head: #f3f5f7;
-  --cell-empty: rgba(15, 18, 25, 0.022);
+  --board: #0b0d12;
+  --board-head: #10131a;
+  --cell-empty: rgba(255, 255, 255, 0.02);
 
   /* Chrome the shell measures itself against. */
   --nav-bar-h: 62px;
-  --drawer-w: min(300px, 86vw);
+  --sheet-max: min(84dvh, 620px);
   --tap-min: 44px;
 
   /* A tone is inherited: any element can set data-tone and its descendants read
      the same four values, which is how one row, chip, cell and rail stay in
      agreement about what a subject or a status means.
 
-     There is deliberately no "text on a saturated tone" token, because no single
-     colour would be honest: white on the amber is 2.1:1 and near-black on the
-     blue is 3.4:1, so whichever one a palette picks is a label somebody cannot
-     read. Instead a tone shows up as a tint (`--tone-soft`), an ink that reads on
-     that tint and on white (`--tone-ink`), and an edge (`--tone-line`); a solid
-     tone fill is reserved for graphics — bars, dots, rings — and for the one
-     button whose colour is the brand's own, which sets its white ink itself. */
-  --tone: #6b7280;
-  --tone-ink: #3f4650;
-  --tone-soft: rgba(15, 18, 25, 0.045);
-  --tone-line: rgba(15, 18, 25, 0.12);
+     There is deliberately no "text on a saturated tone" token for the eleven of
+     them, because a tone shows up far more often as a tint than as a fill: a
+     subject's card, a status chip, a heat cell, an avatar. So a tone supplies a
+     tint (`--tone-soft`), an ink that reads on that tint and on the panel
+     (`--tone-ink`), and an edge (`--tone-line`). The one place a tone is filled
+     solid is the brand's own button and the pill for the destination you are
+     on, and each of those sets its ink itself, where the pair can be measured. */
+  --tone: #7c8698;
+  --tone-ink: #c4ccd8;
+  --tone-soft: rgba(255, 255, 255, 0.055);
+  --tone-line: rgba(255, 255, 255, 0.14);
 }
 
 [data-tone='neutral'] {
-  --tone: #6b7280;
-  --tone-ink: #3f4650;
-  --tone-soft: rgba(15, 18, 25, 0.045);
-  --tone-line: rgba(15, 18, 25, 0.12);
+  --tone: #7c8698;
+  --tone-ink: #c4ccd8;
+  --tone-soft: rgba(148, 163, 184, 0.13);
+  --tone-line: rgba(148, 163, 184, 0.3);
 }
 [data-tone='brand'] {
-  --tone: #ea580c;
-  --tone-ink: #c2410c;
-  --tone-soft: rgba(234, 88, 12, 0.1);
-  --tone-line: rgba(234, 88, 12, 0.32);
+  --tone: #ff6a1a;
+  --tone-ink: #ffb380;
+  --tone-soft: rgba(255, 106, 26, 0.16);
+  --tone-line: rgba(255, 106, 26, 0.42);
 }
 [data-tone='accent'] {
-  --tone: #5f9c0b;
-  --tone-ink: #3f6212;
-  --tone-soft: rgba(95, 156, 11, 0.13);
-  --tone-line: rgba(95, 156, 11, 0.34);
+  --tone: #a3e635;
+  --tone-ink: #d9f99d;
+  --tone-soft: rgba(163, 230, 53, 0.14);
+  --tone-line: rgba(163, 230, 53, 0.38);
 }
 [data-tone='success'] {
-  --tone: #16a34a;
-  --tone-ink: #15803d;
-  --tone-soft: rgba(22, 163, 74, 0.11);
-  --tone-line: rgba(22, 163, 74, 0.3);
+  --tone: #34d399;
+  --tone-ink: #a7f3d0;
+  --tone-soft: rgba(52, 211, 153, 0.14);
+  --tone-line: rgba(52, 211, 153, 0.38);
 }
 [data-tone='warning'] {
-  --tone: #d97706;
-  --tone-ink: #92400e;
-  --tone-soft: rgba(217, 119, 6, 0.13);
-  --tone-line: rgba(217, 119, 6, 0.32);
+  --tone: #fbbf24;
+  --tone-ink: #fde68a;
+  --tone-soft: rgba(251, 191, 36, 0.14);
+  --tone-line: rgba(251, 191, 36, 0.38);
 }
 [data-tone='danger'] {
-  --tone: #dc2626;
-  --tone-ink: #b91c1c;
-  --tone-soft: rgba(220, 38, 38, 0.09);
-  --tone-line: rgba(220, 38, 38, 0.3);
+  --tone: #f43f5e;
+  --tone-ink: #fda4af;
+  --tone-soft: rgba(244, 63, 94, 0.15);
+  --tone-line: rgba(244, 63, 94, 0.4);
 }
 [data-tone='info'] {
-  --tone: #2563eb;
-  --tone-ink: #1d4ed8;
-  --tone-soft: rgba(37, 99, 235, 0.09);
-  --tone-line: rgba(37, 99, 235, 0.28);
+  --tone: #60a5fa;
+  --tone-ink: #bfdbfe;
+  --tone-soft: rgba(96, 165, 250, 0.14);
+  --tone-line: rgba(96, 165, 250, 0.38);
 }
 [data-tone='sky'] {
-  --tone: #0284c7;
-  --tone-ink: #0369a1;
-  --tone-soft: rgba(2, 132, 199, 0.1);
-  --tone-line: rgba(2, 132, 199, 0.28);
+  --tone: #22d3ee;
+  --tone-ink: #a5f3fc;
+  --tone-soft: rgba(34, 211, 238, 0.14);
+  --tone-line: rgba(34, 211, 238, 0.38);
 }
 [data-tone='sage'] {
-  --tone: #0d9488;
-  --tone-ink: #0f766e;
-  --tone-soft: rgba(13, 148, 136, 0.1);
-  --tone-line: rgba(13, 148, 136, 0.28);
+  --tone: #2dd4bf;
+  --tone-ink: #99f6e4;
+  --tone-soft: rgba(45, 212, 191, 0.14);
+  --tone-line: rgba(45, 212, 191, 0.38);
 }
-[data-tone='clay'] {
-  --tone: #c2603f;
-  --tone-ink: #9a3412;
-  --tone-soft: rgba(194, 96, 63, 0.11);
-  --tone-line: rgba(194, 96, 63, 0.28);
+[data-tone='violet'] {
+  --tone: #a78bfa;
+  --tone-ink: #ddd6fe;
+  --tone-soft: rgba(167, 139, 250, 0.15);
+  --tone-line: rgba(167, 139, 250, 0.4);
 }
 [data-tone='rose'] {
-  --tone: #e11d48;
-  --tone-ink: #be123c;
-  --tone-soft: rgba(225, 29, 72, 0.09);
-  --tone-line: rgba(225, 29, 72, 0.28);
-}
-
-/* ============================================================================
-   The ink surface
-
-   The rail is a dark column beside a light page, which is the one place this app
-   deliberately keeps two palettes: a navigation you can find without reading it
-   wants to be a shape against the content, and the reference draws it in near-
-   black. So an element that says `data-surface="ink"` re-sets every token its
-   descendants read — surfaces, hairlines, the three steps of text, and the ink of
-   all eleven tones — and nothing inside it has to know.
-
-   That is also the discipline that keeps it honest. A second palette is a second
-   set of contrast ratios, and `scripts/motion-integrity.mjs` measures this block
-   against its own background exactly as it measures `:root` against white: the
-   pale inks here are not the light theme's stamps reused, they are the same
-   tokens at values that clear 4.5:1 on near-black.
-
-   Only the navigation wears it — the rail, the phone's drawer (which is the same
-   sidebar) and the phone's bottom bar. A menu that opens *from* the rail portals
-   to the body and stays light, because it floats over the page and not over the
-   rail.
-   ========================================================================== */
-
-[data-surface='ink'] {
-  --glass-1: #0d0e11;
-  --glass-2: #141519;
-  --glass-3: #1a1b20;
-  --well: #0a0b0d;
-  --well-hover: #17181c;
-  --hovered: rgba(255, 255, 255, 0.065);
-  --selected: rgba(234, 88, 12, 0.24);
-  --scrim: rgba(8, 9, 12, 0.62);
-
-  --text-1: #f6f7f8;
-  --text-2: #b6bac2;
-  --text-3: #8b909a;
-  --text-accent: #fb923c;
-
-  --color-line: #26282e;
-  --color-line-soft: rgba(255, 255, 255, 0.085);
-  --color-line-strong: #3a3d45;
-
-  --board: #0a0b0d;
-  --board-head: #141519;
-  --cell-empty: rgba(255, 255, 255, 0.03);
-
-  /* The readable form of each tone flips to its pale stamp, because the surface
-     underneath it is now the dark one. */
-  --color-brand-ink: #fdba74;
-  --color-accent-ink: #bef264;
-  --color-success-ink: #86efac;
-  --color-warning-ink: #fcd34d;
-  --color-danger-ink: #fca5a5;
-
-  --tone: #8b909a;
-  --tone-ink: #d5d9e0;
-  --tone-soft: rgba(255, 255, 255, 0.08);
-  --tone-line: rgba(255, 255, 255, 0.16);
-}
-
-[data-surface='ink'][data-tone='neutral'],
-[data-surface='ink'] [data-tone='neutral'] {
-  --tone-ink: #d5d9e0;
-  --tone-soft: rgba(255, 255, 255, 0.08);
-  --tone-line: rgba(255, 255, 255, 0.16);
-}
-[data-surface='ink'][data-tone='brand'],
-[data-surface='ink'] [data-tone='brand'] {
-  --tone-ink: #fdba74;
-  --tone-soft: rgba(234, 88, 12, 0.2);
-  --tone-line: rgba(234, 88, 12, 0.42);
-}
-[data-surface='ink'][data-tone='accent'],
-[data-surface='ink'] [data-tone='accent'] {
-  --tone-ink: #bef264;
-  --tone-soft: rgba(95, 156, 11, 0.18);
-  --tone-line: rgba(95, 156, 11, 0.4);
-}
-[data-surface='ink'][data-tone='success'],
-[data-surface='ink'] [data-tone='success'] {
-  --tone-ink: #86efac;
-  --tone-soft: rgba(22, 163, 74, 0.18);
-  --tone-line: rgba(22, 163, 74, 0.4);
-}
-[data-surface='ink'][data-tone='warning'],
-[data-surface='ink'] [data-tone='warning'] {
-  --tone-ink: #fcd34d;
-  --tone-soft: rgba(217, 119, 6, 0.18);
-  --tone-line: rgba(217, 119, 6, 0.4);
-}
-[data-surface='ink'][data-tone='danger'],
-[data-surface='ink'] [data-tone='danger'] {
-  --tone-ink: #fca5a5;
-  --tone-soft: rgba(220, 38, 38, 0.18);
-  --tone-line: rgba(220, 38, 38, 0.42);
-}
-[data-surface='ink'][data-tone='info'],
-[data-surface='ink'] [data-tone='info'] {
-  --tone-ink: #93c5fd;
-  --tone-soft: rgba(37, 99, 235, 0.18);
-  --tone-line: rgba(37, 99, 235, 0.4);
-}
-[data-surface='ink'][data-tone='sky'],
-[data-surface='ink'] [data-tone='sky'] {
-  --tone-ink: #7dd3fc;
-  --tone-soft: rgba(2, 132, 199, 0.18);
-  --tone-line: rgba(2, 132, 199, 0.4);
-}
-[data-surface='ink'][data-tone='sage'],
-[data-surface='ink'] [data-tone='sage'] {
-  --tone-ink: #6ee7b7;
-  --tone-soft: rgba(13, 148, 136, 0.18);
-  --tone-line: rgba(13, 148, 136, 0.4);
-}
-[data-surface='ink'][data-tone='clay'],
-[data-surface='ink'] [data-tone='clay'] {
-  --tone-ink: #f0b49a;
-  --tone-soft: rgba(194, 96, 63, 0.18);
-  --tone-line: rgba(194, 96, 63, 0.4);
-}
-[data-surface='ink'][data-tone='rose'],
-[data-surface='ink'] [data-tone='rose'] {
-  --tone-ink: #fda4af;
-  --tone-soft: rgba(225, 29, 72, 0.18);
-  --tone-line: rgba(225, 29, 72, 0.42);
+  --tone: #f472b6;
+  --tone-ink: #fbcfe8;
+  --tone-soft: rgba(244, 114, 182, 0.15);
+  --tone-line: rgba(244, 114, 182, 0.4);
 }
 
 /* ============================================================================
@@ -359,6 +279,23 @@
     -webkit-text-size-adjust: 100%;
   }
 
+  /* Two soft blooms behind the whole app, painted once and never animated. On a
+     flat near-black canvas a translucent panel has nothing to refract and reads
+     as a grey rectangle somebody made slightly see-through; this is what makes
+     the glass a material. They sit at 7% and 9% — atmosphere, not decoration —
+     and they hang off `body` rather than a component so no page has to remember
+     to ask for them. */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(70rem 44rem at 6% -8%, color-mix(in srgb, #60a5fa 7%, transparent), transparent 62%),
+      radial-gradient(62rem 42rem at 98% 106%, color-mix(in srgb, var(--color-brand) 9%, transparent), transparent 60%);
+  }
+
   body {
     margin: 0;
     min-height: 100vh;
@@ -367,9 +304,9 @@
     font-size: var(--text-sm);
     line-height: 1.5;
     color: var(--text-1);
-    /* The canvas is one flat near-black. Nothing is painted behind it and
-       nothing is blurred on top of it: the reference has no atmosphere layer,
-       and a full-screen blur is the most expensive thing a dashboard can do. */
+    /* The canvas is near-black with one static wash behind it (body::before).
+       Nothing animates back here: a moving backdrop would put every translucent
+       surface in the app through a fresh blur on every frame it is composited. */
     background: var(--bg-base);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
@@ -423,7 +360,7 @@
   }
 
   ::selection {
-    background: rgba(234, 88, 12, 0.22);
+    background: color-mix(in srgb, var(--color-brand) 22%, transparent);
     color: #121417;
   }
   /* One focus ring for the whole app, and it is the action colour: a keyboard
@@ -449,7 +386,7 @@
   .scroll::-webkit-scrollbar-thumb,
   ::-webkit-scrollbar-thumb {
     background: #d3d8df;
-    border-radius: 99px;
+    border-radius: var(--radius-pill);
     border: 2px solid transparent;
     background-clip: content-box;
   }
@@ -588,13 +525,13 @@
      ======================================================================== */
 
   .login-shell {
-    background: var(--glass-2);
+    background: var(--glass-1);
     border: 1px solid var(--color-line);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-pop);
   }
   .login-pitch {
-    background: linear-gradient(168deg, rgba(234, 88, 12, 0.07) 0%, rgba(234, 88, 12, 0.02) 46%, transparent 78%);
+    background: linear-gradient(168deg, color-mix(in srgb, var(--color-brand) 7.000000000000001%, transparent) 0%, color-mix(in srgb, var(--color-brand) 2%, transparent) 46%, transparent 78%);
   }
 
   /* ==========================================================================
@@ -623,7 +560,9 @@
      on a margin. One hairline separates the rail from the content, and that is
      the only frame anywhere. */
   .shell {
-    background: var(--bg-base);
+    /* Transparent, so the wash behind the app reaches the rail and the canvas
+       instead of being painted over at the outermost box. */
+    background: transparent;
     border: 0;
     border-radius: 0;
     overflow: hidden;
@@ -631,7 +570,27 @@
 
   /* ==========================================================================
      Navigation
+
+     The rail is the deepest step of the palette and a material: it is
+     translucent over the wash that sits behind the whole app, so the bloom in
+     the top corner reaches it and the column reads as glass in front of the page
+     rather than as a hole cut in it. That is one blur over a backdrop which
+     never moves — painted once and left alone, unlike a bar with a page
+     scrolling under it.
+
+     It is also lifted above the content column, and it has to be: a blur makes
+     an element a stacking context, so a tooltip on a collapsed rail — which is
+     the one thing in the rail that reaches outside it — would otherwise be
+     painted underneath the page it is labelling.
      ======================================================================== */
+
+  .nav-rail {
+    position: relative;
+    z-index: 2;
+    background: var(--veil-rail);
+    backdrop-filter: blur(var(--blur-chrome)) saturate(var(--saturate));
+    -webkit-backdrop-filter: blur(var(--blur-chrome)) saturate(var(--saturate));
+  }
 
   .nav-group-label {
     font-family: var(--font-mono);
@@ -644,16 +603,16 @@
     margin-bottom: 8px;
   }
 
-  /* One nav item, three states. The active one is a burnt-orange pill with
-     orange text and icon — a fill the reader can find without reading a label,
-     and the same fill on a phone's bottom bar. */
+  /* One nav item, three states. The active one is a lit orange pill with a bloom
+     under it — a fill the reader can find without reading a label, and the same
+     fill on a phone's bottom bar. */
   .nav-item {
     display: flex;
     align-items: center;
     gap: 11px;
     padding: 9px 12px;
     min-height: 38px;
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-pill);
     border: 1px solid transparent;
     color: var(--text-2);
     font-family: var(--font-display);
@@ -675,24 +634,29 @@
      single pill down the rail instead of fading one highlight out and another
      in. That pill is positioned, which puts it above the item's inline content
      in paint order — hence every child being lifted into its own layer. */
-  /* The destination you are on is a lit pill, and it is the one place the app
-     puts white ink on a fill: the fill is the brand's own deep orange, which
-     carries white at 5.2:1. A tint would have been quieter and a pale-orange
-     stamp would have matched the old console, but neither is as easy to find
-     without reading the labels, which is the whole job of an active state. */
+  /* The destination you are on is a lit pill. It is also the one place the app
+     puts text on a saturated fill, and the ink it puts there is near-black:
+     white on this orange is 2.6:1, so a white label on a bright button is a
+     button you cannot read, while the canvas's own black is 6.7:1. A tint would
+     have been quieter, but the whole job of an active state is to be found
+     without reading the labels. */
   .nav-item.is-active {
-    color: #ffffff;
+    color: var(--on-brand);
   }
   .nav-item.is-active svg {
-    color: #ffffff;
+    color: var(--on-brand);
   }
   .nav-active {
     position: absolute;
     inset: 0;
     z-index: 0;
-    border-radius: var(--radius-sm);
-    border: 1px solid rgba(251, 146, 60, 0.45);
-    background: var(--color-brand-strong);
+    border-radius: var(--radius-pill);
+    border: 1px solid color-mix(in srgb, var(--color-brand-strong) 55%, transparent);
+    background: var(--color-brand);
+    /* The neon: the one destination that is lit carries a bloom of its own colour
+       under it, so a rail reads as a sign rather than as a list with one row
+       painted. It is a shadow, so it costs a paint and never a layout. */
+    box-shadow: var(--glow-brand);
     pointer-events: none;
   }
   .nav-item > *:not(.nav-active) {
@@ -711,7 +675,7 @@
     flex: 1;
     padding: 6px 8px;
     border: 1px solid transparent;
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-pill);
     background: transparent;
     cursor: pointer;
     text-align: left;
@@ -723,7 +687,7 @@
   }
   .account-btn[aria-expanded='true'] {
     background: var(--selected);
-    border-color: rgba(234, 88, 12, 0.34);
+    border-color: color-mix(in srgb, var(--color-brand) 34%, transparent);
   }
   .nav-item svg {
     flex: none;
@@ -739,12 +703,13 @@
     min-width: 19px;
     height: 19px;
     padding: 0 6px;
-    border-radius: 99px;
-    /* Deepened by a fifth: white on the tone itself is 3.2:1 on the amber and
-       3.6:1 on the orange, and this is a digit at 11px. The mix keeps the hue and
-       buys 4.7:1 or better on every tone in the palette. */
-    background: color-mix(in srgb, var(--tone, var(--color-brand)) 80%, black);
-    color: #ffffff;
+    border-radius: var(--radius-pill);
+    /* A badge is a digit at 11.5px on a saturated fill, which is the one place
+       the app has to put text on a tone rather than beside it. On black the
+       honest pairing inverts: the fill stays at full neon and the ink is the
+       canvas's own near-black, which is what a highlighter looks like. */
+    background: var(--tone, var(--color-brand));
+    color: var(--on-brand);
     font-family: var(--font-mono);
     font-size: var(--text-2xs);
     font-weight: 800;
@@ -752,8 +717,8 @@
     font-variant-numeric: tabular-nums;
   }
   .badge-count {
-    background: color-mix(in srgb, var(--color-brand) 80%, black);
-    color: #ffffff;
+    background: var(--color-brand);
+    color: var(--on-brand);
   }
 
   .demo-flag {
@@ -774,7 +739,23 @@
   }
 
   /* ==========================================================================
-     Phone chrome: a bottom bar and a slide-out drawer, never both at once
+     Phone chrome: a bottom bar and a sheet that rises from it, never both at
+     once. The bar is glass because the page scrolls underneath it.
+     ======================================================================== */
+
+  /* ==========================================================================
+     Glass
+
+     Four kinds of surface in this app are made of it, and they are the ones that
+     float over something that moves: the phone's bar (the page scrolls under
+     it), the sheet, the scrim, and the overlay family. A blur is a real cost —
+     the compositor reads back the pixels behind the layer on every frame that
+     layer is composited — so it is spent where a reader can see it doing
+     something and nowhere else. A card does not get one: a card sits on a canvas
+     that is not going anywhere, and blurring a flat colour is paying for
+     nothing. `saturate` rides along because a blur on its own drains the colour
+     out of what it refracts, and the point of refracting a neon bloom is the
+     neon.
      ======================================================================== */
 
   .bottombar {
@@ -789,7 +770,10 @@
     padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
     height: var(--nav-bar-h);
     border-top: 1px solid var(--color-line);
-    background: var(--glass-1);
+    background: var(--veil-bar);
+    backdrop-filter: blur(var(--blur-chrome)) saturate(var(--saturate));
+    -webkit-backdrop-filter: blur(var(--blur-chrome)) saturate(var(--saturate));
+    box-shadow: var(--edge-glass);
   }
   .bottombar-item {
     flex: 1 1 0;
@@ -801,7 +785,7 @@
     gap: 3px;
     padding: 4px 2px;
     border: 1px solid transparent;
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-pill);
     background: transparent;
     color: var(--text-3);
     font-family: var(--font-display);
@@ -816,9 +800,10 @@
   /* The same pill as the rail's, on the bar that replaces it: one vocabulary for
      "you are here", whichever width you are holding. */
   .bottombar-item.is-active {
-    background: var(--color-brand-strong);
-    border-color: rgba(251, 146, 60, 0.45);
-    color: #ffffff;
+    background: var(--color-brand);
+    border-color: color-mix(in srgb, var(--color-brand-strong) 55%, transparent);
+    color: var(--on-brand);
+    box-shadow: var(--glow-brand);
   }
   .bottombar-item svg {
     flex: none;
@@ -831,16 +816,94 @@
     white-space: nowrap;
   }
 
-  .nav-drawer {
+  /* The phone's whole navigation, as a sheet that rises from the bottom edge.
+
+     It used to slide in from the left, which is a desk gesture borrowed for a
+     thumb: the panel arrives from the far side of the screen from the hand that
+     summoned it, it covers the destination it is offering until it has finished
+     travelling, and the only way to dismiss it is to reach back up to a corner.
+     Rising from the bottom is the gesture a phone already teaches — it comes
+     from where the hand is, it leaves the page visible above it, and it can be
+     dragged back down, which is an exit that needs no target at all. */
+  .nav-sheet {
     position: absolute;
     z-index: 61;
-    height: 100%;
-    width: var(--drawer-w);
+    bottom: 0;
+    left: 0;
+    right: 0;
     display: flex;
     flex-direction: column;
-    background: var(--glass-1);
-    border-right: 1px solid var(--color-line);
-    box-shadow: var(--shadow-pop);
+    max-height: var(--sheet-max);
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    border: 1px solid var(--color-line);
+    border-bottom: 0;
+    background: var(--veil-sheet);
+    backdrop-filter: blur(var(--blur-overlay)) saturate(var(--saturate));
+    -webkit-backdrop-filter: blur(var(--blur-overlay)) saturate(var(--saturate));
+    box-shadow: var(--edge-glass), var(--shadow-pop);
+    padding-bottom: env(safe-area-inset-bottom);
+    /* The gesture owns the vertical axis and nothing else. A sheet that can also
+       be dragged sideways is something the reader can lose in two directions,
+       and it settles in neither. */
+    touch-action: pan-y;
+    /* Promoted once, for the length of the gesture: the sheet is the one element
+       in the app whose transform is driven by a finger rather than by a preset,
+       so it is the one that benefits from already owning a layer.
+
+       That promotion is also what makes the blur above it affordable, and the two
+       have to be read together. A `backdrop-filter` on a moving element is the
+       one genuinely expensive thing in this stylesheet: every frame the sheet
+       covers a different rectangle, so the compositor has to sample and filter
+       the backdrop again rather than replaying a cached layer. Three things keep
+       that inside budget. The region is the sheet's own box, capped at
+       `--sheet-max`, not the viewport. Nothing behind it is moving — the shell
+       locks the page's scroll for as long as the sheet is up, so the backdrop the
+       filter samples is the same texture every frame and only the offset changes.
+       And the sheet does not arrive blurred over moving content: it rises over a
+       page that has already come to rest.
+
+       The alternative considered and rejected was dropping the blur during the
+       gesture and restoring it on settle. It would have been cheaper and it would
+       have been visible: a material that thickens the instant a finger lets go is
+       a flicker at exactly the moment the reader is watching, and the scrim
+       behind the sheet is already frosting the same page, so the gain is a filter
+       pass and the cost is a pop. */
+    will-change: transform;
+  }
+  /* The grab handle: the affordance that says "this is a sheet, and it goes back
+     down". It is the only part of the sheet that is not navigation, and the one
+     place on the sheet that refuses the browser's own
+     pan, because the drag has to be a JS gesture: with `touch-action: pan-y`
+     inherited from the sheet, a vertical pull on the handle would be claimed by
+     the scroller and never reach `dragControls`. The sheet itself keeps panning
+     so the list inside still scrolls — `dragListener: false` means Framer sets
+     no touch-action of its own, so this pair is the whole contract. */
+  .sheet-grab {
+    display: flex;
+    flex: none;
+    justify-content: center;
+    padding: 10px 0 6px;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
+  .sheet-grab:active {
+    cursor: grabbing;
+  }
+  .sheet-grab::after {
+    content: '';
+    width: 38px;
+    height: 4px;
+    border-radius: var(--radius-pill);
+    background: var(--color-line-strong);
+  }
+  /* Capped so the page stays visible above it, which is the whole reason a sheet
+     rises from the bottom instead of covering the screen. The sidebar inside it
+     scrolls rather than stretching the sheet past that cap. */
+  .nav-sheet > aside {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   .scrim {
@@ -848,6 +911,11 @@
     inset: 0;
     z-index: 60;
     background: var(--scrim);
+    /* Frosting the page behind an overlay is what tells the reader the page is
+       still there and is not the thing they are looking at. One blur, over a
+       backdrop that is already still, torn down with the overlay. */
+    backdrop-filter: blur(10px) saturate(1.1);
+    -webkit-backdrop-filter: blur(10px) saturate(1.1);
   }
 
   /* ==========================================================================
@@ -858,7 +926,7 @@
      ======================================================================== */
 
   .card {
-    background: var(--glass-2);
+    background: var(--glass-1);
     border: 1px solid var(--color-line-soft);
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-ambient);
@@ -873,9 +941,9 @@
     border-radius: var(--radius-sm);
   }
   /* A card that can be opened answers the pointer the way a physical card would:
-     it comes up a millimetre, its edge darkens a step and its lift deepens. On a
-     dark canvas the only one of those anybody could see was the movement, which
-     is why the hover used to be a background swap. */
+     it comes up a millimetre, its edge brightens a step and its lift deepens. On
+     black a shadow is nearly invisible, so the edge does the work a shadow does
+     on paper — and the movement is what the eye actually catches. */
   .card-raise {
     transition: transform 0.2s var(--ease-glass), border-color 0.2s var(--ease-glass),
       box-shadow 0.2s var(--ease-glass);
@@ -898,7 +966,7 @@
   /* A raised, bordered surface for a control strip — the same panel as a card,
      named for what it does so the markup stays readable. */
   .panel {
-    background: var(--glass-2);
+    background: var(--glass-1);
     border: 1px solid var(--color-line-soft);
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-ambient);
@@ -921,11 +989,11 @@
     transition: background 0.2s var(--ease-glass), border-color 0.2s var(--ease-glass);
   }
   .day-row:hover {
-    background: var(--glass-3);
+    background: var(--glass-2);
   }
   .day-row.is-live {
-    background: rgba(234, 88, 12, 0.07);
-    border-color: rgba(234, 88, 12, 0.28);
+    background: color-mix(in srgb, var(--color-brand) 7.000000000000001%, transparent);
+    border-color: color-mix(in srgb, var(--color-brand) 28.000000000000004%, transparent);
     border-left-color: var(--color-brand);
   }
   .day-row.is-done {
@@ -951,11 +1019,11 @@
     align-items: center;
     justify-content: center;
     gap: 7px;
-    height: 36px;
-    padding: 0 14px;
-    border-radius: var(--radius-sm);
+    height: 38px;
+    padding: 0 17px;
+    border-radius: var(--radius-pill);
     border: 1px solid var(--color-line);
-    background: var(--glass-2);
+    background: var(--glass-1);
     box-shadow: var(--shadow-ambient);
     color: var(--text-1);
     font-family: var(--font-display);
@@ -983,22 +1051,22 @@
   .btn-primary {
     background: var(--color-brand);
     border-color: var(--color-brand);
-    color: #ffffff;
+    color: var(--on-brand);
   }
   .btn-primary:hover:not(:disabled) {
     background: var(--color-brand-strong);
     border-color: var(--color-brand-strong);
-    color: #ffffff;
+    color: var(--on-brand);
   }
   .btn-accent {
     background: var(--color-accent);
     border-color: var(--color-accent);
-    color: #ffffff;
+    color: var(--on-brand);
   }
   .btn-accent:hover:not(:disabled) {
     background: var(--color-accent-strong);
     border-color: var(--color-accent-strong);
-    color: #ffffff;
+    color: var(--on-brand);
   }
   /* A button that belongs to a tone: tinted, never filled, so it can sit inside
      a card that is already speaking in that tone. */
@@ -1031,26 +1099,26 @@
     color: var(--text-1);
   }
   .btn-danger {
-    background: rgba(220, 38, 38, 0.09);
-    border-color: rgba(220, 38, 38, 0.3);
+    background: color-mix(in srgb, var(--color-danger) 9%, transparent);
+    border-color: color-mix(in srgb, var(--color-danger) 30%, transparent);
     color: var(--color-danger-ink);
   }
   .btn-danger:hover:not(:disabled) {
     background: var(--color-danger);
     border-color: var(--color-danger);
-    color: #ffffff;
+    color: var(--on-brand);
   }
   .btn-sm {
     height: 30px;
     padding: 0 10px;
-    border-radius: var(--radius-xs);
+    border-radius: var(--radius-pill);
     font-size: var(--text-2xs);
     gap: 6px;
   }
   .btn-lg {
     height: 44px;
     padding: 0 20px;
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-pill);
     font-size: var(--text-sm);
   }
   .btn-block {
@@ -1063,7 +1131,7 @@
     justify-content: center;
     width: 34px;
     height: 34px;
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-pill);
     border: 1px solid transparent;
     background: transparent;
     color: var(--text-2);
@@ -1084,12 +1152,12 @@
   .icon-btn.is-on {
     background: var(--selected);
     color: var(--text-accent);
-    border-color: rgba(234, 88, 12, 0.34);
+    border-color: color-mix(in srgb, var(--color-brand) 34%, transparent);
   }
   .icon-btn-sm {
     width: 28px;
     height: 28px;
-    border-radius: var(--radius-xs);
+    border-radius: var(--radius-pill);
   }
 
   /* ==========================================================================
@@ -1102,9 +1170,9 @@
   .textarea,
   .select {
     width: 100%;
-    min-height: 36px;
-    padding: 8px 11px;
-    border-radius: var(--radius-sm);
+    min-height: 38px;
+    padding: 8px 14px;
+    border-radius: var(--radius-md);
     border: 1px solid var(--color-line);
     background: var(--well);
     color: var(--text-1);
@@ -1131,9 +1199,15 @@
   .textarea:focus,
   .select:focus {
     outline: none;
-    background: var(--glass-2);
+    background: var(--glass-1);
     border-color: var(--color-brand);
-    box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.16);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 16%, transparent);
+  }
+  /* Only a single-line field is a pill. A textarea is a sheet you write on, and
+     a pill corner on an 84px box reads as a mistake rather than a shape. */
+  .input,
+  .select {
+    border-radius: var(--radius-pill);
   }
   .textarea {
     min-height: 84px;
@@ -1189,7 +1263,7 @@
     appearance: none;
     width: 17px;
     height: 17px;
-    border-radius: 5px;
+    border-radius: 6px;
     border: 1px solid var(--color-line-strong);
     background: var(--well);
     cursor: pointer;
@@ -1206,7 +1280,7 @@
     content: '';
     width: 9px;
     height: 9px;
-    background: #ffffff;
+    background: var(--on-brand);
     clip-path: polygon(14% 44%, 0 65%, 43% 100%, 100% 16%, 80% 0%, 39% 68%);
   }
   .check:focus-visible {
@@ -1218,9 +1292,9 @@
     position: relative;
     width: 38px;
     height: 22px;
-    border-radius: 99px;
+    border-radius: var(--radius-pill);
     border: 1px solid var(--color-line-strong);
-    background: var(--color-lavender);
+    background: var(--glass-2);
     cursor: pointer;
     flex: none;
     transition: background 0.2s var(--ease-glass), border-color 0.2s var(--ease-glass);
@@ -1232,16 +1306,16 @@
     left: 2px;
     width: 16px;
     height: 16px;
-    border-radius: 99px;
+    border-radius: var(--radius-pill);
     /* A knob is a physical thing: paper, with its own small shadow, sliding in a
        recessed track. The dark knob this used to be was a dot, and a dot does not
        look like something you can push. */
-    background: var(--glass-2);
-    box-shadow: 0 1px 2px rgba(16, 20, 28, 0.3);
+    background: var(--text-1);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
     transition: transform 0.2s var(--ease-glass), background 0.2s var(--ease-glass);
   }
   .switch[aria-checked='true'] {
-    background: rgba(234, 88, 12, 0.16);
+    background: color-mix(in srgb, var(--color-brand) 16%, transparent);
     border-color: var(--color-brand);
   }
   .switch[aria-checked='true']::after {
@@ -1259,7 +1333,7 @@
     display: flex;
     gap: 3px;
     padding: 3px;
-    border-radius: 99px;
+    border-radius: var(--radius-pill);
     background: var(--well);
     border: 1px solid var(--color-line-soft);
     background: var(--well);
@@ -1279,7 +1353,7 @@
     justify-content: center;
     gap: 6px;
     padding: 6px 13px;
-    border-radius: 99px;
+    border-radius: var(--radius-pill);
     border: 1px solid transparent;
     background: transparent;
     color: var(--text-3);
@@ -1309,9 +1383,9 @@
     position: absolute;
     inset: 0;
     z-index: 0;
-    border-radius: 99px;
+    border-radius: var(--radius-pill);
     border: 1px solid var(--color-line);
-    background: var(--glass-2);
+    background: var(--glass-1);
     box-shadow: var(--shadow-ambient);
     pointer-events: none;
   }
@@ -1418,7 +1492,7 @@
     align-items: center;
     gap: 5px;
     padding: 3px 8px;
-    border-radius: 99px;
+    border-radius: var(--radius-pill);
     background: var(--tone-soft);
     border: 1px solid var(--tone-line);
     color: var(--tone-ink);
@@ -1433,14 +1507,14 @@
     content: '';
     width: 6px;
     height: 6px;
-    border-radius: 99px;
+    border-radius: var(--radius-pill);
     background: var(--tone);
     flex: none;
   }
   .chip-lg {
     padding: 5px 11px;
     font-size: var(--text-xs);
-    border-radius: 99px;
+    border-radius: var(--radius-pill);
   }
 
   .pill {
@@ -1448,7 +1522,7 @@
     align-items: center;
     gap: 4px;
     padding: 3px 8px;
-    border-radius: 99px;
+    border-radius: var(--radius-pill);
     font-family: var(--font-display);
     font-size: var(--text-2xs);
     font-weight: 700;
@@ -1461,9 +1535,9 @@
     border-color: rgba(22, 163, 74, 0.3);
   }
   .pill-danger {
-    background: rgba(220, 38, 38, 0.09);
+    background: color-mix(in srgb, var(--color-danger) 9%, transparent);
     color: var(--color-danger-ink);
-    border-color: rgba(220, 38, 38, 0.3);
+    border-color: color-mix(in srgb, var(--color-danger) 30%, transparent);
   }
   .pill-neutral {
     background: var(--hovered);
@@ -1471,9 +1545,9 @@
     border-color: var(--color-line-soft);
   }
   .pill-brand {
-    background: rgba(234, 88, 12, 0.12);
+    background: color-mix(in srgb, var(--color-brand) 12%, transparent);
     color: var(--color-brand-strong);
-    border-color: rgba(234, 88, 12, 0.34);
+    border-color: color-mix(in srgb, var(--color-brand) 34%, transparent);
   }
   .pill-accent {
     background: rgba(101, 163, 13, 0.12);
@@ -1502,7 +1576,7 @@
     justify-content: center;
     width: 32px;
     height: 32px;
-    border-radius: 99px;
+    border-radius: var(--radius-pill);
     background: var(--tone-soft);
     border: 1px solid var(--tone-line);
     color: var(--tone-ink);
@@ -1533,7 +1607,7 @@
   .dot {
     width: 8px;
     height: 8px;
-    border-radius: 99px;
+    border-radius: var(--radius-pill);
     background: var(--tone, var(--text-3));
     flex: none;
   }
@@ -1548,7 +1622,7 @@
     overflow: auto;
     border-radius: var(--radius-md);
     border: 1px solid var(--color-line-soft);
-    background: var(--glass-2);
+    background: var(--glass-1);
   }
   .tbl {
     width: 100%;
@@ -1627,8 +1701,8 @@
 
   .bar-track {
     height: 7px;
-    border-radius: 99px;
-    background: rgba(15, 18, 25, 0.07);
+    border-radius: var(--radius-pill);
+    background: var(--well);
     overflow: hidden;
   }
   .bar-fill {
@@ -1638,7 +1712,7 @@
        is a scaleX on the full fill, which the component animates, so a value that
        changes slides and costs the compositor nothing. */
     width: var(--pct, 0%);
-    border-radius: 99px;
+    border-radius: var(--radius-pill);
     background: var(--tone, var(--color-brand));
   }
 
@@ -1654,7 +1728,7 @@
     height: 520px;
     margin: -260px 0 0 -260px;
     border-radius: 50%;
-    background: radial-gradient(circle, rgba(234, 88, 12, 0.13) 0%, rgba(234, 88, 12, 0.05) 40%, transparent 70%);
+    background: radial-gradient(circle, color-mix(in srgb, var(--color-brand) 13%, transparent) 0%, color-mix(in srgb, var(--color-brand) 5%, transparent) 40%, transparent 70%);
     pointer-events: none;
     will-change: transform;
   }
@@ -1686,7 +1760,7 @@
   .ring {
     display: grid;
     place-content: center;
-    border-radius: 99px;
+    border-radius: var(--radius-pill);
     background: transparent;
   }
 
@@ -1700,7 +1774,7 @@
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent);
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
     transform: translateX(-100%);
     animation: sheen 1.5s var(--ease-glass) infinite;
   }
@@ -1712,13 +1786,13 @@
   .post {
     border-radius: var(--radius-md);
     border: 1px solid var(--color-line-soft);
-    background: var(--glass-2);
+    background: var(--glass-1);
     box-shadow: var(--shadow-ambient);
     padding: 14px;
   }
   .post[data-pinned='true'] {
-    border-color: rgba(234, 88, 12, 0.36);
-    background: rgba(234, 88, 12, 0.05);
+    border-color: color-mix(in srgb, var(--color-brand) 36%, transparent);
+    background: color-mix(in srgb, var(--color-brand) 5%, transparent);
   }
   .feed-body {
     font-size: var(--text-sm);
@@ -1733,7 +1807,7 @@
     gap: 6px;
     height: 30px;
     padding: 0 10px;
-    border-radius: 99px;
+    border-radius: var(--radius-pill);
     border: 1px solid var(--color-line);
     background: transparent;
     color: var(--text-2);
@@ -1748,7 +1822,7 @@
   }
   .react[aria-pressed='true'] {
     background: var(--selected);
-    border-color: rgba(234, 88, 12, 0.36);
+    border-color: color-mix(in srgb, var(--color-brand) 36%, transparent);
     color: var(--text-accent);
   }
 
@@ -1785,10 +1859,10 @@
      wins there because the row is the narrower fact. A wash and not a border, so
      the drop states a drag paints keep the edges to themselves. */
   .board-cell[data-today='true'] {
-    background: rgba(234, 88, 12, 0.045);
+    background: color-mix(in srgb, var(--color-brand) 4.5%, transparent);
   }
   .board tbody tr[data-now='true'] .board-cell {
-    background: rgba(234, 88, 12, 0.075);
+    background: color-mix(in srgb, var(--color-brand) 7.5%, transparent);
   }
 
   .period {
@@ -1813,7 +1887,7 @@
   }
   .period:hover {
     transform: translateY(-1px);
-    background: color-mix(in oklab, var(--tone) 24%, var(--glass-3));
+    background: color-mix(in oklab, var(--tone) 24%, var(--glass-2));
     border-color: var(--tone);
   }
   .period[data-locked] {
@@ -1878,7 +1952,7 @@
     color: var(--text-accent);
   }
   .board-cell[data-drop='invalid'] .period {
-    background: rgba(220, 38, 38, 0.08);
+    background: color-mix(in srgb, var(--color-danger) 8%, transparent);
     border-color: var(--color-danger);
     border-style: dashed;
     color: var(--color-danger-ink);
@@ -1899,12 +1973,12 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  /* The card's second and third lines are neutral ink on the subject's tint, not
-        the subject's ink faded down. Fading was the dark canvas's way of saying
-        "less important" — pale orange at 78% over near-black still read — but on
-        paper a faded ink is simply a low-contrast one, and 3:1 on an 11px time is
-        a time you have to guess at. Grey at 8:1 says "secondary" and is readable;
-        the tint behind it still says whose period this is. */
+  /* The card's second and third lines are the palette's own second step of ink,
+     not the subject's ink faded down. Fading is how a dark theme says "less
+     important", and it is a trap: pale orange at 78% still reads on near-black,
+     so nothing fails, and the same trick carried into a lighter palette quietly
+     drops an 11px figure to 3:1. A colour says "secondary" and stays readable;
+     the tint behind it still says whose period this is. */
   .period-time {
     font-size: var(--text-2xs);
     font-weight: 600;
@@ -1936,9 +2010,8 @@
     font-weight: 800;
   }
   /* The bell's start time under its label: the third step of ink, at full
-     strength. It used to be the second step at 70%, which on paper lands near
-     4:1 — under the floor for 11px text, for a figure a teacher reads to know
-     whether they have four minutes or fourteen. */
+     strength. Faded, it lands under 4.5:1 — below the floor for a figure a
+     teacher reads to know whether they have four minutes or fourteen. */
   .time-rail .time-start {
     color: var(--text-3);
     font-weight: 500;
@@ -1959,7 +2032,7 @@
     color: var(--text-accent);
   }
   .day-head[data-today='true'] .day-pill {
-    background: rgba(234, 88, 12, 0.12);
+    background: color-mix(in srgb, var(--color-brand) 12%, transparent);
     color: var(--color-brand-strong);
   }
   .interlude {
@@ -1979,9 +2052,9 @@
 
   /* ==========================================================================
      Overlays
-     A scrim, then one panel that scales and fades in. Nothing behind an overlay
-     scrolls, and nothing here uses backdrop-filter: a full-screen blur is the
-     most expensive frame the app could ask for.
+     A frosted scrim, then one panel that scales and fades in. Nothing behind an
+     overlay scrolls, and the blur here is bounded: one layer per overlay, over a
+     backdrop that is already still, torn down with the overlay itself.
      ======================================================================== */
 
   .modal {
@@ -1989,26 +2062,33 @@
     z-index: 62;
     width: 100%;
     border-radius: var(--radius-lg);
-    background: var(--glass-2);
+    background: var(--veil-pop);
+    backdrop-filter: blur(var(--blur-overlay)) saturate(var(--saturate));
+    -webkit-backdrop-filter: blur(var(--blur-overlay)) saturate(var(--saturate));
     border: 1px solid var(--color-line);
-    box-shadow: var(--shadow-pop);
+    box-shadow: var(--edge-glass), var(--shadow-pop);
   }
   .drawer {
     position: relative;
     z-index: 62;
     height: 100%;
-    background: var(--glass-1);
+    background: var(--veil-pop);
+    backdrop-filter: blur(var(--blur-overlay)) saturate(var(--saturate));
+    -webkit-backdrop-filter: blur(var(--blur-overlay)) saturate(var(--saturate));
     border-left: 1px solid var(--color-line);
-    box-shadow: var(--shadow-pop);
+    box-shadow: var(--edge-glass), var(--shadow-pop);
   }
-  /* Elevation runs the other way on paper. On a dark canvas a floating layer was
-     one step lighter than what it floated over; on a light one it is the
-     whitest surface in the app and its shadow does the lifting. */
+  /* A floating layer on black is not "one step lighter" — a step up from
+     near-black is still near-black. It is a material: translucent, blurred, and
+     edged with the lip of light along its top inside edge that makes a sheet of
+     glass read as having thickness rather than being a hole in the page. */
   .pop {
-    border-radius: var(--radius-md);
-    background: var(--glass-2);
+    border-radius: var(--radius-lg);
+    background: var(--veil-pop);
+    backdrop-filter: blur(var(--blur-overlay)) saturate(var(--saturate));
+    -webkit-backdrop-filter: blur(var(--blur-overlay)) saturate(var(--saturate));
     border: 1px solid var(--color-line);
-    box-shadow: var(--shadow-pop);
+    box-shadow: var(--edge-glass), var(--shadow-pop);
   }
   .menu-item {
     display: flex;
@@ -2034,15 +2114,20 @@
     color: var(--color-danger-ink);
   }
   .menu-item[data-danger]:hover {
-    background: rgba(220, 38, 38, 0.09);
+    background: color-mix(in srgb, var(--color-danger) 9%, transparent);
   }
+  /* The one inverted surface left. A tooltip floats over whatever is under it,
+     and on an app that is already near-black a dark tooltip is a dark rectangle
+     you find by moving the pointer until something changes. So it is the pale
+     end of the palette, with the canvas colour for its ink: the highest-contrast
+     pair the app owns, on the smallest text it sets. */
   .tip {
     position: absolute;
     z-index: 70;
     padding: 5px 8px;
     border-radius: var(--radius-xs);
-    background: #1b1f27;
-    color: #ffffff;
+    background: var(--text-1);
+    color: var(--bg-base);
     font-family: var(--font-display);
     font-size: var(--text-2xs);
     font-weight: 600;
@@ -2057,15 +2142,17 @@
     gap: 10px;
     width: min(380px, calc(100vw - 24px));
     padding: 11px 13px;
-    border-radius: var(--radius-md);
-    background: var(--glass-2);
+    border-radius: var(--radius-lg);
+    background: var(--veil-pop);
+    backdrop-filter: blur(var(--blur-overlay)) saturate(var(--saturate));
+    -webkit-backdrop-filter: blur(var(--blur-overlay)) saturate(var(--saturate));
     border: 1px solid var(--color-line);
-    box-shadow: var(--shadow-pop);
+    box-shadow: var(--edge-glass), var(--shadow-pop);
   }
 
   /* ==========================================================================
      The header's search field
-     A dark pill that reads as a field and behaves as the palette's trigger: the
+     A pill that reads as a field and behaves as the palette's trigger: the
      hint on the left, the shortcut on the right, and no caret promising an input
      that is not there.
      ======================================================================== */
@@ -2078,9 +2165,9 @@
     padding: 0 8px 0 11px;
     min-width: 188px;
     max-width: 100%;
-    border-radius: 99px;
+    border-radius: var(--radius-pill);
     border: 1px solid var(--color-line);
-    background: var(--glass-2);
+    background: var(--glass-1);
     color: var(--text-3);
     font-family: var(--font-display);
     font-size: var(--text-2xs);
@@ -2090,7 +2177,7 @@
       color 0.18s var(--ease-glass);
   }
   .search-field:hover {
-    background: var(--glass-3);
+    background: var(--glass-2);
     border-color: var(--color-line-strong);
     color: var(--text-2);
   }
@@ -2099,9 +2186,8 @@
     min-width: 0;
     text-align: left;
   }
-  /* A keycap, not a label: recessed into the field with a hairline under it, which
-     is the only way a 6px-tall difference reads on paper. On the dark canvas a cap
-     one step lighter than its field did the same job by being brighter. */
+  /* A keycap, not a label: recessed into the field, with a hairline under it to
+     give 6px of height something to catch the light on. */
   .search-field-key {
     flex: none;
     padding: 2px 6px;
