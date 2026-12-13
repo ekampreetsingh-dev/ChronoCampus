@@ -123,7 +123,7 @@ function Sidebar({ role, collapsed, onToggle, onNavigate, mobile }) {
       className={
         mobile
           ? 'flex flex-col h-full w-full bg-black'
-          : `shrink-0 flex flex-col border-r border-[color:var(--color-line)] bg-black transition-[width] duration-300 ease-[cubic-bezier(.22,1,.36,1)] ${
+          : `shrink-0 flex flex-col border-r border-[color:var(--color-line)] bg-black transition-[width] duration-300 ease-[var(--ease-glass)] ${
               collapsed ? 'w-[74px]' : 'w-[254px]'
             }`
       }

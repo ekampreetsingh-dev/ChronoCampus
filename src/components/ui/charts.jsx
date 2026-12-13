@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useId } from 'react'
 import { motion } from 'framer-motion'
 import { Card } from './primitives'
+import { CountUp } from './motion'
 import { DURATION, EASE, t as tween } from '../../lib/motion'
 
 /**
@@ -68,7 +69,13 @@ export function ProgressBar({ value = 0, max = 100, tone = 'brand', label, sub, 
       {label ? (
         <div className="flex items-baseline justify-between gap-3 mb-1.5">
           <span className="text-xs font-semibold t2 truncate">{label}</span>
-          {showPct ? <span className="num text-2xs t3 tabular-nums">{Math.round(pct)}%</span> : null}
+          {/* The one number in the app that counts. It counts because the value
+              changed, and not because the screen re-rendered: the effect is keyed
+              on the target, so a dashboard ticking every second leaves it alone.
+              A reader who asked for less motion gets the final figure at once —
+              the percentage is the information, and information is never held
+              behind an animation. */}
+          {showPct ? <CountUp className="num text-2xs t3 tabular-nums" value={pct} suffix="%" /> : null}
         </div>
       ) : null}
       <div className="bar-track" style={{ height }} role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label={label || sub || 'Progress'}>

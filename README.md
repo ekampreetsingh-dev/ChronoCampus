@@ -54,15 +54,25 @@ Role comes from `public.profiles`, which a database trigger fills from `allowed_
 
 One navigation affordance per band, never two that both mean "menu": a phone gets the fixed bottom bar, whose **More** slides the *same* sidebar out as a modal drawer — background locked, `Escape`, scrim, **Close menu**, and a tap on a destination closes it even when that destination is the page already open. From `md` up the sidebar is on screen, collapsed to a 74px rail by default until `lg`. The rail remembers an explicit choice in `localStorage['chronocampus.rail']` and re-applies the band default only while nobody has made one.
 
-Pages share one rhythm so a dashboard fits a laptop screen: `gap-4` between the sections of a page, `p-4` on a statistic and `px-4 pt-4 pb-2.5` on a card header, one display line (`text-xl` extrabold monospace) per page and one headline figure (`text-2xl`) per statistic, with a ceiling on both so neither can grow into the other. `scripts/layout-render.mjs` holds that contract (706 checks: the flush frame, the one scroller, every band, the drawer, and the rhythm on all 29 destinations of the three roles); `scripts/viewport-audit.mjs` measures it in a real browser.
+Pages share one rhythm so a dashboard fits a laptop screen: `gap-4` between the sections of a page, `p-4` on a statistic and `px-4 pt-4 pb-2.5` on a card header, one display line (`text-xl` extrabold monospace) per page and one headline figure (`text-2xl`) per statistic, with a ceiling on both so neither can grow into the other. `scripts/layout-render.mjs` holds that contract (709 checks: the flush frame, the one scroller, every band, the drawer, and the rhythm on all 29 destinations of the three roles); `scripts/viewport-audit.mjs` measures it in a real browser.
 
 **Print** — `PrintLayer` renders the notice board into a body-level `#print-root`; `@media print` hides the app and shows only that paper sheet, ink-first, A4 landscape.
 
 ## Design tokens
 
-`src/index.css` holds the token layer. Surfaces are layered near-black (`void #080b14` → `surface #101625` → `elevated #161d2f`) with low-alpha white hairlines instead of hard borders. Indigo `#4f46e5` carries brand actions; gold `#f2b33d` is reserved for **time** — the live rail, the bell countdown, the period progress. Type is Space Grotesk (display), Manrope (body), JetBrains Mono (periods, codes, rooms).
+`src/index.css` holds the token layer, and it holds one design: dark only, with `chronocampus.theme` and every `[data-theme]` rule retired. The page is `#0a0a0a`, panels step up through `#141416` → `#18181b` → `#1c1c1e`, and hairlines are `#27272a` rather than borders — the shell is flush, with no radius and no blur anywhere (`backdrop-filter` appears in this file only inside a comment). Brand orange `#f97316` carries actions and the live rail, with `#fb923c` for text on dark; lime `#a3e635` is the healthy metric, red `#ef4444` overload and conflict, blue `#3b82f6` notices and information, green `#22c55e` success. Type is JetBrains Mono at every size, on a 10.5→30px scale, because a timetable is a table of codes and a table of codes should not be set in a proportional face.
 
-Semantic badges: cyan = science and labs, purple = core academic, emerald = free period, rose = conflict, amber = substitution.
+Eleven tone families (`neutral`, `brand`, `accent`, `success`, `warning`, `danger`, `info`, `sky`, `sage`, `clay`, `rose`) carry `--tone`, `--tone-soft`, `--tone-line` and `--tone-ink`. `SUBJECT_TONE` in `src/lib/subjects.js` maps a subject to one of the decorative families and never to a status tone, so a timetable cell cannot be mistaken for an alert; the semantic tones — success, warning, danger, info — are reserved for state.
+
+## Motion
+
+`src/lib/motion.js` is the whole vocabulary: six durations, two curves, one snappy spring, and presets named for what they do — `PAGE`, `RISE`, `STAGGER`/`STAGGER_ITEM`, `MODAL`, `SCRIM`, `DRAWER_LEFT`/`DRAWER_RIGHT`, `POP`, `TOAST`, and the two gestures (`HOVER_LIFT`, `PRESS`). Nothing outside that file types a duration or an easing of its own, and `scripts/motion-integrity.mjs` (53 checks) reads the source to prove it stays that way.
+
+Only `transform` and `opacity` animate. The rail's width is the single exception in the app, because a sidebar has no other way to collapse; a bar's fill sets its width once from `--pct` and arrives on a `scaleX`, and a chart column does the same from its baseline, so a chart that has finished drawing is pixel-identical to one that was never animated. Two animations loop — the spinner and the skeleton sheen — and both are bounded by a loading state.
+
+`src/components/shell/PageTransition.jsx` puts one page out and one page in with `AnimatePresence mode="wait"`, keyed on the pathname alone, and `<main>` is deliberately *not* keyed on the route: keying it rebuilt the scroller on every navigation and threw away its scroll position, which is the layout jump a transition exists to remove. The rail, the tabs and the segmented control each share one indicator between their items, so choosing moves a highlight instead of swapping which one is lit. Modals, drawers, menus, toasts and the phone navigation animate out as well as in, which is what presence is for — and the four keyframes that used to introduce them are deleted, because a running CSS animation outranks an inline style and would have won.
+
+`<MotionConfig reducedMotion="user">` sits at the root, so a reader who asked their system for less movement keeps every fade and loses every travel, and the stylesheet's own clamp covers the transitions Framer does not own. `Reveal` holds content back only where an `IntersectionObserver` exists and only for a reader who has not asked for less motion; where either is missing the content is simply visible. `AmbientGlow` — one pool of brand light under the shell, following the pointer on two springs, one rAF-throttled listener — is not mounted at all on a touch device.
 
 ## Scripts
 
@@ -78,7 +88,8 @@ Verification harnesses live in `scripts/`:
 npx esbuild scripts/check-engine.mjs --bundle --platform=node --format=esm --outfile=engine.mjs && node engine.mjs   # conflict engine, 14 assertions
 npx esbuild scripts/check-seed.mjs   --bundle --platform=node --format=esm --outfile=seed.mjs   && node seed.mjs     # demo school integrity report
 node scripts/dashboard-integrity.mjs   # 101 rules: every admin KPI recomputed from its source records
-npm install --no-save jsdom esbuild && node scripts/layout-render.mjs      # 706 checks: the app shell in a DOM — one frame, one scroller, a sidebar that cannot move, one navigation per band, the phone drawer, the spacing rhythm on every page of all three roles
+node scripts/motion-integrity.mjs      # 53 checks: one motion vocabulary, transform and opacity only, nothing looping, listeners returned
+npm install --no-save jsdom esbuild && node scripts/layout-render.mjs      # 709 checks: the app shell in a DOM — one frame, one scroller, a sidebar that cannot move, one navigation per band, the phone drawer, the spacing rhythm on every page of all three roles
 npm install --no-save jsdom esbuild && node scripts/dashboard-render.mjs   # 96 checks: the real admin dashboard in a DOM, ten data scenarios
 npm install --no-save jsdom esbuild && node scripts/teacher-render.mjs     # 241 checks: the real teacher portal in a DOM, clock states, covers, notices, privacy
 DUMP=1 node scripts/teacher-render.mjs                                    # print every teacher page as the signed-in teacher reads it, and stop

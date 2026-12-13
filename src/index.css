@@ -394,15 +394,6 @@
     transform: rotate(360deg);
   }
 }
-@keyframes drift {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-3px);
-  }
-}
 
 .rise {
   animation: rise 0.34s var(--ease-glass) both;

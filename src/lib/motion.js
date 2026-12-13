@@ -25,10 +25,11 @@ export const EASE = [0.22, 1, 0.36, 1]
 export const EASE_SOFT = [0.33, 1, 0.68, 1]
 
 /**
- * Five durations. `fast` is feedback on a control the reader is already holding,
- * `base` is a state change, `page` and `modal` are the two big entrances, and
- * `sidebar` is the rail. Anything slower than `slow` is decoration, and the app
- * has no decoration that runs on a loop.
+ * Six durations, and this is all of them. `fast` is feedback on a control the
+ * reader is already holding, `base` is a state change, `page` and `modal` are the
+ * two big entrances, `sidebar` is the rail, and `slow` is the longest thing the
+ * app ever asks a reader to watch — a chart drawing itself. Nothing is slower
+ * than `slow`, because the app has no decoration that runs on a loop.
  */
 export const DURATION = {
   fast: 0.14,

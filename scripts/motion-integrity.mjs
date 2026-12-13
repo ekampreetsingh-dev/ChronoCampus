@@ -1,0 +1,221 @@
+#!/usr/bin/env node
+/**
+ * The motion contract, read off the source.
+ *
+ * Motion is the easiest thing in an interface to let rot: it decays one
+ * component at a time, as somebody types a duration that felt right at the time,
+ * animates a width because it was the property that changed, or adds a shimmer
+ * that never stops. None of that breaks a build or a render, so nothing catches
+ * it — until the app has eleven easings and a scroll that costs frames.
+ *
+ * So this gate reads the files rather than the screen. Every check here is a rule
+ * from the motion system, and every one of them can fail: a bare `duration: 0.3`
+ * in a component, a keyframe that animates `width`, a `backdrop-filter`, a second
+ * `MotionConfig`, an `addEventListener` with no matching removal. What it cannot
+ * tell you is whether the result looks good — that is what the browser is for —
+ * but it can tell you whether the system is still one system.
+ */
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { join, relative } from 'node:path'
+
+const ROOT = new URL('..', import.meta.url).pathname
+const SRC = join(ROOT, 'src')
+
+let passed = 0
+const failures = []
+
+function check(name, condition, detail = '') {
+  if (condition) passed += 1
+  else failures.push(`${name}${detail ? ` — ${detail}` : ''}`)
+  console.log(`  ${condition ? 'ok  ' : 'FAIL'} ${name}${condition || !detail ? '' : ` — ${detail}`}`)
+}
+
+const section = (title) => console.log(`\n${title}`)
+
+/* ------------------------------------------------------------------- sources */
+
+function walk(dir, out = []) {
+  for (const entry of readdirSync(dir)) {
+    const full = join(dir, entry)
+    if (statSync(full).isDirectory()) walk(full, out)
+    else if (/\.(js|jsx|css)$/.test(entry)) out.push(full)
+  }
+  return out
+}
+
+const files = walk(SRC).map((f) => ({ path: relative(ROOT, f), text: readFileSync(f, 'utf8') }))
+const file = (suffix) => files.find((f) => f.path.endsWith(suffix))
+const css = file('src/index.css').text
+const motion = file('src/lib/motion.js').text
+const uiMotion = file('src/components/ui/motion.jsx').text
+const shell = file('src/components/shell/AppShell.jsx').text
+const primitives = file('src/components/ui/primitives.jsx').text
+const pageTransition = file('src/components/shell/PageTransition.jsx').text
+const app = file('src/App.jsx').text
+const charts = file('src/components/ui/charts.jsx').text
+
+/** Every match of `re` across every source file, tagged with where it came from.
+    The flag is forced on: a non-global pattern would throw rather than report
+    nothing, and "nothing" is the answer most of these checks are hoping for. */
+const everywhere = (re) => {
+  const global = re.global ? re : new RegExp(re.source, `${re.flags}g`)
+  return files.flatMap((f) => [...f.text.matchAll(global)].map((m) => ({ ...f, match: m[0] })))
+}
+
+/* ---------------------------------------------- 1. one system, one vocabulary */
+
+section('1 · the whole app animates with one vocabulary, kept in one file')
+
+const PRESETS = ['DURATION', 'EASE', 'EASE_SOFT', 'SPRING_SNAPPY', 'PAGE', 'RISE', 'STAGGER', 'STAGGER_ITEM', 'HOVER_LIFT', 'TAP', 'PRESS', 'MODAL', 'SCRIM', 'DRAWER_RIGHT', 'DRAWER_LEFT', 'POP', 'TOAST', 'COUNT', 't']
+check('src/lib/motion.js exists and names every preset', PRESETS.every((name) => new RegExp(`export const ${name}\\b`).test(motion)), PRESETS.filter((n) => !new RegExp(`export const ${n}\\b`).test(motion)).join(', '))
+
+/* Stylesheet durations are the CSS half of the system and have their own rule
+   below; this one is about components reaching for a number of their own. */
+const bareDuration = everywhere(/duration:\s*[0-9.]/).filter((f) => /\.(js|jsx)$/.test(f.path) && !f.path.endsWith('src/lib/motion.js'))
+check('no component invents its own duration', bareDuration.length === 0, bareDuration.map((f) => `${f.path}: ${f.match}`).join(' | '))
+
+const bareEase = everywhere(/ease:\s*[\['"]|ease:\s*cubic-bezier/).filter((f) => !f.path.endsWith('src/lib/motion.js'))
+check('no component invents its own curve', bareEase.length === 0, bareEase.map((f) => `${f.path}: ${f.match}`).join(' | '))
+
+/* The five durations are the whole scale, and the longest of them is shorter than
+   the time a reader spends deciding whether a page has changed. */
+const scale = [...motion.matchAll(/^\s{2}(\w+):\s*([0-9.]+),$/gm)].map((m) => [m[1], Number(m[2])])
+check('the duration scale is six steps and the longest is under half a second', scale.length === 6 && scale.every(([, v]) => v <= 0.45), scale.map(([k, v]) => `${k} ${v}`).join(', '))
+
+const literalCurves = [...css.matchAll(/cubic-bezier\([^)]*\)/g)]
+check('the stylesheet defines its curves once each, as tokens', literalCurves.length === 2 && /--ease-glass:\s*cubic-bezier/.test(css) && /--ease-out-soft:\s*cubic-bezier/.test(css), `${literalCurves.length} cubic-bezier literals`)
+
+const tailwindEase = everywhere(/ease-\[cubic-bezier/)
+check('no markup hard-codes a curve the stylesheet already owns', tailwindEase.length === 0, tailwindEase.map((f) => f.path).join(', '))
+
+/* --------------------------------------------------- 2. transform and opacity */
+
+section('2 · nothing animates but transform and opacity')
+
+const keyframes = [...css.matchAll(/@keyframes\s+([\w-]+)\s*\{([\s\S]*?)\n\}/g)]
+const animated = keyframes.flatMap(([, name, body]) => [...body.matchAll(/^\s{4}([a-z-]+):/gm)].map((m) => m[1]))
+const offLimits = [...new Set(animated.filter((p) => p !== 'transform' && p !== 'opacity'))]
+check(`${keyframes.length} keyframes animate only transform and opacity`, offLimits.length === 0, offLimits.join(', '))
+
+const usedKeyframes = [...css.matchAll(/animation:\s*([\w-]+)/g)].map((m) => m[1])
+const dead = keyframes.map(([, name]) => name).filter((name) => !usedKeyframes.includes(name))
+check('every keyframe has something that uses it', dead.length === 0, dead.join(', '))
+
+const layoutTransitions = [...css.matchAll(/transition:[^;]*\b(width|height|top|left|right|bottom|margin|padding|inset)\b/g)]
+check('no stylesheet transition animates a layout property', layoutTransitions.length === 0, layoutTransitions.map((m) => m[0].trim()).join(' | '))
+
+const arbitrary = everywhere(/transition-\[(width|height|top|left|right|bottom|margin|padding)\]/)
+check('the rail is the one thing that animates a width, because it has no other way to collapse', arbitrary.length === 1 && arbitrary[0].path.endsWith('AppShell.jsx') && arbitrary[0].match === 'transition-[width]', arbitrary.map((f) => `${f.path}: ${f.match}`).join(' | '))
+
+check('nothing reaches for transition-all', everywhere(/transition-all/).length === 0)
+
+/* Comments stripped: prose inside a rule is not a declaration, and a rule that
+   explains why it does *not* transition a property would otherwise read as one
+   that does. */
+const barFill = (css.match(/\.bar-fill\s*\{([^}]*)\}/)?.[1] || '').replace(/\/\*[\s\S]*?\*\//g, '')
+check('a bar sets its width once and moves with a transform', /width:\s*var\(--pct/.test(barFill) && !/transition:/.test(barFill), barFill.trim().slice(0, 90))
+
+/* ------------------------------------------------------ 3. nothing runs forever */
+
+section('3 · only two animations loop, and both are bounded by a loading state')
+
+const looping = [...css.matchAll(/([^{}]+)\{[^}]*animation:[^;}]*infinite/g)].map((m) => m[1].trim().split('\n').pop().trim())
+const ALLOWED_LOOPS = ['.spin', '.skel::after']
+check('the only looping animations are the spinner and the skeleton sheen', looping.length === ALLOWED_LOOPS.length && ALLOWED_LOOPS.every((s) => looping.includes(s)), looping.join(', '))
+
+const ambient = /@media \(prefers-reduced-motion: reduce\) \{\s*\.ambient-glow \{\s*display: none;/.test(css) && /@media \(hover: none\), \(pointer: coarse\) \{\s*\.ambient-glow \{\s*display: none;/.test(css)
+check('the pointer glow is switched off for reduced motion and for a thumb', ambient)
+check('the pointer glow cannot be clicked through and never scrolls', /\.ambient-glow \{[^}]*pointer-events: none/.test(css) && /\.ambient-glow \{[^}]*position: fixed/.test(css))
+check('the component behind it does not even mount one on a touch device', /if \(!on\) return null/.test(uiMotion) && /useDecorativeMotion/.test(uiMotion))
+
+/* ------------------------------------------------------------- 4. no glass tax */
+
+section('4 · no blur, and no overlay animated twice')
+
+check('the stylesheet has no backdrop-filter', !/backdrop-filter/.test(css.replace(/\/\*[\s\S]*?\*\//g, '')))
+check('no component reaches for backdrop-blur', everywhere(/backdrop-blur/).length === 0)
+
+const retired = ['pop-in', 'slide-in', 'drawer-in', 'toast-in']
+check('the keyframes that used to introduce overlays are gone, so they cannot outrank the exit', retired.every((name) => !css.includes(name)), retired.filter((n) => css.includes(n)).join(', '))
+
+const presence = [
+  ['the modal', /export function Modal\([\s\S]*?AnimatePresence/],
+  ['the drawer', /export function Drawer\([\s\S]*?AnimatePresence/],
+  ['the menu', /export function Dropdown\([\s\S]*?AnimatePresence/],
+  ['the toasts', /export function Toaster\([\s\S]*?AnimatePresence/],
+]
+for (const [name, re] of presence) check(`${name} animates out as well as in`, re.test(primitives))
+check('the phone navigation animates out as well as in', /AnimatePresence>[\s\S]{0,400}nav-drawer/.test(shell))
+
+/* ------------------------------------------------------- 5. the page transition */
+
+section('5 · a page arrives once, and the shell around it never moves')
+
+check('the page transition waits, so two pages are never on screen together', /AnimatePresence mode="wait"/.test(pageTransition))
+check('it is keyed on the pathname, so a query or a hash is not a new page', /key=\{pathname\}/.test(pageTransition))
+check('the first paint of a session is not animated', /initial=\{false\}/.test(pageTransition))
+check('it returns the new page to the top of the scroller', /scrollTop = 0/.test(pageTransition))
+check('the scroller itself is no longer keyed on the route', !/key=\{location\.pathname\}/.test(shell))
+check('all three roles put their outlet inside it', ['src/pages/StudentPortal.jsx', 'src/pages/TeacherPortal.jsx', 'src/pages/Admin/AdminSection.jsx'].every((p) => /<PageTransition>/.test(file(p).text)))
+
+/* --------------------------------------------------------- 6. reduced motion */
+
+section('6 · reduced motion is decided once, and decides the whole app')
+
+const configs = everywhere(/<MotionConfig/).filter((f) => /\.jsx$/.test(f.path))
+check('one MotionConfig, at the root', configs.length === 1 && configs[0].path.endsWith('src/App.jsx') && /reducedMotion="user"/.test(app), configs.map((f) => f.path).join(', '))
+check('the stylesheet clamps what Framer does not own', /@media \(prefers-reduced-motion: reduce\) \{\s*\*,\s*\*::before,\s*\*::after \{[^}]*animation-duration: 0\.01ms[^}]*animation-iteration-count: 1[^}]*transition-duration: 0\.01ms/.test(css))
+check('a reveal never hides content where nothing can observe it', /canObserve/.test(uiMotion) && /useState\(\(\) => !canObserve\(\) \|\| reduced\)/.test(uiMotion))
+check('the only IntersectionObserver in the app is behind that test', everywhere(/new IntersectionObserver/).every((f) => f.path.endsWith('src/components/ui/motion.jsx')))
+check('a counter gives a reduced-motion reader the figure at once', /if \(reduced\) \{\s*mv\.set\(target\)/.test(uiMotion))
+check('a counter stops its own animation when it is unmounted', /return \(\) => controls\.stop\(\)/.test(uiMotion))
+
+/* ------------------------------------------- 7. gestures are two values, shared */
+
+section('7 · a control answers a pointer the same way everywhere')
+
+check('no component invents its own hover or press', everywhere(/while(Hover|Tap|Focus)=\{\{/).length === 0, everywhere(/while(Hover|Tap|Focus)=\{\{/).map((f) => f.path).join(', '))
+check('the two gestures live in the primitives, and a disabled control gets neither', /const GESTURE = \{ whileHover: \{ y: -1 \}, whileTap: PRESS \}/.test(primitives) && /gesture\(!off, GESTURE\)/.test(primitives))
+check('the shared indicator is one element per list, not one per item', (shell.match(/layoutId=\{indicatorId\}/g) || []).length === 1)
+check('the drawer’s indicator does not animate its layout inside a subtree that is leaving', /scope === 'drawer' \? \(\s*<span className="nav-active"/.test(shell))
+check('the tab rule slides without stretching between tabs of different widths', /layoutId=\{`tab-line-\$\{lineId\}`\} layout="position"/.test(primitives))
+check('the segmented pill is shared too', /layoutId=\{`seg-pill-\$\{pillId\}`\}/.test(primitives))
+
+/* ---------------------------------------------------- 8. listeners are returned */
+
+section('8 · every listener, frame and observer is cleaned up')
+
+for (const f of files.filter((x) => /\.(js|jsx)$/.test(x.path))) {
+  const on = (f.text.match(/addEventListener\(/g) || []).length
+  const off = (f.text.match(/removeEventListener\(/g) || []).length
+  if (!on) continue
+  check(`${f.path} removes every listener it adds`, on === off, `${on} added, ${off} removed`)
+}
+
+/* A one-shot frame — "move focus once the browser has painted" — has nothing to
+   cancel. What must be cancellable is a frame that asks for the next one, which
+   in this app is the pointer glow and nothing else. */
+const loops = files.filter((f) => /frame = requestAnimationFrame\(/.test(f.text))
+check('a frame that requests the next one can be cancelled, and asks for at most one at a time', loops.length === 1 && loops.every((f) => /cancelAnimationFrame\(frame\)/.test(f.text) && /if \(frame\) return/.test(f.text)), loops.map((f) => f.path).join(', '))
+check('observers are disconnected where they are created', everywhere(/new IntersectionObserver/).every((f) => /io\.disconnect\(\)/.test(f.text)))
+
+/* ------------------------------------------------------------ 9. what it costs */
+
+section('9 · the motion system is imported, not copied')
+
+const importers = files.filter((f) => /from ['"]framer-motion['"]/.test(f.text))
+check('framer-motion is imported by the components that animate and by nothing else', importers.length >= 5 && importers.every((f) => /primitives|charts|AppShell|PageTransition|motion|App\.jsx/.test(f.path)), importers.map((f) => f.path).join(', '))
+check('every one of them takes its timings from src/lib/motion.js', importers.filter((f) => !f.path.endsWith('src/App.jsx')).every((f) => /from ['"].*lib\/motion['"]/.test(f.text)), importers.filter((f) => !/lib\/motion/.test(f.text)).map((f) => f.path).join(', '))
+check('the charts animate a transform over a real size, not the size itself', /initial=\{\{ scaleY: 0 \}\}/.test(charts) && /pathLength: 0/.test(charts) && !/transition-\[height\]/.test(charts))
+check('the one number that counts is a chart’s percentage, and it counts a value', /<CountUp className="num text-2xs t3 tabular-nums" value=\{pct\} suffix="%"/.test(charts))
+
+/* -------------------------------------------------------------------- verdict */
+
+console.log('')
+if (failures.length) {
+  console.log(`FAILED · ${passed} passed, ${failures.length} failing`)
+  for (const f of failures) console.log(`  - ${f}`)
+  process.exit(1)
+}
+console.log(`PASSED · ${passed} checks`)
+process.exit(0)
