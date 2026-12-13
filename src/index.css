@@ -524,11 +524,20 @@
      them, and the board preview inside it sits on paper like every other card.
      ======================================================================== */
 
+  /* The one floating surface that is not chrome, and the first one anybody sees.
+     It earns its blur by what is behind it: the shell lands on the wash's
+     top-left bloom, so the frost has something to refract and the card reads as a
+     pane over the app's own light rather than as a rectangle painted on a
+     background. Nothing on this page moves, so the backdrop is sampled once and
+     cached — the cost the glass list exists to avoid, a blur re-sampled every
+     frame, does not arise here. */
   .login-shell {
-    background: var(--glass-1);
+    background: var(--veil-pop);
+    backdrop-filter: blur(var(--blur-overlay)) saturate(var(--saturate));
+    -webkit-backdrop-filter: blur(var(--blur-overlay)) saturate(var(--saturate));
     border: 1px solid var(--color-line);
     border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-pop);
+    box-shadow: var(--edge-glass), var(--shadow-pop);
   }
   .login-pitch {
     background: linear-gradient(168deg, color-mix(in srgb, var(--color-brand) 7%, transparent) 0%, color-mix(in srgb, var(--color-brand) 2%, transparent) 46%, transparent 78%);

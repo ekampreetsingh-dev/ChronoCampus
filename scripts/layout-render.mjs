@@ -1303,6 +1303,90 @@ section('10 · admin: the workload table names a band, and the pane beside it pr
   check('coming back is a fresh page with nothing quietly chosen', has(paneCard(), 'No teacher chosen'))
 }
 
+/* ============ 11 · the door everybody comes in through ===================== */
+
+section('11 · the door is frosted glass, offers one way in per audience, and tells the truth about the demo')
+{
+  /* Every other section here signs in and then looks at the app. This one looks
+     at the page they all signed in from — the first screen a principal, a
+     teacher, a parent or a student sees, and until now the only one nothing
+     rendered. It is also the one surface that floats over the wash with nothing
+     else on screen, so it is where the glass either reads as a material or as a
+     grey rectangle. */
+  await db.signOut()
+  unmount(container)
+  mount(container, ['/login'])
+  const shell = await waitFor(() => container.querySelector('.login-shell'), { timeout: 15000, label: 'the door' })
+  await settle({ min: 600 })
+
+  const doorRule = cssText.match(/\.login-shell\s*{([^}]*)}/)?.[1] || ''
+  check('the door is one card of the popover’s own glass', /background:\s*var\(--veil-pop\)/.test(doorRule) && /backdrop-filter:\s*blur\(var\(--blur-overlay\)\)\s*saturate/.test(doorRule), doorRule.match(/background:[^;]*/)?.[0] || 'no rule')
+  check('and it carries the inside edge that gives a floating card its shape here', /box-shadow:\s*var\(--edge-glass\)/.test(doorRule))
+  check('the door is not the app — no frame, no rail, no bar, no scroller', !container.querySelector('.app-frame') && !container.querySelector('aside[aria-label="Primary"]') && !container.querySelector('.bottombar') && !container.querySelector('main'))
+  check('the door offers no role to choose, because a role is never chosen here', has(shell, 'There is no role to choose') && !/choose (your|a) role|select a role/i.test(text(shell)))
+
+  /* The pitch side sells the product with the product's own artifact: a slice of
+     the seeded week for 11-A Science, cells and all, rather than an illustration
+     of a timetable that could disagree with the one inside. */
+  const pitch = shell.querySelector('.login-pitch')
+  check('a wide screen gets the pitch side, and it is this school’s week', Boolean(pitch) && has(pitch, '11-A Science'), pitch ? text(pitch).slice(0, 70) : 'no pitch column')
+  /* 11-A Science is a saturated week — five days of five bells with nothing free
+     in the previewed slice — so the claim is not "some bells are free" but that
+     every cell is accounted for: a lesson names its subject and its teacher, and
+     a bell with nothing in it says so rather than rendering as an empty box. */
+  const cells = [...(pitch?.querySelectorAll('[title]') || [])]
+  const lessons = cells.filter((c) => /·/.test(c.getAttribute('title') || ''))
+  check('cell by cell, five days of five bells, every one accounted for', cells.length === 25 && lessons.length >= 20, `${cells.length} cells, ${lessons.length} lessons`)
+  check('and a lesson in it names a subject and the teacher who teaches it', lessons.every((c) => (c.getAttribute('title') || '').split('·').length === 2 && c.getAttribute('title').split('·')[1].trim().length > 2), lessons.find((c) => (c.getAttribute('title') || '').split('·').length !== 2)?.getAttribute('title') || 'all of them')
+  check('and the promises it makes are the ones the app keeps', ['directories', 'clash', 'hashed'].every((w) => has(pitch || shell, w)), ['directories', 'clash', 'hashed'].filter((w) => !has(pitch || shell, w)).join(', ') || 'all three')
+
+  /* One way in per audience, labelled by who walks through it. */
+  const LABELS = { admin: 'Principal', teacher: 'Teacher', student: 'Student' }
+  const doors = Object.values(LABELS).map((l) => byText(shell, 'button', l))
+  check('the demo offers one door per audience, named for the person not the permission', doors.every(Boolean), Object.values(LABELS).filter((l, i) => !doors[i]).join(', ') || 'all three')
+
+  /* The truth about the demo, which is the part that rots: this page said
+     email/password sign-in was hidden until Supabase was configured, while
+     showing an email form that signs you in — and asked for six characters of a
+     password nothing reads. */
+  check('the page does not claim a form is hidden while showing it', !/sign-in is hidden/i.test(text(shell)), text(shell).match(/[^.]*hidden[^.]*/)?.[0]?.trim().slice(0, 90) || 'nothing claims it')
+  check('it says the password is not checked, because it is not', /not checked/i.test(text(shell)))
+  check('and the sign-up flow really is the thing that waits for a live database', !byText(shell, 'button', 'First time') && /sign-up\s*flow appears with them/i.test(text(shell)))
+
+  /* The doors work, and each one lands its own role on its own home — the claim
+     the rest of this harness assumes and never tested. The three addresses are
+     the page's own constants, and the name each one has to produce is read out of
+     the seed rather than written down here: a door that signed in as somebody the
+     directory does not contain is the failure this is looking for. */
+  const DOORS = [
+    { label: 'Principal', email: 'principal@chronocampus.edu.in', home: '/admin' },
+    { label: 'Teacher', email: 'neelam.kaur@chronocampus.edu.in', home: '/teacher' },
+    { label: 'Student', email: 'gurpreet.sandhu@student.chronocampus.edu.in', home: '/student' },
+  ]
+  const profiles = (await pitchStore.ready()).profiles || []
+  for (const d of DOORS) {
+    const person = profiles.find((p) => String(p.email || '').toLowerCase() === d.email)
+    check(`${d.label}: the door’s address is somebody the directory contains`, Boolean(person?.full_name), d.email)
+    await db.signOut()
+    unmount(container)
+    mount(container, ['/login'])
+    await waitFor(() => container.querySelector('.login-shell'), { timeout: 15000, label: `the door again for ${d.label}` })
+    await settle({ min: 400 })
+    click(byText(container.querySelector('.login-shell'), 'button', d.label))
+    await waitFor(() => frame() && aside() && mainEl(), { timeout: 20000, label: `the ${d.label.toLowerCase()} shell from the door` })
+    await settle({ min: 600 })
+    check(`${d.label}: the door opens ${d.home}, not a redirect`, aside()?.querySelector('a.nav-item.is-active')?.getAttribute('href') === d.home, aside()?.querySelector('a.nav-item.is-active')?.getAttribute('href') || 'no active link')
+    check(`${d.label}: and the account block names that person`, has(aside(), person?.full_name || '\u0000'), person?.full_name || 'nobody')
+  }
+
+  /* The buffer is cumulative and section 8 drained it against the same two
+     exclusions, so anything in it now was made by opening and walking through
+     the door. */
+  const advisory = /React Router Future Flag Warning/
+  const noisy = consoleNoise.filter((m) => !advisory.test(m) && !/^⚠️/.test(m))
+  check('opening the door and walking through it complained about nothing', noisy.length === 0, [...new Set(noisy.map((m) => m.slice(0, 140)))].slice(0, 3).join(' | ') || 'quiet')
+}
+
 /* ================================= summary ================================= */
 
 console.log('')

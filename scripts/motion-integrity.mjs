@@ -153,9 +153,11 @@ section('4 · glass only where something moves behind it')
    translucent one over a scrolling page is a material. The list is the rule: the
    phone bar (the page scrolls under it), the sheet, the scrim that frosts the
    page behind an overlay, the overlay family, the rail over the wash behind the
-   app. Everything else — above all a surface that holds content —
+   app, and the login shell — the one floating surface that is not chrome, which
+   lands on the wash's own bloom with nothing moving behind it, so its backdrop is
+   sampled once. Everything else — above all a surface that holds content —
    stays opaque, because blurring a flat colour is paying for nothing. */
-const GLASS = ['.nav-rail', '.bottombar', '.nav-sheet', '.scrim', '.modal', '.drawer', '.pop', '.toast']
+const GLASS = ['.nav-rail', '.bottombar', '.nav-sheet', '.scrim', '.modal', '.drawer', '.pop', '.toast', '.login-shell']
 const glassCss = css.replace(/\/\*[\s\S]*?\*\//g, '')
 const blurred = [...glassCss.matchAll(/([^{}\n]+)\{([^{}]*)\}/g)]
   .filter(([, , body]) => /backdrop-filter:/.test(body))
@@ -369,7 +371,7 @@ section('11 · the palette is one a parent can read at nine in the evening, and 
     return hex([r * a + br * (1 - a), g * a + bg * (1 - a), b * a + bb * (1 - a)])
   }
   const brightest = token('--glass-1')
-  for (const [layer, veilName] of [['rail', '--veil-rail'], ['phone bar', '--veil-bar'], ['sheet', '--veil-sheet']]) {
+  for (const [layer, veilName] of [['rail', '--veil-rail'], ['phone bar', '--veil-bar'], ['sheet', '--veil-sheet'], ['popover and the door', '--veil-pop']]) {
     const veil = token(veilName)
     check(`the ${layer} names its own veil, and that veil is translucent`, rgbaOf(veil)?.[3] > 0.5 && rgbaOf(veil)?.[3] < 1, `${veilName}: ${veil}`)
     for (const [name, floor] of prose) {

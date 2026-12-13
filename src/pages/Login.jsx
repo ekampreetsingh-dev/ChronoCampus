@@ -343,15 +343,16 @@ export default function Login() {
                       autoComplete="email"
                     />
                   </Field>
-                  <Field label="Password" required htmlFor="login-password">
+                  {/* The demo never reads this field, so it does not ask for six
+                      characters of it: a required password that nothing checks is
+                      friction wearing the costume of a security control. */}
+                  <Field label="Password" htmlFor="login-password" hint="Not checked in the demo environment.">
                     <Input
                       id="login-password"
                       type="password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="••••••••"
-                      required
-                      minLength={6}
                       autoComplete="current-password"
                     />
                   </Field>
@@ -368,7 +369,8 @@ export default function Login() {
                   <p className="text-xs t2 leading-relaxed">
                     Add <code className="num t1">VITE_SUPABASE_URL</code> and{' '}
                     <code className="num t1">VITE_SUPABASE_ANON_KEY</code> to <code className="num t1">.env</code>{' '}
-                    and restart to work against your live database. Email/password sign-in is hidden until then.
+                    and restart to work against your live database. Creating an account needs one, so the sign-up
+                    flow appears with them.
                   </p>
                   <div className="grid grid-cols-3 gap-2 mt-3.5">
                     {[
