@@ -195,7 +195,7 @@ function DesktopBoard({ slots, byCell, rows, gaps, drag, ...cell }) {
                         <span>{p.label}</span>
                         {cell.livePeriod === p.n ? <span className="text-2xs font-bold">(Now)</span> : null}
                       </span>
-                      <span className="opacity-70 font-normal">{p.start}</span>
+                      <span className="time-start">{p.start}</span>
                     </div>
                   </th>
                   {DAYS.map((d) => {
@@ -259,7 +259,7 @@ function MobileAgenda({ slots, byCell, rows, gaps, liveDay, ...cell }) {
               <li className="flex gap-3 items-stretch">
                 <div className="w-[54px] shrink-0 pt-2 text-right">
                   <p className="num text-2xs font-bold t1 leading-tight">{p.start}</p>
-                  <p className="meta leading-tight opacity-80">{p.label}</p>
+                  <p className="meta leading-tight">{p.label}</p>
                 </div>
                 <div className="flex-1 min-w-0">
                   <PeriodCard slot={slot} day={day} period={p.n} periodDef={p} liveDay={day} {...cell} />

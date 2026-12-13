@@ -1004,7 +1004,7 @@ export function SectionsPage() {
             className="chip cursor-pointer"
           >
             All classes
-            <span className="num tabular-nums opacity-70">{sections.length}</span>
+            <span className="num tabular-nums">{sections.length}</span>
           </button>
           {CLASS_CHOICES.map((g) => {
             const n = sections.filter((s) => String(s.grade) === String(g)).length
@@ -1020,7 +1020,7 @@ export function SectionsPage() {
                 className="chip num cursor-pointer tabular-nums"
               >
                 {g}
-                <span className="opacity-70">{n}</span>
+                <span>{n}</span>
               </button>
             )
           })}
@@ -1149,7 +1149,7 @@ export function SectionsPage() {
                     className={cx('chip justify-center cursor-pointer', taken && 'opacity-55')}
                   >
                     {l}
-                    {taken ? <span className="opacity-70">· has</span> : null}
+                    {taken ? <span>· has</span> : null}
                   </button>
                 )
               })}

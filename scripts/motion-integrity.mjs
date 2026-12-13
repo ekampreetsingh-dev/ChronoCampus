@@ -368,6 +368,21 @@ section('11 · the palette is one a parent can read in daylight, and it is measu
 
   check('both faces are bundled locally, so no reader waits on a network font', /@fontsource-variable\/inter/.test(entry) && /@fontsource\/jetbrains-mono/.test(entry) && !/fonts\.googleapis\.com/.test(html))
   check('prose is set in the reading face and figures in the counting one', /--font-sans: 'Inter Variable'/.test(css) && /--font-mono: 'JetBrains Mono'/.test(css))
+
+  /* On a dark canvas "less important" was spelled by fading: pale ink at 78% over
+     near-black still read. On paper the same trick is simply a low-contrast
+     colour, and it is invisible in review because the element is still there and
+     still the right size. So the rule is structural — a rule that sets a type size
+     never sets an opacity. Whole components may be dimmed (a period that has
+     already run, a control that is disabled); text may not. */
+  const uncommented = css.replace(/\/\*[\s\S]*?\*\//g, '')
+  const fadedText = [...uncommented.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .filter(([, , body]) => /font-size:/.test(body) && /opacity:\s*0?\.\d/.test(body))
+    .map(([sel]) => sel.trim().replace(/\s+/g, ' '))
+  check('no rule that sizes text also fades it', fadedText.length === 0, fadedText.join(' | ') || 'none')
+  check('a period’s second line is neutral ink, not the subject’s ink faded down', /\.period-time \{[^}]*color: var\(--text-2\)[^}]*\}/.test(css) && !/\.period-time \{[^}]*opacity/.test(css))
+  check('the bell’s start time in the gutter is the third ink at full strength', /\.time-rail \.time-start \{[^}]*color: var\(--text-3\)[^}]*opacity: 1/.test(css))
+  check('and a count badge is never faded on an inactive tab', !/cx\('badge', active \? '' : 'opacity-70'\)/.test(primitives) && /className="badge" data-tone=\{it\.tone \|\| 'brand'\}/.test(primitives))
 }
 
 /* -------------------------------------------------------------------- verdict */

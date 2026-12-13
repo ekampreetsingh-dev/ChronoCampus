@@ -138,7 +138,7 @@ function Row({ slot, slots, teachers, absentIds, reason, onDone, pushToast }) {
         <div className="w-[64px] shrink-0">
           <p className="num text-xs font-extrabold t1 leading-tight">{p.start}</p>
           <p className="meta leading-tight">{p.label}</p>
-          <p className="meta leading-tight opacity-80">{p.end}</p>
+          <p className="meta leading-tight">{p.end}</p>
         </div>
 
         <div className="min-w-0 flex-1">

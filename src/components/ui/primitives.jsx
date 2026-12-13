@@ -461,7 +461,7 @@ export function Tabs({ items = [], value, onChange, className, label }) {
             {it.icon ? <it.icon size={15} aria-hidden /> : null}
             {it.label}
             {it.count != null ? (
-              <span className={cx('badge', active ? '' : 'opacity-70')} data-tone={it.tone || 'brand'}>
+              <span className="badge" data-tone={it.tone || 'brand'}>
                 {it.count}
               </span>
             ) : null}
@@ -1010,7 +1010,7 @@ export function Alert({ tone = 'warning', title, children, icon, action, classNa
       <Glyph size={17} className="shrink-0 mt-0.5" aria-hidden />
       <div className="min-w-0 flex-1">
         {title ? <p className="font-bold text-sm">{title}</p> : null}
-        {children ? <div className="text-sm opacity-95 mt-0.5">{children}</div> : null}
+        {children ? <div className="text-sm mt-0.5">{children}</div> : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}
     </div>
@@ -1180,7 +1180,14 @@ export function Stat({ label, value, sub, subTone, hint, title, tone = 'brand', 
     >
       <div className="flex items-start justify-between gap-2 min-w-0">
         <p className="field-label mb-0 min-w-0 flex-1">{label}</p>
-        {Icon ? <Icon size={15} className="t3 shrink-0" aria-hidden /> : null}
+        {/* The card's own tone, worn as a tile: on a page of white cards a bare
+            grey glyph is the one thing that does not tell you which family of
+            figure you are looking at, and the tone is already on the card. */}
+        {Icon ? (
+          <span className="stat-icon" aria-hidden>
+            <Icon size={14} />
+          </span>
+        ) : null}
       </div>
       <div className="flex items-end justify-between gap-2 min-w-0">
         <p className="num text-2xl font-extrabold t1 leading-none truncate" title={String(value)}>

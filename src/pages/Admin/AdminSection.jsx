@@ -1435,7 +1435,7 @@ export function AdminReports() {
                 className={cx('seg-item', target === s.name && 'is-active')}
               >
                 {s.name}
-                <span className="num tabular-nums opacity-70">{count}</span>
+                <span className="num tabular-nums">{count}</span>
               </button>
             )
           })}

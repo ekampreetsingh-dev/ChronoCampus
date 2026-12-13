@@ -1234,7 +1234,7 @@
     height: 22px;
     border-radius: 99px;
     border: 1px solid var(--color-line-strong);
-    background: var(--well);
+    background: var(--color-lavender);
     cursor: pointer;
     flex: none;
     transition: background 0.2s var(--ease-glass), border-color 0.2s var(--ease-glass);
@@ -1247,7 +1247,11 @@
     width: 16px;
     height: 16px;
     border-radius: 99px;
-    background: var(--text-3);
+    /* A knob is a physical thing: paper, with its own small shadow, sliding in a
+       recessed track. The dark knob this used to be was a dot, and a dot does not
+       look like something you can push. */
+    background: var(--glass-2);
+    box-shadow: 0 1px 2px rgba(16, 20, 28, 0.3);
     transition: transform 0.2s var(--ease-glass), background 0.2s var(--ease-glass);
   }
   .switch[aria-checked='true'] {
@@ -1489,6 +1493,21 @@
     background: rgba(101, 163, 13, 0.12);
     color: var(--color-accent-ink);
     border-color: rgba(101, 163, 13, 0.3);
+  }
+
+  /* A statistic's icon, wearing the card's tone. A tile rather than a bare glyph
+     because a dashboard of white cards needs something to group them by, and the
+     tone is the vocabulary the rest of the app already speaks. */
+  .stat-icon {
+    display: grid;
+    place-content: center;
+    width: 26px;
+    height: 26px;
+    flex: none;
+    border-radius: var(--radius-xs);
+    background: var(--tone-soft);
+    border: 1px solid var(--tone-line);
+    color: var(--tone-ink);
   }
 
   .avatar {
@@ -1894,15 +1913,21 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* The card's second and third lines are neutral ink on the subject's tint, not
+        the subject's ink faded down. Fading was the dark canvas's way of saying
+        "less important" — pale orange at 78% over near-black still read — but on
+        paper a faded ink is simply a low-contrast one, and 3:1 on an 11px time is
+        a time you have to guess at. Grey at 8:1 says "secondary" and is readable;
+        the tint behind it still says whose period this is. */
   .period-time {
     font-size: var(--text-2xs);
     font-weight: 600;
-    opacity: 0.78;
+    color: var(--text-2);
   }
   .period-sub {
     font-size: var(--text-2xs);
     font-weight: 600;
-    opacity: 0.86;
+    color: var(--text-2);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -1923,6 +1948,18 @@
   .time-rail[data-now='true'] {
     color: var(--text-accent);
     font-weight: 800;
+  }
+  /* The bell's start time under its label: the third step of ink, at full
+     strength. It used to be the second step at 70%, which on paper lands near
+     4:1 — under the floor for 11px text, for a figure a teacher reads to know
+     whether they have four minutes or fourteen. */
+  .time-rail .time-start {
+    color: var(--text-3);
+    font-weight: 500;
+    opacity: 1;
+  }
+  .time-rail[data-now='true'] .time-start {
+    color: var(--color-brand-ink);
   }
   .day-head {
     font-family: var(--font-display);
@@ -1978,9 +2015,12 @@
     border-left: 1px solid var(--color-line);
     box-shadow: var(--shadow-pop);
   }
+  /* Elevation runs the other way on paper. On a dark canvas a floating layer was
+     one step lighter than what it floated over; on a light one it is the
+     whitest surface in the app and its shadow does the lifting. */
   .pop {
     border-radius: var(--radius-md);
-    background: var(--glass-3);
+    background: var(--glass-2);
     border: 1px solid var(--color-line);
     box-shadow: var(--shadow-pop);
   }
@@ -2032,7 +2072,7 @@
     width: min(380px, calc(100vw - 24px));
     padding: 11px 13px;
     border-radius: var(--radius-md);
-    background: var(--glass-3);
+    background: var(--glass-2);
     border: 1px solid var(--color-line);
     box-shadow: var(--shadow-pop);
   }
