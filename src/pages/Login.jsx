@@ -89,7 +89,7 @@ function BoardPreview() {
                   title={slot ? `${slot.subject} · ${slot.teacher_name}` : `${day} ${row.label} — free`}
                 >
                   <span className={`text-2xs font-bold truncate ${slot && !live ? 't1' : ''}`}>{slot ? subjectShort(slot.subject) : ''}</span>
-                  <span className="num text-2xs opacity-75 truncate">{slot ? roomShort(slot.room) : ''}</span>
+                  <span className="num text-2xs t2 truncate">{slot ? roomShort(slot.room) : ''}</span>
                 </div>
               )
             })}

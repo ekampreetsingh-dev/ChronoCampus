@@ -152,9 +152,9 @@ section('4 · glass only where something moves behind it')
    a translucent panel with nothing to refract is a grey rectangle and a
    translucent one over a scrolling page is a material. The list is the rule: the
    phone bar (the page scrolls under it), the sheet, the scrim that frosts the
-   page behind an overlay, the overlay family, and the rail over the wash behind
-   the app. Everything else — above all a surface that holds content — stays
-   opaque, because blurring a flat colour is paying for nothing. */
+   page behind an overlay, the overlay family, the rail over the wash behind the
+   app. Everything else — above all a surface that holds content —
+   stays opaque, because blurring a flat colour is paying for nothing. */
 const GLASS = ['.nav-rail', '.bottombar', '.nav-sheet', '.scrim', '.modal', '.drawer', '.pop', '.toast']
 const glassCss = css.replace(/\/\*[\s\S]*?\*\//g, '')
 const blurred = [...glassCss.matchAll(/([^{}\n]+)\{([^{}]*)\}/g)]
@@ -426,6 +426,38 @@ section('11 · the palette is one a parent can read at nine in the evening, and 
     .filter(([, , body]) => /font-size:/.test(body) && /opacity:\s*0?\.\d/.test(body))
     .map(([sel]) => sel.trim().replace(/\s+/g, ' '))
   check('no rule that sizes text also fades it', fadedText.length === 0, fadedText.join(' | ') || 'none')
+  /* The same rule for the utilities, which the stylesheet scan cannot see. A
+     component-level fade was always allowed — a row that has run, a control that
+     is disabled, a cluster that appears on hover — but "allowed to dim a
+     component" kept getting spelled as `opacity-70` on one icon inside it, which
+     is a low-contrast graphic and, on a touch device where hover never fires, a
+     permanently faint one. So in a component an opacity utility is a switch: it
+     is 0 or it is 100, and anything between is a colour's job. Three sites were
+     caught by this — a sort affordance at 70%, a breadcrumb separator at 60% and
+     a calendar's add-entry button at 50% until you hovered it. */
+  /* Three state dims are allowed, and they are allowed because each one darkens
+     a whole component rather than a piece of one: a calendar entry that has
+     already run, a section chip that is taken, a card for a section that is
+     archived. Each is also conditional — a state, not a style — which is the part
+     a scanner can check. Everything else has to be a colour: two icon affordances
+     were caught at 70% and 60%, and a calendar's add-entry button at 50% until
+     you hovered it, which on a touch device means until never. */
+  const DIMS = ['src/pages/Admin/CalendarPage.jsx:60', 'src/pages/Admin/Records.jsx:55', 'src/pages/Admin/Records.jsx:75']
+  const faded = files
+    .filter((f) => f.path.endsWith('.jsx'))
+    .flatMap((f) =>
+      [...f.text.matchAll(/opacity-(\d+|\[[^\]]+\])/g)].map((m) => ({
+        where: `${f.path}:${m[1]}`,
+        label: `${f.path.split('/').slice(-1)[0]} opacity-${m[1]}`,
+        v: m[1],
+        before: f.text.slice(Math.max(0, m.index - 30), m.index),
+      }))
+    )
+    .filter((x) => x.v !== '0' && x.v !== '100')
+    /* A state dim is written `past && 'opacity-60'`; a style is written
+       `className="opacity-70"`. Only the first shape can be a component dim. */
+    .filter((x) => !/(?:&&|\?)\s*['"`]$/.test(x.before) || !DIMS.some((d) => x.where.endsWith(d)))
+  check('and in a component an opacity utility is a switch, never a fade', faded.length === 0, faded.map((x) => x.label).join(', ') || 'none')
   /* Every token the light palette declares has to be consumed somewhere. A token
      nobody reads is a leftover from the look it replaced — `--shadow-inset` was a
      white highlight down the top edge of a panel, which on a dark canvas was the

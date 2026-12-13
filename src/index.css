@@ -531,7 +531,7 @@
     box-shadow: var(--shadow-pop);
   }
   .login-pitch {
-    background: linear-gradient(168deg, color-mix(in srgb, var(--color-brand) 7.000000000000001%, transparent) 0%, color-mix(in srgb, var(--color-brand) 2%, transparent) 46%, transparent 78%);
+    background: linear-gradient(168deg, color-mix(in srgb, var(--color-brand) 7%, transparent) 0%, color-mix(in srgb, var(--color-brand) 2%, transparent) 46%, transparent 78%);
   }
 
   /* ==========================================================================
@@ -2114,6 +2114,14 @@
     text-align: left;
     cursor: pointer;
     transition: background 0.16s var(--ease-glass), color 0.16s var(--ease-glass);
+  }
+  /* A disabled option is a stylesheet state like a disabled field is, and the
+     field's rule is already here: both dim the whole control and say why the
+     pointer changed. It is not a utility on the element, because a utility is a
+     second place for one state to be spelled. */
+  .menu-item:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
   }
   .menu-item:hover {
     background: var(--hovered);

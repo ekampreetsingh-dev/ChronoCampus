@@ -190,7 +190,7 @@ export function DataTable({
                               <ChevronDown size={12} aria-hidden className="text-[color:var(--color-brand-strong)]" />
                             )
                           ) : (
-                            <ChevronsUpDown size={11} aria-hidden className="opacity-70" />
+                            <ChevronsUpDown size={11} aria-hidden className="t3" />
                           )}
                         </button>
                       ) : (

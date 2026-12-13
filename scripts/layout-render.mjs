@@ -483,7 +483,12 @@ for (const who of ROLES) {
        search field and the page's actions live in the page, and notifications
        live in the rail. So the content column holds exactly one child — the
        scroller — and nothing competes with it for height. */
-    check('the shell owns no topbar; the page owns its header', !topbar(), topbar()?.className || 'none')
+    /* Not just the class the reference used to wear. A page owns its own header
+       inside the scroller — that is the second half of this claim — so the lookup
+       is over the frame's own children, which is where a shell-level topbar would
+       have to live to be above the page and outside the scroll. */
+    const shellHeader = [...(frame()?.children || [])].find((el) => el.matches('header, [class*="topbar"]'))
+    check('the shell owns no topbar; the page owns its header', !topbar() && !shellHeader, shellHeader?.className || 'none')
     check('the scroller is the column’s only child', [...column.children].length === 1 && column.children[0] === mainEl(), `${[...column.children].length} children`)
     check('the mark keeps the rail’s header height', /h-\[62px\]/.test(brand.className), brand.className)
     check('notifications are a rail destination, not a bell', [...sidebarLinks()].some((h) => String(h).endsWith('/notifications')), sidebarLinks().join(' '))

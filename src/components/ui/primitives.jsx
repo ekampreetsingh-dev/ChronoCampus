@@ -833,7 +833,7 @@ export function SearchSelect({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-invalid={error || undefined}
-        className={cx('input flex items-center justify-between gap-2 text-left', !selected && 't3 font-normal', disabled && 'opacity-60 cursor-not-allowed')}
+        className={cx('input flex items-center justify-between gap-2 text-left', !selected && 't3 font-normal')}
         onClick={() => {
           if (disabled) return
           setOpen((o) => !o)
@@ -918,7 +918,6 @@ export function SearchSelect({
                         'menu-item w-full',
                         on && 'bg-[color:var(--hovered)]',
                         chosen && 't1 font-semibold',
-                        o.disabled && 'opacity-50 cursor-not-allowed',
                       )}
                       disabled={o.disabled}
                       onMouseEnter={() => setActive(i)}
@@ -1098,7 +1097,7 @@ export function Breadcrumbs({ items = [], className }) {
       <ol className="flex items-center gap-1 flex-wrap text-2xs font-semibold t3 list-none m-0 p-0">
         {items.map((it, i) => (
           <li key={`${it.label}-${i}`} className="flex items-center gap-1">
-            {i > 0 ? <ChevronRight size={12} aria-hidden className="opacity-60" /> : null}
+            {i > 0 ? <ChevronRight size={12} aria-hidden className="shrink-0" /> : null}
             {it.to && i < items.length - 1 ? (
               <NavLink to={it.to} className="hover:t1 transition-colors">
                 {it.label}

@@ -327,7 +327,7 @@ export function CalendarPage() {
                         label={`Add an entry on ${fmtDay(iso)}`}
                         icon={Plus}
                         size="sm"
-                        className="!w-6 !h-6 opacity-50 hover:opacity-100"
+                        className="!w-6 !h-6"
                         onClick={() => openAdd(iso)}
                       />
                     </div>
