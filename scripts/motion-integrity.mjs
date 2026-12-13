@@ -166,6 +166,13 @@ const configs = everywhere(/<MotionConfig/).filter((f) => /\.jsx$/.test(f.path))
 check('one MotionConfig, at the root', configs.length === 1 && configs[0].path.endsWith('src/App.jsx') && /reducedMotion="user"/.test(app), configs.map((f) => f.path).join(', '))
 check('the stylesheet clamps what Framer does not own', /@media \(prefers-reduced-motion: reduce\) \{\s*\*,\s*\*::before,\s*\*::after \{[^}]*animation-duration: 0\.01ms[^}]*animation-iteration-count: 1[^}]*transition-duration: 0\.01ms/.test(css))
 check('a reveal never hides content where nothing can observe it', /canObserve/.test(uiMotion) && /useState\(\(\) => !canObserve\(\) \|\| reduced\)/.test(uiMotion))
+/* A component nobody renders is not a capability, it is dead code with a doc
+   comment. Both of these have to be in use, and the stagger on every dashboard
+   that has widgets to stagger. */
+const reveals = files.filter((f) => /<Reveal[\s>]/.test(f.text))
+check('the reveal is used, and only for a section below the fold', reveals.length === 1 && reveals.every((f) => /AnalyticsTab/.test(f.path)), reveals.map((f) => f.path).join(', '))
+const staggers = files.filter((f) => /<StaggerGrid[\s>]/.test(f.text))
+check('all three dashboards stagger their widgets, and so does the analytics', staggers.length === 4 && ['StudentPortal', 'TeacherPortal', 'AdminSection', 'AnalyticsTab'].every((n) => staggers.some((f) => f.path.includes(n))), staggers.map((f) => f.path).join(', '))
 check('the only IntersectionObserver in the app is behind that test', everywhere(/new IntersectionObserver/).every((f) => f.path.endsWith('src/components/ui/motion.jsx')))
 check('a counter gives a reduced-motion reader the figure at once', /if \(reduced\) \{\s*mv\.set\(target\)/.test(uiMotion))
 check('a counter stops its own animation when it is unmounted', /return \(\) => controls\.stop\(\)/.test(uiMotion))

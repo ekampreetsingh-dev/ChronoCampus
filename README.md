@@ -66,13 +66,15 @@ Eleven tone families (`neutral`, `brand`, `accent`, `success`, `warning`, `dange
 
 ## Motion
 
-`src/lib/motion.js` is the whole vocabulary: six durations, two curves, one snappy spring, and presets named for what they do — `PAGE`, `RISE`, `STAGGER`/`STAGGER_ITEM`, `MODAL`, `SCRIM`, `DRAWER_LEFT`/`DRAWER_RIGHT`, `POP`, `TOAST`, and the two gestures (`HOVER_LIFT`, `PRESS`). Nothing outside that file types a duration or an easing of its own, and `scripts/motion-integrity.mjs` (53 checks) reads the source to prove it stays that way.
+`src/lib/motion.js` is the whole vocabulary: six durations, two curves, one snappy spring, and presets named for what they do — `PAGE`, `RISE`, `STAGGER`/`STAGGER_ITEM`, `MODAL`, `SCRIM`, `DRAWER_LEFT`/`DRAWER_RIGHT`, `POP`, `TOAST`, and the two gestures (`HOVER_LIFT`, `PRESS`). Nothing outside that file types a duration or an easing of its own, and `scripts/motion-integrity.mjs` (55 checks) reads the source to prove it stays that way.
 
 Only `transform` and `opacity` animate. The rail's width is the single exception in the app, because a sidebar has no other way to collapse; a bar's fill sets its width once from `--pct` and arrives on a `scaleX`, and a chart column does the same from its baseline, so a chart that has finished drawing is pixel-identical to one that was never animated. Two animations loop — the spinner and the skeleton sheen — and both are bounded by a loading state.
 
 `src/components/shell/PageTransition.jsx` puts one page out and one page in with `AnimatePresence mode="wait"`, keyed on the pathname alone, and `<main>` is deliberately *not* keyed on the route: keying it rebuilt the scroller on every navigation and threw away its scroll position, which is the layout jump a transition exists to remove. The rail, the tabs and the segmented control each share one indicator between their items, so choosing moves a highlight instead of swapping which one is lit. Modals, drawers, menus, toasts and the phone navigation animate out as well as in, which is what presence is for — and the four keyframes that used to introduce them are deleted, because a running CSS animation outranks an inline style and would have won.
 
 `<MotionConfig reducedMotion="user">` sits at the root, so a reader who asked their system for less movement keeps every fade and loses every travel, and the stylesheet's own clamp covers the transitions Framer does not own. `Reveal` holds content back only where an `IntersectionObserver` exists and only for a reader who has not asked for less motion; where either is missing the content is simply visible. `AmbientGlow` — one pool of brand light under the shell, following the pointer on two springs, one rAF-throttled listener — is not mounted at all on a touch device.
+
+The analytics screen is the one place with enough below the fold to reveal: its four chart cards arrive staggered, and the section underneath them rises when the reader reaches it, once, and stays put when they scroll back up. A section that fades out again on the way past is scroll-jacking with extra steps.
 
 ## Scripts
 
@@ -88,7 +90,7 @@ Verification harnesses live in `scripts/`:
 npx esbuild scripts/check-engine.mjs --bundle --platform=node --format=esm --outfile=engine.mjs && node engine.mjs   # conflict engine, 14 assertions
 npx esbuild scripts/check-seed.mjs   --bundle --platform=node --format=esm --outfile=seed.mjs   && node seed.mjs     # demo school integrity report
 node scripts/dashboard-integrity.mjs   # 101 rules: every admin KPI recomputed from its source records
-node scripts/motion-integrity.mjs      # 53 checks: one motion vocabulary, transform and opacity only, nothing looping, listeners returned
+node scripts/motion-integrity.mjs      # 55 checks: one motion vocabulary, transform and opacity only, nothing looping, listeners returned
 npm install --no-save jsdom esbuild && node scripts/layout-render.mjs      # 709 checks: the app shell in a DOM — one frame, one scroller, a sidebar that cannot move, one navigation per band, the phone drawer, the spacing rhythm on every page of all three roles
 npm install --no-save jsdom esbuild && node scripts/dashboard-render.mjs   # 96 checks: the real admin dashboard in a DOM, ten data scenarios
 npm install --no-save jsdom esbuild && node scripts/teacher-render.mjs     # 241 checks: the real teacher portal in a DOM, clock states, covers, notices, privacy

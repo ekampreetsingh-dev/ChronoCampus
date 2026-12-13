@@ -15,6 +15,7 @@ import { roomIsLab, subjectTone } from '../../lib/subjects'
 import { isPrePrimary } from '../../lib/schoolSeed'
 import { NoticeBoardSheet, PrintLayer } from '../../components/NoticeBoardSheet'
 import { DataTable } from '../../components/ui/DataTable'
+import { Reveal, StaggerGrid } from '../../components/ui/motion'
 import {
   AreaLine,
   BarChart,
@@ -168,7 +169,7 @@ function ChartBand({ slots, teachers, sections, rooms, weekSlots }) {
         </div>
       </Panel>
 
-      <div className="grid lg:grid-cols-[1.15fr_1fr] gap-3 items-start">
+      <StaggerGrid className="grid lg:grid-cols-[1.15fr_1fr] gap-3 items-start">
         <ChartCard
           title="Periods scheduled per day"
           sub={`${shown.length} assignments across ${dayList.length} days`}
@@ -210,7 +211,7 @@ function ChartBand({ slots, teachers, sections, rooms, weekSlots }) {
             )}
           </ChartCard>
         </div>
-      </div>
+      </StaggerGrid>
     </div>
   )
 }
@@ -552,7 +553,7 @@ export default function AnalyticsTab({
         weekSlots={WEEK_SLOTS}
       />
 
-      <div className="grid lg:grid-cols-[1.1fr_1fr] gap-3 items-start mt-3">
+      <Reveal className="grid lg:grid-cols-[1.1fr_1fr] gap-3 items-start mt-3">
         <ChartCard title="Subject demand" sub="periods on the board against the staff who can teach them">
           <HBarList
             data={subjectRows.slice(0, 12).map((s) => ({
@@ -586,7 +587,7 @@ export default function AnalyticsTab({
             max={maxLoad}
           />
         </ChartCard>
-      </div>
+      </Reveal>
 
       <div className="mt-3">
         <DataTable
