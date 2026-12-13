@@ -558,6 +558,10 @@ for (const who of ROLES) {
     const bar = bottombar()
     const barLinks = [...bar.querySelectorAll('a')]
     check('the phone bar carries the three primary destinations', barLinks.length === 3, `${barLinks.length}`)
+    /* The bar is navigation, so it is the same surface as the rail — an attribute
+       on the element, not a rule buried in the stylesheet where a shell rewrite
+       would quietly drop it and leave pale text on a white bar. */
+    check('the phone bar is the rail’s own dark surface', bar.getAttribute('data-surface') === 'ink', bar.getAttribute('data-surface') || 'no surface declared')
     check('the phone bar’s destinations are this role’s own', barLinks.every((a) => String(a.getAttribute('href')).startsWith(`/${role}`)), barLinks.map((a) => a.getAttribute('href')).join(', '))
     check('every destination the bar drops is reachable from More', destinations(role).length > barLinks.length)
     const more = byText(bar.parentElement, 'button', 'More') || byText(container, 'button', 'More')
@@ -574,6 +578,7 @@ for (const who of ROLES) {
     check('the dialog is named, and the name is every section', Boolean(labelId) && text(doc().getElementById(labelId)) === 'All sections', text(doc().getElementById(labelId)))
     check('More now reports that it is open', more.getAttribute('aria-expanded') === 'true')
     check('the dialog is the sidebar, not a second copy of it', Boolean(dialog.querySelector('aside[aria-label="Primary"]')) && Boolean(dialog.querySelector(`nav[aria-label="${role} navigation"]`)))
+    check('and being the sidebar, it is the sidebar’s surface', dialog.getAttribute('data-surface') === 'ink' && dialog.querySelector('aside[aria-label="Primary"]').getAttribute('data-surface') === 'ink')
     const drawerLinks = [...dialog.querySelectorAll('nav a')].map((a) => a.getAttribute('href'))
     check('the drawer reaches every destination', destinations(role).every((d) => drawerLinks.includes(d.to)), `${drawerLinks.length} of ${destinations(role).length}`)
     check('the drawer keeps the groups', dialog.querySelectorAll('.nav-group-label').length === (NAV[role] || []).length)
@@ -1010,6 +1015,12 @@ section('8 · admin: a page arrives once, the shell around it never moves, and n
   check('the scroller was never rebuilt', mainEl() === scrollerWas)
   check('the rail was never rebuilt', aside() === railWas)
   check('the frame was never rebuilt', frame() === frameWas)
+
+  /* One dark column beside a light page. The claim is which surfaces are which:
+     the rail is ink, and nothing that holds content is — a page that inherited
+     the rail's tokens would be near-black text on a near-black panel. */
+  check('the rail is the ink surface', aside().getAttribute('data-surface') === 'ink', aside().getAttribute('data-surface') || 'no surface declared')
+  check('the page beside it is not', frame()?.getAttribute('data-surface') == null && mainEl()?.getAttribute('data-surface') == null && shellEl()?.getAttribute('data-surface') == null)
 
   /* The rail's own state is the easiest thing for a navigation to lose, because it
      lives above the outlet and a rebuild of anything above it would reset it. */

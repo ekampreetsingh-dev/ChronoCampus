@@ -253,6 +253,7 @@ section('11 · the palette is one a parent can read in daylight, and it is measu
      against the same thresholds a browser extension would use. */
   const html = readFileSync(join(ROOT, 'index.html'), 'utf8')
   const entry = file('src/main.jsx').text
+  const themeBlock = css.slice(css.indexOf('@theme {'), css.indexOf(':root {'))
   const rootBlock = css.slice(css.indexOf(':root {'), css.indexOf("[data-tone='neutral']"))
   const rgbOf = (hex) => {
     const h = String(hex).replace('#', '').trim()
@@ -273,7 +274,20 @@ section('11 · the palette is one a parent can read in daylight, and it is measu
     return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
   }
   const token = (name, block = rootBlock) => (block.match(new RegExp(`${name}:\\s*([^;]+);`)) || [])[1]?.trim() || ''
-  const tones = [...css.matchAll(/\[data-tone='([a-z]+)'\]\s*\{([^}]*)\}/g)].map(([, name, body]) => ({
+  /** `color-mix(in srgb, X p%, black)`, computed rather than eyeballed. */
+  const mixBlack = (hex, pct) =>
+    '#' +
+    rgbOf(hex)
+      .map((v) => Math.max(0, Math.min(255, Math.round((v * pct) / 100))))
+      .map((v) => v.toString(16).padStart(2, '0'))
+      .join('')
+
+  /* The rail re-declares all eleven tones for its own dark surface, so the
+     palette under test here is the part of the stylesheet before that block: the
+     light one every page is drawn with. */
+  const inkStart = css.indexOf("[data-surface='ink'] {")
+  const lightCss = css.slice(0, inkStart)
+  const tones = [...lightCss.matchAll(/\[data-tone='([a-z]+)'\]\s*\{([^}]*)\}/g)].map(([, name, body]) => ({
     name,
     fill: token('--tone', body),
     ink: token('--tone-ink', body),
@@ -303,6 +317,35 @@ section('11 · the palette is one a parent can read in daylight, and it is measu
     check(`the ${t.name} ink reads as text on white (4.5:1)`, ratio(t.ink, panel) >= 4.5, `${t.ink} → ${ratio(t.ink, panel).toFixed(2)}:1`)
   }
 
+  /* The rail is a dark column beside a light page, so it carries a second
+     palette — and a second palette is a second set of ratios, measured against
+     its own background rather than against white. */
+  const inkBlock = css.slice(inkStart, css.indexOf("[data-surface='ink'][data-tone='neutral']"))
+  const ink = token('--glass-1', inkBlock)
+  check('the ink surface is a real second palette, not a nudge of the first', inkStart > 0 && /^#[0-9a-f]{6}$/i.test(ink) && luminance(ink) < luminance(page) / 8, ink)
+  for (const [name, floor] of prose) {
+    const v = token(name, inkBlock)
+    check(`${name} clears ${floor}:1 on the rail too`, ratio(v, ink) >= floor, `${v} → ${ratio(v, ink).toFixed(2)}:1 on ${ink}`)
+  }
+  const inkTones = [...css.matchAll(/\[data-surface='ink'\] \[data-tone='([a-z]+)'\] \{\s*--tone-ink: (#[0-9a-f]{6});/g)]
+  check('all eleven tones flip their ink on the rail', inkTones.length === 11, `${inkTones.length} flipped`)
+  for (const [, toneName, toneInk] of inkTones) {
+    check(`the ${toneName} ink reads on the rail (4.5:1)`, ratio(toneInk, ink) >= 4.5, `${toneInk} → ${ratio(toneInk, ink).toFixed(2)}:1`)
+  }
+  /* Worn in three places, all of them the navigation: the rail, the drawer that
+     is the same sidebar on a phone, and the bar that replaces it below `md`. The
+     scan is over components only — the stylesheet names the attribute too, in the
+     rule that answers it and in the comment that explains it. */
+  const wearers = everywhere(/data-surface="ink"/).filter((f) => f.path.endsWith('.jsx'))
+  check('only the navigation wears it — the rail, the drawer and the phone bar', wearers.length === 3 && wearers.every((f) => f.path.endsWith('src/components/shell/AppShell.jsx')), wearers.map((f) => f.path).join(', '))
+  check('the destination you are on is a lit pill, and white clears 4.5:1 on it', /\.nav-active \{[^}]*background: var\(--color-brand-strong\)/.test(css) && ratio('#ffffff', token('--color-brand-strong', themeBlock)) >= 4.5, token('--color-brand-strong', themeBlock))
+
+  /* A count badge is a digit at 11px on a solid tone, and white on the amber is
+     2.1:1 — so the fill is deepened until it is not, for every tone at once. */
+  const badgeMix = Number((css.match(/color-mix\(in srgb, var\(--tone, var\(--color-brand\)\) ([0-9]+)%, black\)/) || [])[1])
+  const badgeWorst = Math.min(...tones.map((x) => ratio('#ffffff', mixBlack(x.fill, badgeMix || 100))))
+  check('a count badge deepens every tone until white reads on it', badgeMix > 0 && badgeMix < 100 && badgeWorst >= 4.5, `${badgeMix}% of the tone → worst ${badgeWorst.toFixed(2)}:1`)
+
   /* The rule the whole palette is built around. A solid tone fill is a graphic —
      a bar, a dot, a ring, the brand's own button. Text on a tone is a tint with
      an ink on it, because there is no single colour that reads on all eleven
@@ -311,11 +354,8 @@ section('11 · the palette is one a parent can read in daylight, and it is measu
   check('the running period on the board is a tint with an ink, not a stamp on a fill', /\.period\[data-now='true'\] \{[^}]*background: var\(--tone-soft\)[^}]*color: var\(--tone-ink\)/.test(css))
   check('the hottest cell of a heat grid stays a tint a dark ink can sit on', /8 \+ pct \* 0\.36/.test(charts) && /color: 'var\(--tone-ink\)'/.test(charts))
   check('no page puts white text on a tone fill', everywhere(/text-white/).length === 0, everywhere(/text-white/).map((f) => f.path).join(', '))
-  check('white ink appears only where the fill is the brand’s own, and it clears 4.5:1 there', (() => {
-    const hits = [...css.matchAll(/color: #ffffff;/g)].length
-    const brand = token('--color-brand-strong', css.slice(css.indexOf('@theme {'), css.indexOf(':root {')))
-    return hits > 0 && ratio('#ffffff', brand) >= 4.5
-  })(), `#ffffff on ${token('--color-brand-strong', css.slice(css.indexOf('@theme {'), css.indexOf(':root {')))}`)
+  const brandDeep = token('--color-brand-strong', themeBlock)
+  check('white ink appears only where the fill is the brand’s own, and it clears 4.5:1 there', ratio('#ffffff', brandDeep) >= 4.5 && [...css.matchAll(/color: #ffffff;/g)].length > 0, `#ffffff on ${brandDeep} = ${ratio('#ffffff', brandDeep).toFixed(2)}:1`)
 
   /* The one surface that stays dark, because it floats over whatever is beneath
      it and has to be legible on all of it. */

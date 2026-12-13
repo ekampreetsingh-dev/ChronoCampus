@@ -128,6 +128,10 @@ function Sidebar({ role, collapsed, onToggle, onNavigate, mobile }) {
             }`
       }
       aria-label="Primary"
+      /* The one dark surface in a light app, and the same one on a phone: the
+         drawer is this sidebar, so it inherits the ink rather than growing a
+         second look for a narrow screen. */
+      data-surface="ink"
     >
       <div className={`flex items-center gap-2 px-3 h-[62px] shrink-0 overflow-hidden border-b border-[color:var(--color-line-soft)] ${collapsed && !mobile ? 'justify-center' : 'justify-between'}`}>
         {/* The mark is a link, so it points at this role's own home: a drawer or a
@@ -273,7 +277,7 @@ function MobileNav({ role }) {
   const { openMenu, menuOpen } = useShell()
 
   return (
-    <nav aria-label="Primary mobile" className="bottombar md:hidden">
+    <nav aria-label="Primary mobile" className="bottombar md:hidden" data-surface="ink">
       {primary.map((it) => (
         <NavLink
           key={it.to}
@@ -453,6 +457,7 @@ export default function AppShell({ role, children, actions }) {
             <motion.div
               ref={drawerRef}
               className="nav-drawer absolute inset-y-0 left-0"
+              data-surface="ink"
               role="dialog"
               aria-modal="true"
               aria-labelledby="nav-drawer-title"

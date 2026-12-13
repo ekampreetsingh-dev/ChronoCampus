@@ -232,6 +232,133 @@
 }
 
 /* ============================================================================
+   The ink surface
+
+   The rail is a dark column beside a light page, which is the one place this app
+   deliberately keeps two palettes: a navigation you can find without reading it
+   wants to be a shape against the content, and the reference draws it in near-
+   black. So an element that says `data-surface="ink"` re-sets every token its
+   descendants read — surfaces, hairlines, the three steps of text, and the ink of
+   all eleven tones — and nothing inside it has to know.
+
+   That is also the discipline that keeps it honest. A second palette is a second
+   set of contrast ratios, and `scripts/motion-integrity.mjs` measures this block
+   against its own background exactly as it measures `:root` against white: the
+   pale inks here are not the light theme's stamps reused, they are the same
+   tokens at values that clear 4.5:1 on near-black.
+
+   Only the navigation wears it — the rail, the phone's drawer (which is the same
+   sidebar) and the phone's bottom bar. A menu that opens *from* the rail portals
+   to the body and stays light, because it floats over the page and not over the
+   rail.
+   ========================================================================== */
+
+[data-surface='ink'] {
+  --glass-1: #0d0e11;
+  --glass-2: #141519;
+  --glass-3: #1a1b20;
+  --well: #0a0b0d;
+  --well-hover: #17181c;
+  --hovered: rgba(255, 255, 255, 0.065);
+  --selected: rgba(234, 88, 12, 0.24);
+  --scrim: rgba(8, 9, 12, 0.62);
+
+  --text-1: #f6f7f8;
+  --text-2: #b6bac2;
+  --text-3: #8b909a;
+  --text-accent: #fb923c;
+
+  --color-line: #26282e;
+  --color-line-soft: rgba(255, 255, 255, 0.085);
+  --color-line-strong: #3a3d45;
+
+  --board: #0a0b0d;
+  --board-head: #141519;
+  --cell-empty: rgba(255, 255, 255, 0.03);
+
+  /* The readable form of each tone flips to its pale stamp, because the surface
+     underneath it is now the dark one. */
+  --color-brand-ink: #fdba74;
+  --color-accent-ink: #bef264;
+  --color-success-ink: #86efac;
+  --color-warning-ink: #fcd34d;
+  --color-danger-ink: #fca5a5;
+  --color-info-ink: #93c5fd;
+
+  --tone: #8b909a;
+  --tone-ink: #d5d9e0;
+  --tone-soft: rgba(255, 255, 255, 0.08);
+  --tone-line: rgba(255, 255, 255, 0.16);
+}
+
+[data-surface='ink'][data-tone='neutral'],
+[data-surface='ink'] [data-tone='neutral'] {
+  --tone-ink: #d5d9e0;
+  --tone-soft: rgba(255, 255, 255, 0.08);
+  --tone-line: rgba(255, 255, 255, 0.16);
+}
+[data-surface='ink'][data-tone='brand'],
+[data-surface='ink'] [data-tone='brand'] {
+  --tone-ink: #fdba74;
+  --tone-soft: rgba(234, 88, 12, 0.2);
+  --tone-line: rgba(234, 88, 12, 0.42);
+}
+[data-surface='ink'][data-tone='accent'],
+[data-surface='ink'] [data-tone='accent'] {
+  --tone-ink: #bef264;
+  --tone-soft: rgba(95, 156, 11, 0.18);
+  --tone-line: rgba(95, 156, 11, 0.4);
+}
+[data-surface='ink'][data-tone='success'],
+[data-surface='ink'] [data-tone='success'] {
+  --tone-ink: #86efac;
+  --tone-soft: rgba(22, 163, 74, 0.18);
+  --tone-line: rgba(22, 163, 74, 0.4);
+}
+[data-surface='ink'][data-tone='warning'],
+[data-surface='ink'] [data-tone='warning'] {
+  --tone-ink: #fcd34d;
+  --tone-soft: rgba(217, 119, 6, 0.18);
+  --tone-line: rgba(217, 119, 6, 0.4);
+}
+[data-surface='ink'][data-tone='danger'],
+[data-surface='ink'] [data-tone='danger'] {
+  --tone-ink: #fca5a5;
+  --tone-soft: rgba(220, 38, 38, 0.18);
+  --tone-line: rgba(220, 38, 38, 0.42);
+}
+[data-surface='ink'][data-tone='info'],
+[data-surface='ink'] [data-tone='info'] {
+  --tone-ink: #93c5fd;
+  --tone-soft: rgba(37, 99, 235, 0.18);
+  --tone-line: rgba(37, 99, 235, 0.4);
+}
+[data-surface='ink'][data-tone='sky'],
+[data-surface='ink'] [data-tone='sky'] {
+  --tone-ink: #7dd3fc;
+  --tone-soft: rgba(2, 132, 199, 0.18);
+  --tone-line: rgba(2, 132, 199, 0.4);
+}
+[data-surface='ink'][data-tone='sage'],
+[data-surface='ink'] [data-tone='sage'] {
+  --tone-ink: #6ee7b7;
+  --tone-soft: rgba(13, 148, 136, 0.18);
+  --tone-line: rgba(13, 148, 136, 0.4);
+}
+[data-surface='ink'][data-tone='clay'],
+[data-surface='ink'] [data-tone='clay'] {
+  --tone-ink: #f0b49a;
+  --tone-soft: rgba(194, 96, 63, 0.18);
+  --tone-line: rgba(194, 96, 63, 0.4);
+}
+[data-surface='ink'][data-tone='rose'],
+[data-surface='ink'] [data-tone='rose'] {
+  --tone-ink: #fda4af;
+  --tone-soft: rgba(225, 29, 72, 0.18);
+  --tone-line: rgba(225, 29, 72, 0.42);
+}
+
+/* ============================================================================
    Base
    ========================================================================== */
 
@@ -544,19 +671,24 @@
      single pill down the rail instead of fading one highlight out and another
      in. That pill is positioned, which puts it above the item's inline content
      in paint order — hence every child being lifted into its own layer. */
+  /* The destination you are on is a lit pill, and it is the one place the app
+     puts white ink on a fill: the fill is the brand's own deep orange, which
+     carries white at 5.2:1. A tint would have been quieter and a pale-orange
+     stamp would have matched the old console, but neither is as easy to find
+     without reading the labels, which is the whole job of an active state. */
   .nav-item.is-active {
-    color: var(--color-brand-strong);
+    color: #ffffff;
   }
   .nav-item.is-active svg {
-    color: var(--color-brand);
+    color: #ffffff;
   }
   .nav-active {
     position: absolute;
     inset: 0;
     z-index: 0;
     border-radius: var(--radius-sm);
-    border: 1px solid var(--tone-line, rgba(234, 88, 12, 0.34));
-    background: var(--selected);
+    border: 1px solid rgba(251, 146, 60, 0.45);
+    background: var(--color-brand-strong);
     pointer-events: none;
   }
   .nav-item > *:not(.nav-active) {
@@ -604,7 +736,10 @@
     height: 19px;
     padding: 0 6px;
     border-radius: 99px;
-    background: var(--tone, var(--color-brand));
+    /* Deepened by a fifth: white on the tone itself is 3.2:1 on the amber and
+       3.6:1 on the orange, and this is a digit at 11px. The mix keeps the hue and
+       buys 4.7:1 or better on every tone in the palette. */
+    background: color-mix(in srgb, var(--tone, var(--color-brand)) 80%, black);
     color: #ffffff;
     font-family: var(--font-mono);
     font-size: var(--text-2xs);
@@ -613,7 +748,7 @@
     font-variant-numeric: tabular-nums;
   }
   .badge-count {
-    background: var(--color-brand);
+    background: color-mix(in srgb, var(--color-brand) 80%, black);
     color: #ffffff;
   }
 
@@ -623,9 +758,9 @@
     gap: 6px;
     padding: 5px 9px;
     border-radius: var(--radius-sm);
-    background: rgba(101, 163, 13, 0.11);
-    border: 1px solid rgba(101, 163, 13, 0.3);
-    color: var(--color-accent-ink);
+    background: var(--tone-soft);
+    border: 1px solid var(--tone-line);
+    color: var(--tone-ink);
     font-family: var(--font-display);
     font-size: var(--text-2xs);
     font-weight: 700;
@@ -674,9 +809,12 @@
   .bottombar-item:hover {
     color: var(--text-1);
   }
+  /* The same pill as the rail's, on the bar that replaces it: one vocabulary for
+     "you are here", whichever width you are holding. */
   .bottombar-item.is-active {
-    background: var(--selected);
-    color: var(--color-brand-strong);
+    background: var(--color-brand-strong);
+    border-color: rgba(251, 146, 60, 0.45);
+    color: #ffffff;
   }
   .bottombar-item svg {
     flex: none;
