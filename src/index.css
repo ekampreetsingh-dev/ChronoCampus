@@ -594,6 +594,42 @@
   border: 0;
 }
 
+/* One period of today, as a row: a time gutter, the subject, and the state the
+   clock gives it. The running period carries the brand colour on its own edge,
+   so the state never depends on reading a chip or telling two greys apart. */
+.day-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 12px;
+  min-width: 0;
+  background: var(--well);
+  border: 1px solid transparent;
+  border-left: 2px solid var(--color-line-soft);
+  border-radius: var(--radius-sm);
+  transition: background 0.2s var(--ease-glass), border-color 0.2s var(--ease-glass);
+}
+.day-row:hover {
+  background: var(--glass-3);
+}
+.day-row.is-live {
+  background: rgba(249, 115, 22, 0.08);
+  border-color: rgba(249, 115, 22, 0.26);
+  border-left-color: var(--color-brand);
+}
+.day-row.is-done {
+  opacity: 0.74;
+}
+.day-row.is-cancelled {
+  border-left-color: var(--color-danger);
+  opacity: 0.8;
+}
+@media (prefers-reduced-motion: reduce) {
+  .day-row {
+    transition: none;
+  }
+}
+
 /* ============================================================================
    Buttons
    ========================================================================== */
@@ -930,6 +966,23 @@
 /* ============================================================================
    Chips, badges, avatars
    ========================================================================== */
+
+/* The reference's right-hand metric: a small tinted pill, or plain grey meta
+   when no tone is asked for. */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.pill-success { background: rgba(74, 222, 128, 0.14); color: #86efac; border: 1px solid rgba(74, 222, 128, 0.3); }
+.pill-danger { background: rgba(248, 113, 113, 0.14); color: #fca5a5; border: 1px solid rgba(248, 113, 113, 0.32); }
+.pill-neutral { background: rgba(255, 255, 255, 0.06); color: var(--text-2); border: 1px solid var(--color-line-soft); }
+.pill-brand { background: rgba(249, 115, 22, 0.16); color: #fdba74; border: 1px solid rgba(249, 115, 22, 0.36); }
+.pill-accent { background: rgba(163, 230, 53, 0.14); color: #bef264; border: 1px solid rgba(163, 230, 53, 0.32); }
 
 .chip {
   display: inline-flex;

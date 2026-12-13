@@ -119,12 +119,13 @@ import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { AppProvider } from './src/context/AppContext.jsx'
 import App from './src/App.jsx'
-import { LiveRail } from './src/components/timetable/Board.jsx'
+import { DayRows } from './src/components/timetable/Board.jsx'
 export { db } from './src/lib/supabase.js'
 export { pitchStore } from './src/lib/pitchStore.js'
 export { configureSchedule, DAYS, PERIODS, periodsFor, periodRows, weekCapacity, nowInTimezone } from './src/lib/bellSchedule.js'
 export { subjectShort } from './src/lib/subjects.js'
 export { firstName } from './src/lib/names.js'
+export { greetingWord } from './src/lib/greeting.js'
 export { dateKeyOf, formatKey, formatTimeInZone, zoneLabel, relativeLabel } from './src/lib/schoolTime.js'
 export {
   DAY_STATE, SLOT_STATE, SUB_STATUS, dayPlan, planSummary, periodName, rowsForSections,
@@ -155,14 +156,14 @@ export function unmount(container) {
   }
 }
 const railRoots = new WeakMap()
-/** Render the live rail on its own, with a plan the caller forces. */
+/** Render today's row list on its own, with a plan the caller forces. */
 export function mountRail(container, props) {
   let root = railRoots.get(container)
   if (!root) {
     root = createRoot(container)
     railRoots.set(container, root)
   }
-  root.render(React.createElement(LiveRail, props))
+  root.render(React.createElement(DayRows, props))
   return root
 }
 `
@@ -273,6 +274,7 @@ const {
   nowInTimezone,
   subjectShort,
   firstName,
+  greetingWord,
   slotWindow,
   planSummary,
   durationLabel,
@@ -384,7 +386,10 @@ if (process.env.DUMP) {
 {
   const e = await expected()
   check('the teacher reaches /teacher and the overview renders', has(container, 'Periods this week') && has(container, 'Right now'))
-  check('the header greets the signed-in teacher by their own name', has(container, `Good day, ${firstName(TEACHER.name)}`), text(container).match(/Good day,[^Y]*/)?.[0])
+  /* The greeting follows the school clock, exactly as the portal computes it. */
+  check('the header greets the signed-in teacher by their own name, at the hour the clock says',
+    has(container, `Good ${greetingWord(FROZEN)}, ${firstName(TEACHER.name)}`),
+    text(container).match(/Good (?:morning|afternoon|evening),[^·]*/)?.[0])
   check('the day is named with its own date', has(container, `${e.plan.dayName} ${formatKey(e.plan.dateKey)}`), `${e.plan.dayName} ${formatKey(e.plan.dateKey)}`)
   check('the whole navigation is present', ['Overview', 'My Timetable', 'Homework & Notes', 'Substitutions', 'My Class Groups', 'Profile'].every((l) => Boolean(byText(container, 'a', l))))
   check('the school identity is still shown', has(container, 'Col. S. S. Gill') || has(container, 'ChronoCampus'))
@@ -431,7 +436,7 @@ section("2 · Today's timetable: times, order, states and cover")
   check(`today's KPI reads ${t.scheduled} for ${e.plan.dayName}`, stat(container, `Today · ${e.plan.dayName.slice(0, 3)}`)?.value === fmt(t.scheduled), stat(container, `Today · ${e.plan.dayName.slice(0, 3)}`)?.value)
   check('the day window is printed as times, not minutes', has(card || container, `${t.firstStart}–${t.lastEnd}`), `${t.firstStart}–${t.lastEnd}`)
   check('today splits own periods from cover', has(card || container, `${t.scheduled} periods · ${t.own} yours · ${t.cover} cover`) || has(card || container, `${t.scheduled} period · ${t.own} yours`), text(card?.querySelector('p'))?.slice(0, 120))
-  check('taught + running + to come equals the day', t.completed + t.live + t.upcoming === t.scheduled && has(card || container, `${t.completed} taught · ${t.live} now · ${t.upcoming} to come`))
+  check('completed + running + to come equals the day', t.completed + t.live + t.upcoming === t.scheduled && has(card || container, `${t.completed} completed · ${t.live} running · ${t.upcoming} to come`))
   check(`the card lists every period of the day (${rows.length} = ${t.scheduled})`, rows.length === t.scheduled, `${rows.length} rows`)
   check('the list is chronological', (() => {
     const mins = rows.map((r) => {
@@ -444,9 +449,12 @@ section("2 · Today's timetable: times, order, states and cover")
   check('every row names its class and section', t.rows.every((r) => rows.some((x) => x.includes(r.class_section))))
   check('every row names its subject', t.rows.every((r) => rows.some((x) => x.includes(subjectShort(r.subject)) || x.includes(r.subject))), t.rows.map((r) => subjectShort(r.subject)).join(','))
   check('every row names its room or leaves it out honestly', t.rows.every((r) => !r.room || rows.some((x) => x.includes(String(r.room).replace(/^Physics Lab$/, 'Phy Lab').replace(/^Computer Lab$/, 'CS Lab')))))
-  check(`exactly the ${t.completed} ended period(s) are marked taught`, rows.filter((r) => r.includes('Taught')).length === t.completed, `${rows.filter((r) => r.includes('Taught')).length} marked`)
-  check(`the ${t.live} running period is marked now`, rows.filter((r) => r.includes('Now ·')).length === t.live, rows.join(' | ').slice(0, 200))
-  check(`the ${t.upcoming} later period(s) are marked up next`, rows.filter((r) => r.includes('Up next')).length === t.upcoming)
+  check(`exactly the ${t.completed} ended period(s) are marked completed`, rows.filter((r) => r.includes('Completed')).length === t.completed, `${rows.filter((r) => r.includes('Completed')).length} marked`)
+  check(`the ${t.live} running period is marked live now`, rows.filter((r) => r.includes('Live Now')).length === t.live, rows.join(' | ').slice(0, 200))
+  check(`the ${t.upcoming} later period(s) are marked upcoming`, rows.filter((r) => r.includes('Upcoming')).length === t.upcoming)
+  /* The reference marks the running row with its own edge as well as its pill, so
+     the state survives a reader who cannot tell two tints apart. */
+  check('the running row carries the live edge, and no other row does', (card?.querySelectorAll('li.day-row.is-live').length || 0) === t.live && (card?.querySelectorAll('li.day-row.is-done').length || 0) === t.completed, `${card?.querySelectorAll('.day-row.is-live').length || 0} live, ${card?.querySelectorAll('.day-row.is-done').length || 0} done`)
   check('a covered period is flagged in the day list', (card?.querySelectorAll('[aria-label="you are covering this period"]').length || 0) === t.rows.filter((r) => r.isCover).length, `${t.rows.filter((r) => r.isCover).length} covers`)
   /* Each row must be timed on its own class's bell schedule, not a fallback. */
   const misTimed = t.rows.filter((r) => {
@@ -492,7 +500,7 @@ section('3 · One shared clock: the chip, the rail and the plan agree')
   }
   check('the up-next list names the class, not only the room', (() => {
     const up = e.week.today.nextRow
-    return !up || (has(container, 'Up next') && text(container).includes(up.class_section))
+    return !up || (has(container, 'Upcoming') && text(container).includes(up.class_section))
   })())
   check('no bell reads 23:59, undefined or NaN', !/\b23:59\b|undefined|NaN/.test(text(container)), text(container).match(/23:59|undefined|NaN/)?.[0])
 }
@@ -990,7 +998,10 @@ await scenario(
     check('an empty inbox says so instead of showing stale rows', has(container, 'No notifications'), text(container).slice(-220))
     check('"Mark all as read" is disabled with nothing unread', byText(container, 'button', 'Mark all as read')?.disabled === true)
     check('the panel explains when notices appear', has(container, 'the office assigns you cover'))
-    check('the header reports zero addressed and zero unread', has(container, '0 addressed to you · 0 unread'), text(container).match(/\d+ addressed to you · \d+ unread/)?.[0])
+    /* The reference header carries the unread count as the status chip beside the
+       title, and the addressed count inside the meta line under it. */
+    check('the header chip reports zero unread', has(container, '0 unread'), text(container).match(/\d+ unread/)?.[0])
+    check('the header line reports zero addressed to this teacher', has(container, '0 addressed to you'), text(container).match(/\d+ addressed to you/)?.[0])
     await go('Overview', 'Periods this week')
   },
 )

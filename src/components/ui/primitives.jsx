@@ -107,7 +107,7 @@ export function Card({ as: Tag = 'div', tone, hover, className, children, style,
   )
 }
 
-export function CardHead({ title, sub, right, icon: Icon, className }) {
+export function CardHead({ title, sub, right, action, actionTo, icon: Icon, className }) {
   return (
     <div className={cx('flex flex-wrap items-start gap-x-4 gap-y-2.5 px-4 pt-4 pb-2.5', className)}>
       {/* The title keeps a real floor width, so a wide control on the right drops
@@ -116,13 +116,20 @@ export function CardHead({ title, sub, right, icon: Icon, className }) {
         <div className="flex items-center gap-2 min-w-0">
           {Icon ? <Icon size={16} className="t3 shrink-0" aria-hidden /> : null}
           {/* The heading truncates on a narrow card; the full text stays readable. */}
-          <h3 className="display text-md font-bold truncate" title={typeof title === 'string' ? title : undefined}>
+          <h3 className="display text-sm font-bold t1 truncate" title={typeof title === 'string' ? title : undefined}>
             {title}
           </h3>
         </div>
-        {sub ? <p className="lede mt-1">{sub}</p> : null}
+        {sub ? <p className="text-2xs t3 mt-1">{sub}</p> : null}
       </div>
-      {right ? <div className="flex items-center gap-2 flex-wrap max-w-full shrink-0">{right}</div> : null}
+      <div className="flex items-center gap-2 flex-wrap max-w-full shrink-0">
+        {right}
+        {action ? (
+          <NavLink to={actionTo || '#'} className="text-2xs font-bold text-[color:var(--text-accent)] hover:underline shrink-0">
+            {action}
+          </NavLink>
+        ) : null}
+      </div>
     </div>
   )
 }
@@ -608,7 +615,7 @@ export function MenuItem({ icon: Icon, children, danger, active, onClick, ...res
   )
 }
 
-export function Tooltip({ content, children, side = 'top' }) {
+export function Tooltip({ content, children, side = 'top', className = '' }) {
   const [show, setShow] = useState(false)
   const [pos, setPos] = useState({ x: 0, y: 0 })
   const anchor = useRef(null)
@@ -623,7 +630,7 @@ export function Tooltip({ content, children, side = 'top' }) {
   return (
     <span
       ref={anchor}
-      className="inline-flex min-w-0"
+      className={cx('inline-flex min-w-0', className)}
       onMouseEnter={() => {
         place()
         setShow(true)
@@ -1010,22 +1017,22 @@ export function Breadcrumbs({ items = [], className }) {
   )
 }
 
-export function PageHeader({ eyebrow, title, sub, actions, breadcrumbs, icon: Icon, className }) {
+export function PageHeader({ eyebrow, title, sub, subTitle, actions, breadcrumbs, icon: Icon, className }) {
   return (
     <header className={cx('flex flex-col gap-3', className)}>
       {breadcrumbs?.length ? <Breadcrumbs items={breadcrumbs} /> : null}
-      <div className="flex flex-wrap items-start gap-x-4 gap-y-2.5">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2.5">
         <div className="min-w-0 flex-1 basis-[min(100%,260px)]">
-          {eyebrow ? <p className="eyebrow mb-1">{eyebrow}</p> : null}
-          <div className="flex items-center gap-3 min-w-0">
-            {Icon ? (
-              <span className="avatar shrink-0" aria-hidden>
-                <Icon size={19} />
-              </span>
-            ) : null}
-            <h1 className="display text-lg sm:text-xl font-extrabold">{title}</h1>
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <h1 className="display text-xl font-extrabold t1">{title}</h1>
+            {/* The eyebrow rides beside the title as the reference's status chip. */}
+            {eyebrow ? <Chip tone="neutral" className="shrink-0">{eyebrow}</Chip> : null}
           </div>
-          {sub ? <p className="lede mt-1.5">{sub}</p> : null}
+          {sub ? (
+            <p className="text-2xs t3 mt-1.5" title={subTitle || undefined}>
+              {sub}
+            </p>
+          ) : null}
         </div>
         {actions ? <div className="flex flex-wrap items-center gap-2 shrink-0 max-w-full">{actions}</div> : null}
       </div>
@@ -1053,7 +1060,7 @@ export function SectionTitle({ eyebrow, title, sub, right, className }) {
  * and the hint is printed from `sm` up, where a two-column phone grid leaves too
  * little room for it.
  */
-export function Stat({ label, value, sub, hint, title, tone = 'brand', trend, icon: Icon, className, to, onClick }) {
+export function Stat({ label, value, sub, subTone, hint, title, tone = 'brand', trend, icon: Icon, className, to, onClick }) {
   const up = typeof trend === 'number' && trend > 0
   const down = typeof trend === 'number' && trend < 0
   /* A figure that can be clicked through to the page that proves it is worth more
@@ -1065,38 +1072,33 @@ export function Stat({ label, value, sub, hint, title, tone = 'brand', trend, ic
     <Tag
       data-tone={tone}
       title={title || [sub, hint].filter(Boolean).join(' · ') || undefined}
-      className={cx('card p-3.5 flex flex-col gap-1.5 min-w-0', (to || onClick) && 'card-raise', className)}
+      className={cx('card p-4 flex flex-col gap-3 min-w-0', (to || onClick) && 'card-raise', className)}
       {...nav}
     >
       <div className="flex items-start justify-between gap-2 min-w-0">
         <p className="field-label mb-0 min-w-0 flex-1">{label}</p>
-        {Icon ? (
-          <span className="avatar avatar-sm hidden sm:grid" data-tone={tone} aria-hidden>
-            <Icon size={15} />
+        {Icon ? <Icon size={15} className="t3 shrink-0" aria-hidden /> : null}
+      </div>
+      <div className="flex items-end justify-between gap-2 min-w-0">
+        <p className="num text-2xl font-extrabold t1 leading-none truncate" title={String(value)}>
+          {value}
+        </p>
+        {typeof trend === 'number' ? (
+          <span
+            className={cx('pill shrink-0', up ? 'pill-success' : down ? 'pill-danger' : 'pill-neutral')}
+          >
+            {up ? '▲' : down ? '▼' : '■'} {Math.abs(trend)}%
+          </span>
+        ) : null}
+        {sub ? (
+          <span className={cx('meta truncate shrink-0 text-right', subTone && `pill pill-${subTone}`)} title={sub}>
+            {sub}
           </span>
         ) : null}
       </div>
-      <p className="num text-lg sm:text-xl font-extrabold t1 leading-none truncate" title={String(value)}>
-        {value}
-      </p>
-      {/* Two columns on a phone leaves roughly 170px per card; the supporting line
-          turns into a truncated fragment there, so it waits for a wider band. */}
-      <div className="hidden sm:flex flex-col gap-1 min-h-[18px]">
-        <div className="flex items-center gap-2 flex-wrap min-w-0">
-          {typeof trend === 'number' ? (
-            <span
-              className={cx('text-2xs font-bold', up && 'text-[color:var(--color-success-ink)]', down && 'text-[color:var(--color-danger-ink)]')}
-              data-tone={up ? 'success' : down ? 'danger' : 'neutral'}
-            >
-              {up ? '▲' : down ? '▼' : '■'} {Math.abs(trend)}%
-            </span>
-          ) : null}
-          {sub ? (
-            <span className="meta truncate" title={sub}>
-              {sub}
-            </span>
-          ) : null}
-        </div>
+      {/* The definition line: what the figure counts. Hidden on a phone where two
+          columns leave ~170px per card; the title attribute still carries it. */}
+      <div className="hidden sm:flex flex-col gap-1 min-h-[14px]">
         {hint ? (
           <span className="text-2xs t3 leading-snug" title={hint}>
             {hint}

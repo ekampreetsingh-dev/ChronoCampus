@@ -48,7 +48,7 @@ function NavList({ items, collapsed, role, onNavigate, badgeFor }) {
                   key={it.to}
                   to={it.to}
                   end={it.end}
-                  className={({ isActive }) => `nav-item ${isActive ? 'is-active' : ''} ${collapsed ? 'justify-center px-0' : ''}`}
+                  className={({ isActive }) => `nav-item ${isActive ? 'is-active' : ''} ${collapsed ? 'justify-center px-0 w-full' : ''}`}
                   /* In the drawer a tap has to close it even when it lands on the
                      page already open, which is the one case a route change cannot
                      cover. On the desktop rail there is nothing to close. */
@@ -64,7 +64,7 @@ function NavList({ items, collapsed, role, onNavigate, badgeFor }) {
               return (
                 <li key={it.to}>
                   {collapsed ? (
-                    <Tooltip content={it.label} side="right">
+                    <Tooltip content={it.label} side="right" className="flex w-full">
                       {link}
                     </Tooltip>
                   ) : (

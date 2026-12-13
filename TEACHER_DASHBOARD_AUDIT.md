@@ -281,12 +281,12 @@ The states now render as follows (each one rendered in a real DOM by §3b of the
 | `src/hooks/useSchool.jsx` | Role-scoped loading; `data` gained `substitutions` and `holidays`; a teacher no longer receives the student directory, codes, register, audit log, admins or sessions. |
 | `src/context/AppContext.jsx` | Holiday-aware `useChronoClock` (`firstSchoolDay`, roll-forward to the next school day, `jumpTo` pins and shows the clock); the provider loads and exposes `holidays`; `isWorkingDay` accounts for closures. |
 | `src/pages/TeacherPortal.jsx` | `TeacherLayout` computes one `plan`, one `week` and one `covers` list and shares them; overview, timetable, homework, substitutions and profile rewritten onto them; `clockChip`; `CoverCard`; note-drawer permissions; `pl()` plurals. |
-| `src/components/timetable/Board.jsx` | `LiveRail` driven by `dayPlan`; `PeriodCard` times a filled cell on its own class's schedule; up-next names the class; a closed day lists nothing. |
+| `src/components/timetable/Board.jsx` | `DayRows` — the reference's row-per-period day list, driven by `dayPlan` and the shared `SLOT_STATE_META` words; `PeriodCard` times a filled cell on its own class's schedule; a closed day lists nothing. |
 | `src/components/shell/NotificationPanel.jsx` | Timezone-stamped timestamps, `coverTag`, click-through navigation, per-item and bulk read with error reporting, delete, one shared feed (`onCountChange`), readable avatar labels. |
 | `src/components/shell/AppShell.jsx` | One notification feed for badge and panel; dead `enabled` expression removed; account-menu sign-out uses the context. |
 | `src/components/shell/CommandPalette.jsx` | Uses the shared `slotsForTeacher`; the duplicated matcher is gone. |
 | `src/components/ui/primitives.jsx` | `Stat` gained `hint` and `title`. |
-| `src/pages/Admin/AdminSection.jsx` | The master-timetable `LiveRail` is handed a real `dayPlan`, so holidays and weekly offs are honoured there too — no other admin behaviour changed. |
+| `src/pages/Admin/AdminSection.jsx` | The master-timetable `DayRows` is handed a real `dayPlan`, so holidays and weekly offs are honoured there too — no other admin behaviour changed. |
 | `src/pages/Admin/SubstituteTab.jsx` | Passes the recorded absence `reason` to `applySubstitution` so it reaches the teacher's cover card. |
 | `scripts/teacher-render.mjs` | **New.** 243-check render harness for the teacher portal (`DUMP=1` prints every page as the signed-in teacher reads it). |
 | `README.md` | Documents the clock service, the teacher arithmetic and the new harness. |

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { BellOff, BookOpenText, CalendarClock, CheckCheck, Megaphone, Trash2, Users } from 'lucide-react'
-import { Button, Card, CardHead, Chip, EmptyState, IconButton, Tabs } from '../components/ui/primitives'
+import { Button, Card, CardHead, Chip, EmptyState, IconButton, PageHeader, Tabs } from '../components/ui/primitives'
 import { coverTag, useNotifications } from '../components/shell/NotificationPanel'
 import { useApp } from '../context/AppContext'
 import { db } from '../lib/supabase'
@@ -60,24 +60,24 @@ export default function NotificationsPage({ role }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="display text-lg sm:text-xl font-extrabold t1 leading-tight">{title}</h1>
-          <p className="text-sm t3 mt-1" title={`Every time below is read in ${tz}`}>
-            {items.length} addressed to you · {unread} unread · newest first · Times in {zoneLabel(tz)}
-          </p>
-        </div>
-        <Button
-          variant="primary"
-          size="sm"
-          icon={CheckCheck}
-          onClick={markAllRead}
-          disabled={!unread || busy}
-          title={unread ? `Mark your ${unread} unread notice${unread === 1 ? '' : 's'} as read — notices addressed to other people are left alone` : 'Nothing unread'}
-        >
-          Mark all as read
-        </Button>
-      </div>
+      <PageHeader
+        eyebrow={`${unread} unread`}
+        title={title}
+        sub={`${items.length} addressed to you · newest first · Times in ${zoneLabel(tz)}`}
+        subTitle={`Every time below is read in ${tz}`}
+        actions={
+          <Button
+            variant="primary"
+            size="sm"
+            icon={CheckCheck}
+            onClick={markAllRead}
+            disabled={!unread || busy}
+            title={unread ? `Mark your ${unread} unread notice${unread === 1 ? '' : 's'} as read — notices addressed to other people are left alone` : 'Nothing unread'}
+          >
+            Mark all as read
+          </Button>
+        }
+      />
 
       <Card>
         <CardHead

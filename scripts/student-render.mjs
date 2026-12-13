@@ -647,6 +647,45 @@ section('2 · The live period, its progress and one clock for the whole dashboar
   check('the hero shows the class it is reading', facts.name === CLASS_A && (has(container, CLASS_A) || has(container, 'Grade 11')))
 }
 
+/* ------------------------------------- 2b. today's rows on the dashboard --- */
+
+section("2b · Today's timetable on the dashboard, row by row")
+{
+  const e = await expected()
+  const { day } = e
+  const card = cardByTitle(container, "Today's timetable")
+  check('the dashboard lists today period by period', Boolean(card), text(container).slice(0, 120))
+  const rows = [...(card?.querySelectorAll('li.day-row') || [])]
+  /* A row's own text plus every tooltip it carries: the room is shortened on the
+     row and spelled out in its title, and both are part of what it says. */
+  const says = (el) => [text(el), ...[...el.querySelectorAll('[title]')].map((n) => n.getAttribute('title') || '')].join(' ')
+  check(`one row per published period of today (${rows.length} = ${day.scheduled})`, rows.length === day.scheduled, `${rows.length} rows`)
+  check('the rows run in bell order', (() => {
+    const mins = rows.map((r) => {
+      const m = text(r).match(/(\d{2}):(\d{2})–/)
+      return m ? Number(m[1]) * 60 + Number(m[2]) : null
+    })
+    return mins.every((m) => m !== null) && mins.every((m, i) => i === 0 || m >= mins[i - 1])
+  })(), rows.map(text).join(' | ').slice(0, 140))
+  check('every row names its subject, its teacher and its room', day.rows.every((r) => rows.some((x) => {
+    const s = says(x)
+    return s.includes(r.subject) && s.includes(r.teacher) && s.includes(r.room || 'no room assigned')
+  })), day.rows.map((r) => `${r.subject}/${r.room}`).join(', '))
+  check('every row prints the duration its own bell gives it', rows.every((r) => /\d+ ?min|\d+ ?h/.test(text(r))), text(rows[0]))
+  const labels = rows.map(text)
+  check(`the ${day.completed.length} ended period(s) read Completed`, labels.filter((l) => l.includes('Completed')).length === day.completed.length, `${labels.filter((l) => l.includes('Completed')).length} marked`)
+  check(`the ${day.liveCount} running period reads Live Now`, labels.filter((l) => l.includes('Live Now')).length === day.liveCount, `${labels.filter((l) => l.includes('Live Now')).length} marked`)
+  check(`the ${day.upcoming.length} later period(s) read Upcoming`, labels.filter((l) => l.includes('Upcoming')).length === day.upcoming.length, `${labels.filter((l) => l.includes('Upcoming')).length} marked`)
+  check('the three states add up to the day', day.completed.length + day.liveCount + day.upcoming.length === day.scheduled)
+  check('the running row wears the live edge and the ended ones dim', (card?.querySelectorAll('li.day-row.is-live').length || 0) === day.liveCount && (card?.querySelectorAll('li.day-row.is-done').length || 0) === day.completed.length, `${card?.querySelectorAll('li.day-row.is-live').length || 0} live, ${card?.querySelectorAll('li.day-row.is-done').length || 0} done`)
+  check('the card head counts the same three states it lists', has(card, `${day.completed.length} completed · ${day.liveCount} running · ${day.upcoming.length} to come`), text(card)?.slice(0, 160))
+  check('a period the office cancelled stays listed, and says so', day.cancelled.length === 0 || labels.filter((l) => l.includes('Cancelled')).length === day.cancelled.length, `${day.cancelled.length} cancelled`)
+  /* The board belongs to the office: this card may look at the timetable and
+     nothing else. A student who could edit it from here would not be a student. */
+  check('the card offers no control that edits the board', [...(card?.querySelectorAll('button') || [])].length === 0 && [...(card?.querySelectorAll('a') || [])].every((a) => a.getAttribute('href') === '/student/timetable'), [...(card?.querySelectorAll('button, a') || [])].map((a) => a.getAttribute('href') || text(a)).join(','))
+  check('the strip above the rows names the running period as the clock does', Boolean(day.live) === has(card, `Live now · ${day.live?.periodLabel || '—'}`), text(card?.querySelector('.card-flat'))?.slice(0, 120))
+}
+
 /* ------------------------------------------------- 3. today's timetable ---- */
 
 section('3 · Today’s timetable: the board, its times and the period drawer')

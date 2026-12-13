@@ -23,7 +23,7 @@ import {
 } from 'lucide-react'
 import AppShell from '../components/shell/AppShell'
 import ClassCodeModal from '../components/ClassCodeModal'
-import { TimetableBoard } from '../components/timetable/Board'
+import { DayRows, TimetableBoard } from '../components/timetable/Board'
 import { useNotifications } from '../components/shell/NotificationPanel'
 import { useApp } from '../context/AppContext'
 import { useSchool } from '../hooks/useSchool'
@@ -483,10 +483,11 @@ export function StudentOverview() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        eyebrow={`${facts.name || 'Class not verified'}${facts.grade ? ` · Grade ${facts.grade}${facts.stream ? ` ${facts.stream}` : ''}` : ''} · read only`}
-        title={`This week, ${firstName(profile?.full_name) || 'there'}`}
-        sub="Your class board, set by the office. Every figure below says what it counts, and each one opens the page that proves it."
-        breadcrumbs={[{ label: 'Student' }, { label: 'Overview' }]}
+        eyebrow={`${facts.name || 'Class not verified'} · read only`}
+        title={`Welcome back, ${firstName(profile?.full_name) || 'there'}`}
+        sub={`${plan.dayName} ${formatKey(plan.dateKey)} · ${
+          next?.start ? `Next up: ${next.label || next.row?.subject || 'class'} in ${next.room || next.row?.room || 'room'} at ${next.start}` : summary.headline
+        }`}
         actions={
           <Chip tone={chip.tone} icon={chip.icon} dot title={`${clockLine}. ${summary.detail}`}>
             {chip.text}
@@ -604,6 +605,29 @@ export function StudentOverview() {
               tone="warning"
             />
           </div>
+
+          {/* Today, period by period: the same rows the office published, with
+              the clock's verdict on each one. Read-only, like everything else a
+              student sees of the board. */}
+          {day.rows.length ? (
+            <DayRows
+              rows={day.rows}
+              plan={plan}
+              title={`Today's timetable · ${plan.dayName} ${formatKey(plan.dateKey)}`}
+              sub={`${day.scheduled} period${pl(day.scheduled)} published for ${facts.name || 'your class'} · ${
+                day.completed.length
+              } completed · ${day.liveCount} running · ${day.upcoming.length} to come${
+                day.cancelled.length ? ` · ${day.cancelled.length} cancelled by the office` : ''
+              }`}
+              right={
+                <Chip tone={chip.tone} icon={chip.icon} title={`${clockLine}. ${summary.detail}`}>
+                  {chip.text}
+                </Chip>
+              }
+              action="Open timetable"
+              actionTo="/student/timetable"
+            />
+          ) : null}
 
           <div className="grid lg:grid-cols-[1.15fr_1fr] gap-4 items-start">
             <Card>

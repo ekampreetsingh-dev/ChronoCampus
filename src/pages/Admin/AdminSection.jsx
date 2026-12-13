@@ -64,7 +64,7 @@ import {
   zoneLabel,
 } from '../../lib/schoolTime'
 import { AreaLine, BarChart, ChartCard, DonutChart, ProgressBar } from '../../components/ui/charts'
-import TimetableBoard, { BoardLegend, LiveRail } from '../../components/timetable/Board'
+import TimetableBoard, { BoardLegend, DayRows } from '../../components/timetable/Board'
 import SlotEditor from '../../components/SlotEditor'
 import BoardTools from '../../components/BoardTools'
 import {
@@ -91,6 +91,7 @@ import AnalyticsTab from './AnalyticsTab'
 import { CodesPage, DirectoryPage, SectionsPage, SessionsPage } from './Records'
 import BellSchedulesPage from './Schedules'
 import { firstName } from '../../lib/names'
+import { greetingWord } from '../../lib/greeting'
 import { NoticeBoardSheet, PrintLayer } from '../../components/NoticeBoardSheet'
 
 /* ------------------------------------------------------ thin record pages -- */
@@ -350,9 +351,11 @@ export function AdminOverview() {
   return (
     <div className="flex flex-col gap-3 min-w-0">
       <PageHeader
-        eyebrow={`${activeSession?.name || 'No active session'} · ${dayName} ${formatKey(todayKey)}${simulating ? ' · simulated clock' : ''}`}
-        title={`Good ${greeting(now)}, ${firstName(profile?.full_name) || 'Principal'}`}
-        sub="Everything the school needs decided today, gathered from the live board, the attendance register, the directory and the audit log. Each figure names the records it was counted from."
+        eyebrow={activeSession?.name || 'No active session'}
+        title={`Welcome back, ${firstName(profile?.full_name) || 'Principal'}`}
+        sub={`${dayName} ${formatKey(todayKey)} · ${
+          alerts.length ? `${alerts.length} alert${alerts.length === 1 ? '' : 's'} pending` : 'nothing needs deciding'
+        }${simulating ? ' · simulated clock' : ''}`}
         actions={
           <>
             <Chip tone={conflicts.length ? 'danger' : 'success'} icon={conflicts.length ? AlertTriangle : CheckCircle2}>
@@ -1136,7 +1139,13 @@ export function AdminTimetable() {
           </div>
 
           {mode === 'class' && activeValue ? (
-            <LiveRail slots={filtered} now={now} periods={boardPeriods} plan={railPlan} holidays={holidays} compact />
+            <DayRows
+              slots={filtered}
+              plan={railPlan}
+              title={`Today in ${activeValue}`}
+              emptyTitle={`Nothing published for ${activeValue} today`}
+              emptyHint={railPlan?.holiday?.title ? `${railPlan.dayName} ${formatKey(railPlan.dateKey)} is a school holiday — ${railPlan.holiday.title}.` : 'Pick another class, or assign a period on the board below.'}
+            />
           ) : null}
 
           <div className="min-w-0">
@@ -1425,11 +1434,3 @@ export function AdminSettings() {
 
 /* --------------------------------------------------------------------- bits -- */
 
-/* The greeting follows the school's clock: a principal in another zone opening
-   the dashboard at their own midnight should not be told it is morning. */
-const greeting = (now = new Date()) => {
-  const h = (now instanceof Date ? now : new Date()).getHours()
-  if (h < 12) return 'morning'
-  if (h < 17) return 'afternoon'
-  return 'evening'
-}

@@ -620,23 +620,25 @@ for (const who of ROLES) {
       const loose = [...page.querySelectorAll('*')].filter((el) => tokens(el).some((t) => LOOSE.includes(t)))
       check(`${where}: no card is padded or gapped wider than the rhythm`, loose.length === 0, loose.slice(0, 3).map((el) => `${el.tagName}.${tokens(el).filter((t) => LOOSE.includes(t)).join('.')}`).join(' | '))
 
-      /* Headings: one step for a page title, one for a card, one for a figure. */
+      /* Headings: the reference sets one loud display line per page, quiet card
+         titles, and one headline figure per statistic. Each step is pinned to its
+         own size so none of them can drift into another. */
       const h1 = page.querySelector('h1')
       if (h1) {
-        check(`${where}: the page title is not oversized`, hasAll(h1, 'text-lg', 'sm:text-xl') && !tokens(h1).some((t) => /^text-(2xl|3xl|\[3)/.test(t)), h1.className)
+        check(`${where}: the page title is the reference's display line`, hasAll(h1, 'display', 'text-xl', 'font-extrabold', 't1') && !tokens(h1).some((t) => /^text-(2xl|3xl|\[3)/.test(t)), h1.className)
       }
       for (const h2 of [...page.querySelectorAll('h2')].slice(0, 4)) {
         check(`${where}: a card title stays at text-lg or below`, !tokens(h2).some((t) => /^text-(2xl|3xl)/.test(t)) || hasAll(h2, 'text-xl', 'sm:text-2xl'), h2.className)
       }
-      /* `Stat` puts its figure in a `.num` that is a direct child of the card,
-         which is what separates it from the small figures other cards carry. */
-      const stats = [...page.querySelectorAll('.card')].filter((c) => c.querySelector(':scope > .num'))
+      /* `Stat` reads label + icon on its top row and the figure on the bottom one,
+         so the figure is a grandchild of the card rather than its child. */
+      const stats = [...page.querySelectorAll('.card')].filter((c) => hasAll(c, 'p-4', 'gap-3') && c.querySelector('.field-label') && c.querySelector('.num'))
       for (const stat of stats.slice(0, 5)) {
-        check(`${where}: a statistic card is compact`, hasAll(stat, 'p-3.5', 'gap-1.5'), tokens(stat).filter((t) => /^(p|gap)-/.test(t)).join(' '))
-        const value = stat.querySelector(':scope > .num')
-        check(`${where}: a statistic’s figure is not a headline`, hasAll(value, 'text-lg', 'sm:text-xl'), value.className)
+        check(`${where}: a statistic card uses the reference's roomier panel`, hasAll(stat, 'p-4', 'gap-3'), tokens(stat).filter((t) => /^(p|gap)-/.test(t)).join(' '))
+        const value = stat.querySelector('.num')
+        check(`${where}: a statistic’s figure is set as the headline step`, hasAll(value, 'num', 'text-2xl', 'font-extrabold') && !tokens(value).some((t) => /^text-(3xl|4xl|\[3)/.test(t)), value.className)
       }
-      check(`${where}: no figure on the page is set as a headline`, ![...page.querySelectorAll('.num')].some((n) => tokens(n).some((t) => /^text-(2xl|3xl|4xl|\[3)/.test(t))), [...page.querySelectorAll('.num')].map((n) => tokens(n).find((t) => /^text-/.test(t))).filter((t) => /2xl|3xl/.test(t)).join(' '))
+      check(`${where}: no figure anywhere on the page outruns the headline step`, ![...page.querySelectorAll('.num')].some((n) => tokens(n).some((t) => /^text-(3xl|4xl|\[3)/.test(t))), [...page.querySelectorAll('.num')].map((n) => tokens(n).find((t) => /^text-/.test(t))).filter((t) => /3xl|4xl/.test(t)).join(' '))
       /* A card header is the padded row that carries the card's own h3. */
       for (const head of [...page.querySelectorAll('.card > div')].filter((d) => d.querySelector(':scope h3') && tokens(d).some((t) => /^pt-\d/.test(t))).slice(0, 3)) {
         check(`${where}: a card header keeps the card’s own gutter`, tokens(head).includes('px-4') && !tokens(head).some((t) => /^p[xytblr]?-[56]$/.test(t)) && !tokens(head).some((t) => /^pb-(4|5|6)$/.test(t)), head.className)

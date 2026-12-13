@@ -4,15 +4,14 @@ import {
   BookOpenText,
   CalendarDays as CalendarIcon,
   Clock,
-  MapPin,
   Plus,
   Sun,
 } from 'lucide-react'
 import { DAYS, interludesFor, PERIODS, toMinutes } from '../../lib/bellSchedule'
-import { DAY_STATE, SLOT_STATE, dayPlan, durationLabel, periodName, slotWindow, sortChronologically } from '../../lib/schoolClock'
+import { DAY_STATE, SLOT_STATE, SLOT_STATE_META, dayPlan, durationLabel, periodName, slotWindow, sortChronologically } from '../../lib/schoolClock'
 import { formatKey } from '../../lib/schoolTime'
 import { roomShort, subjectShort, subjectTone } from '../../lib/subjects'
-import { Chip, EmptyState, Segmented } from '../ui/primitives'
+import { CardHead, Chip, EmptyState, Segmented, cx } from '../ui/primitives'
 
 /**
  * The weekly board. One engine, three readings — by class, by teacher, by room —
@@ -273,7 +272,6 @@ export function TimetableBoard({
   )
 }
 
-const showSection = (s) => s.class_section && String(s.class_section).length <= 24
 
 /**
  * Live Now / Up Next, shared by the teacher and student overviews.
@@ -286,86 +284,195 @@ const showSection = (s) => s.class_section && String(s.class_section).length <= 
  * plan (`lib/schoolClock`), whose states are mutually exclusive, and every time
  * is the one on *this* row's own bell schedule.
  */
-export function LiveRail({ slots = [], now, periods, rows, plan, holidays = [], days = DAYS, compact }) {
-  const bells = plan ? plan.rows : rows?.length ? rows : periods?.length ? periods : PERIODS
-  const day = plan || dayPlan({ now, rows: bells, days, holidays })
-  /* A holiday or a weekly off still has a weekday, and the board still holds
-     rows for it — but nothing runs, so "3 periods today" would be a promise the
-     calendar has already withdrawn. On a closed day the rail lists nothing. */
-  const mine = day.runs ? sortChronologically((slots || []).filter((s) => s.day === day.dayName), { at: day.dateKey }) : []
-  const live = mine.find((s) => slotStateOf(s, day) === SLOT_STATE.LIVE) || null
-  const upcoming = mine.filter((s) => slotStateOf(s, day) === SLOT_STATE.UPCOMING).slice(0, compact ? 2 : 4)
-  const summary = planSummaryOf(day, mine)
+/* A period the office withdrew keeps its own word: it is not "completed", and
+   calling it "upcoming" would send someone to a room where nothing happens. */
+const CANCELLED_STATE = { label: 'Cancelled', pill: 'pill-danger', mod: 'is-cancelled' }
+
+/**
+ * Today's timetable, drawn the way the reference draws it: one row per period,
+ * each with its own time gutter and the state the school clock gives it.
+ *
+ * A cancelled period stays in the list. A row that disappears is a row nobody
+ * can tell was withdrawn, and the office withdrawing a period is exactly the
+ * kind of change a reader has to be able to see.
+ *
+ * `rows` takes an already-shaped day — the student board builds its own rows,
+ * complete with cover and cancellation records. Without it the list is derived
+ * from raw slots against `plan`, which is what a teacher or an administrator
+ * has to hand.
+ */
+export function DayRows({
+  slots = [],
+  rows,
+  plan,
+  title = "Today's timetable",
+  sub,
+  showClass = false,
+  /* A teacher reading their own day does not need their own name on every row;
+     a student or an administrator does need to know who holds the period. */
+  showTeacher = true,
+  right,
+  action,
+  actionTo,
+  emptyTitle,
+  emptyHint,
+}) {
+  const day = plan
+  const list = useMemo(() => {
+    if (Array.isArray(rows)) return rows
+    /* A closed day lists nothing: a holiday or a weekly off still has a weekday,
+       and the board still holds rows for it, but nothing runs. */
+    if (!plan?.runs) return []
+    return sortChronologically((slots || []).filter((s) => s.day === plan.dayName), { at: plan.dateKey }).map((s) => {
+      const w = slotWindow(s)
+      return {
+        id: s.id,
+        slot: s,
+        periodLabel: w.label,
+        time: w.time,
+        durationMinutes: w.durationMinutes,
+        subject: s.subject || '',
+        /* A teacher's own day list arrives pre-marked with `isCover`; a raw
+           board row carries `is_substitution`. Both mean the same thing, and in
+           both cases the name worth printing is the colleague being covered for. */
+        teacher: s.is_substitution || s.isCover
+          ? `covering for ${s.absent_teacher_name || s.teacher_name || 'a colleague'}`
+          : s.teacher_name || '',
+        room: s.room || '',
+        classSection: s.class_section || '',
+        covered: Boolean(s.is_substitution || s.isCover),
+        cancelled: Boolean(s.is_cancelled),
+        state: slotStateOf(s, plan),
+      }
+    })
+  }, [rows, slots, plan])
+
+  /* One honest sentence about the day, in the card's own head: what the clock
+     says right now, and what that costs or leaves. A bell can be running
+     school-wide while this reader has nothing in it, and that is a free period —
+     never a class they do not have. */
+  const liveRow = list.find((r) => !r.cancelled && r.state === SLOT_STATE.LIVE) || null
+  const status = !day
+    ? null
+    : liveRow
+      ? {
+          tone: 'brand',
+          headline: `Live now${day.current ? ` · ${periodName(day.current)}` : ''}`,
+          detail: `${liveRow.subject}${showClass && liveRow.classSection ? ` · ${liveRow.classSection}` : ''} · ${durationLabel(day.minutesLeft)} left`,
+        }
+      : day.state === DAY_STATE.IN_PROGRESS
+        ? {
+            tone: 'neutral',
+            headline: 'Live now · free period',
+            detail: `A bell is running school-wide${day.current ? ` (${periodName(day.current)})` : ''}, and nothing of yours is scheduled inside it.`,
+          }
+        : { tone: 'neutral', ...planSummaryOf(day, list.map((r) => r.slot || r)) }
+
+  const held = list.filter((r) => !r.cancelled)
+  const done = held.filter((r) => r.state === SLOT_STATE.COMPLETED).length
+  const live = held.find((r) => r.state === SLOT_STATE.LIVE) || null
+  const toCome = held.filter((r) => r.state === SLOT_STATE.UPCOMING).length
+  const cancelled = list.length - held.length
+  const line = sub || `${list.length} period${list.length === 1 ? '' : 's'} published${
+    plan?.dayName ? ` for ${plan.dayName}${plan.dateKey ? ` ${formatKey(plan.dateKey)}` : ''}` : ''
+  } · ${done} completed · ${live ? '1 running' : 'nothing running'} · ${toCome} to come${
+    cancelled ? ` · ${cancelled} cancelled by the office` : ''
+  }`
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <div data-tone={live ? subjectTone(live.subject) : undefined} className="card p-4 flex flex-col gap-1.5 min-w-0">
-        <span className="eyebrow" style={live ? { color: 'var(--tone-ink)' } : undefined}>
-          {day.state === DAY_STATE.IN_PROGRESS && !live ? 'Live now · free period' : 'Live now'}
-          {day.current ? ` · ${periodName(day.current)}` : ''}
-        </span>
-
-        {live ? (
-          <>
-            <p className="display text-lg font-extrabold t1 truncate" title={live.subject}>
-              {live.subject}
-            </p>
-            <p className="text-sm t2 truncate">
-              {live.is_substitution ? `${live.substitute_teacher_name} for ${live.teacher_name}` : live.teacher_name}
-            </p>
-            <div className="flex items-center gap-2 flex-wrap mt-1">
-              <Chip tone="neutral" title={`${slotWindow(live).time} · ${durationLabel(slotWindow(live).durationMinutes)}`}>
-                {slotWindow(live).time}
-              </Chip>
-              {day.minutesLeft ? <Chip tone="brand">{durationLabel(day.minutesLeft)} left</Chip> : null}
-              {live.room ? (
-                <Chip tone="info">
-                  <MapPin size={12} aria-hidden /> {roomShort(live.room)}
-                </Chip>
-              ) : null}
-              {showSection(live) ? <Chip tone="brand">{live.class_section}</Chip> : null}
-            </div>
-          </>
-        ) : (
-          <>
-            <p className="display text-lg font-bold t2">{summary.headline}</p>
-            <p className="text-sm t3">{summary.detail}</p>
-          </>
-        )}
-      </div>
-
-      <div className="card p-4 min-w-0">
-        <span className="eyebrow mb-2 block">
-          Up next{mine.length ? ` · ${upcoming.length} still to come of ${mine.length} today` : day.runs ? '' : ` · nothing runs on ${day.dayName}`}
-        </span>
-        {upcoming.length === 0 ? (
-          <p className="text-sm t3">{summary.next}</p>
-        ) : (
-          <ol className="list-none m-0 p-0 space-y-2">
-            {upcoming.map((s) => {
-              const w = slotWindow(s)
-              return (
-                <li key={s.id} className="flex items-center gap-2.5 min-w-0">
-                  <span className="num text-2xs t3 w-[46px] shrink-0" title={`${w.label} · ${w.time} · ${durationLabel(w.durationMinutes)}`}>
-                    {w.start}
-                  </span>
-                  <span className="dot shrink-0" data-tone={subjectTone(s.subject)} />
-                  <span className="text-sm font-semibold t1 truncate" title={s.subject}>
-                    {s.subject}
-                  </span>
-                  {s.is_substitution ? <ArrowRightLeft size={12} className="shrink-0 text-[color:var(--color-accent-ink)]" aria-label="you are covering this period" /> : null}
-                  {/* The class is what the reader is walking to; the room is the
-                      detail, and it is in the title either way. */}
-                  <span className="meta truncate shrink-0">{s.class_section}</span>
-                  <span className="meta truncate ml-auto shrink-0 hidden sm:inline" title={roomShort(s.room) || 'No room assigned'}>
-                    {roomShort(s.room) || '—'}
-                  </span>
-                </li>
-              )
-            })}
-          </ol>
-        )}
-      </div>
+    <div className="card min-w-0">
+      <CardHead
+        title={title}
+        sub={line}
+        icon={CalendarIcon}
+        right={right}
+        action={action}
+        actionTo={actionTo}
+      />
+      {status ? (
+        <div className="px-4 pb-3">
+          <div className="card-flat px-3 py-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0" data-tone={status.tone}>
+            <span className="dot shrink-0" data-tone={status.tone} aria-hidden />
+            <span className="text-2xs font-bold t1 shrink-0">{status.headline}</span>
+            {status.detail ? (
+              <span className="text-2xs t3 min-w-0" title={status.detail}>
+                {status.detail}
+              </span>
+            ) : null}
+            {status.next ? (
+              <span className="text-2xs t3 min-w-0 ml-auto shrink-0">{status.next}</span>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+      {list.length ? (
+        <ul className="list-none m-0 p-0 px-4 pb-4 space-y-1.5">
+          {list.map((r) => {
+            const st = r.cancelled ? CANCELLED_STATE : SLOT_STATE_META[r.state] || SLOT_STATE_META[SLOT_STATE.UPCOMING]
+            const parts = (room) => [
+              r.periodLabel,
+              showClass && r.classSection ? r.classSection : '',
+              room,
+              showTeacher ? r.teacher || 'no teacher assigned' : '',
+            ]
+              .filter(Boolean)
+              .join(' · ')
+            /* The row shortens a room name so the line survives a narrow card;
+               the tooltip keeps the name the office actually wrote. */
+            const meta = parts(r.room ? `Room ${roomShort(r.room)}` : 'no room assigned')
+            const metaFull = parts(r.room ? `Room ${r.room}` : 'no room assigned')
+            return (
+              <li
+                key={r.id}
+                className={cx('day-row', st.mod)}
+                title={`${r.periodLabel} ${r.time} · ${r.subject} · ${metaFull}${
+                  r.cancelled ? ' · cancelled by the office' : r.state === SLOT_STATE.LIVE && plan?.minutesLeft ? ` · ${durationLabel(plan.minutesLeft)} left` : ''
+                }`}
+              >
+                {/* The gutter carries the whole window, not just the bell: two
+                    periods that start alike but run differently must not read
+                    alike. */}
+                <span className="shrink-0 w-[86px] pt-0.5">
+                  <span className="num text-2xs t2 block leading-tight">{r.time}</span>
+                  <span className="meta block leading-tight">{durationLabel(r.durationMinutes)}</span>
+                </span>
+                <span className="dot shrink-0 mt-1.5" data-tone={r.cancelled ? 'danger' : subjectTone(r.subject)} aria-hidden />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold t1 truncate" title={r.subject}>
+                    {r.subject}
+                  </p>
+                  <p className="text-2xs t3 truncate" title={metaFull}>
+                    {meta}
+                  </p>
+                </div>
+                {r.covered ? (
+                  <ArrowRightLeft
+                    size={13}
+                    className="text-[color:var(--color-accent-ink)] shrink-0 mt-1"
+                    aria-label="you are covering this period"
+                  />
+                ) : null}
+                {r.state === SLOT_STATE.LIVE && !r.cancelled && plan?.minutesLeft ? (
+                  <span className="pill pill-brand shrink-0 hidden sm:inline">{durationLabel(plan.minutesLeft)} left</span>
+                ) : null}
+                <span className={cx('pill shrink-0', st.pill)}>{st.label}</span>
+              </li>
+            )
+          })}
+        </ul>
+      ) : (
+        <div className="px-4 pb-4">
+          <EmptyState
+            icon={CalendarIcon}
+            title={emptyTitle || status?.headline || (day?.runs ? `Nothing published for ${day.dayName}` : `Nothing runs on ${day?.dayName || 'this day'}`)}
+            hint={
+              emptyHint ||
+              [status?.detail, status?.next].filter(Boolean).join(' ') ||
+              'The office has published no period for today.'
+            }
+          />
+        </div>
+      )}
     </div>
   )
 }
