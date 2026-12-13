@@ -787,6 +787,22 @@ section('7 · admin: a period can be moved across the board, and nothing is writ
       )
     }) || null
   check('the board names the class it is reading', Boolean(activeClass) && has(mainEl(), `Today in ${activeClass}`), activeClass || 'no class matched the board')
+
+  /* Six identical days make a grid, and a grid gives the eye nowhere to land. So
+     the column the school is on and the row it is sitting in are each washed in
+     the action colour — derived here from what the board itself marked, never
+     from an assumption about which day the harness froze on. */
+  const todayHead = board().querySelector('.day-head[data-today="true"]')
+  const todayShort = text(todayHead?.querySelector('.day-pill'))
+  const todayFull = DAYNAMES.find((d) => d.slice(0, 3) === todayShort) || ''
+  const todayCells = [...board().querySelectorAll('td.board-cell[data-today="true"]')]
+  check('one day of the week is marked as the one the school is on', Boolean(todayFull) && board().querySelectorAll('.day-head[data-today="true"]').length === 1, todayShort || 'no day marked')
+  check('that column is washed all the way down', todayCells.length === periods.length, `${todayCells.length} of ${periods.length} rows`)
+  check('and no other day borrowed the wash', todayCells.every((td) => (td.getAttribute('data-cell') || '').startsWith(`${todayFull}|`)) && board().querySelectorAll('td.board-cell[data-today]').length === todayCells.length)
+  const liveRow = board().querySelector('tbody tr[data-now="true"]')
+  check('the row the school is sitting in is marked exactly once', board().querySelectorAll('tbody tr[data-now="true"]').length === 1 && Boolean(liveRow?.querySelector('.time-rail[data-now="true"]')), `${board().querySelectorAll('tbody tr[data-now="true"]').length} rows`)
+  check('and the gutter says so in words, not only in colour', has(liveRow?.querySelector('.time-rail'), '(Now)'))
+  check('both washes belong to the stylesheet, not to an inline style on a cell', /\.board-cell\[data-today='true'\]/.test(cssText) && /tr\[data-now='true'\] \.board-cell/.test(cssText) && ![...board().querySelectorAll('td.board-cell')].some((td) => /background/.test(td.getAttribute('style') || '')))
   check('the board is the whole week, one cell per day and period', cells().size === DAYNAMES.filter((d) => [...cells().keys()].some((k) => k.startsWith(`${d}|`))).length * periods.length, `${cells().size} cells, ${periods.length} periods`)
   check('every cell says which day and period it is, so a drop can be found', [...cells().keys()].every((k) => /^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\|\d+$/.test(k)), [...cells().keys()].slice(0, 3).join(', '))
   check('the board offers the drag where the drag works', has(mainEl(), 'Drag a period to another cell') && has(mainEl(), 'Nothing is written until the move is confirmed'))

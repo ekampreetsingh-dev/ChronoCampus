@@ -180,7 +180,14 @@ function DesktopBoard({ slots, byCell, rows, gaps, drag, ...cell }) {
             const next = rows[ri + 1]
             return (
               <Fragment key={p.n}>
-                <tr>
+                <tr
+                  /* The row the school is in right now. Marked on the row rather
+                     than painted per cell, so the whole line lights and the gutter
+                     is not the only place that says so. A comment in JSX children
+                     position is not a comment — it is a text node in a tbody, and
+                     only the console-noise gate would ever have told us. */
+                  data-now={cell.livePeriod === p.n ? 'true' : undefined}
+                >
                   <th scope="row" className="p-0">
                     <div className="time-rail h-full flex flex-col items-end justify-center gap-0.5 py-1" data-now={cell.livePeriod === p.n ? 'true' : undefined}>
                       <span className="inline-flex items-center gap-1.5">
@@ -206,6 +213,9 @@ function DesktopBoard({ slots, byCell, rows, gaps, drag, ...cell }) {
                         key={`${d}-${p.n}`}
                         className="board-cell"
                         data-cell={`${d}|${p.n}`}
+                        /* Today's column, so a week drawn as a grid still has a
+                           place the reader's eye goes first. */
+                        data-today={cell.liveDay === d ? 'true' : undefined}
                         data-drop={state}
                         data-origin={drag?.from?.day === d && drag?.from?.period === p.n ? 'true' : undefined}
                         title={over && !drag.verdict?.ok ? drag.verdict?.reason : undefined}
