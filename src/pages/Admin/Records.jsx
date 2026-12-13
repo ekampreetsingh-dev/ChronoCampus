@@ -448,6 +448,7 @@ export function DirectoryPage({ kind }) {
       <div className="grid lg:grid-cols-[minmax(0,1fr)_380px] gap-3 items-start">
         <div className="min-w-0">
           <SectionTitle
+            className="mb-3"
             title="Directory records"
             sub="Deactivating keeps the person's academic history intact — it only closes the door. Deleting is permanent and is refused where it would cost the school a record."
             right={<Chip tone="neutral">{plural(rows.length, 'row', 'rows')}</Chip>}
@@ -1036,6 +1037,7 @@ export function SectionsPage() {
               return (
                 <section key={g}>
                   <SectionTitle
+                    className="mb-3"
                     title={isPrePrimary(g) ? g : `Class ${g}`}
                     sub={`Sections ${rows.map((s) => s.section).join(', ')}${streams.length ? ` · ${streams.join(' / ')}` : ''} · ${
                       bellFacts(rows[0].name).label
@@ -1786,6 +1788,7 @@ export function CodesPage() {
       ) : null}
 
       <SectionTitle
+        className="mb-3"
         title="Issued codes"
         sub="The hint is all that is stored — the plaintext was shown once, at generation."
         right={<Chip tone="neutral">{plural(codes.length, 'code', 'codes')}</Chip>}

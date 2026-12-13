@@ -551,7 +551,7 @@ export default function AnalyticsTab({
   ]
 
   return (
-    <>
+    <div className="flex flex-col gap-4 min-w-0">
       <SectionTitle
         eyebrow={`${classSections.length} active sections · ${teachers.length} staff · ${rooms.length} rooms`}
         title="Workload & utilisation"
@@ -568,7 +568,7 @@ export default function AnalyticsTab({
         }
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 mb-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Stat
           label="Periods scheduled"
           value={slots.length}
@@ -598,7 +598,7 @@ export default function AnalyticsTab({
         />
       </div>
 
-      <div className="grid lg:grid-cols-3 gap-3 items-start mb-3">
+      <div className="grid lg:grid-cols-3 gap-3 items-start">
         <Card className="p-4">
           <CardHead icon={Building2} title="Coverage vs capacity" sub="Each class measured against its own bell schedule." className="px-0 pt-0 pb-2" />
           <div className="grid gap-3">
@@ -643,7 +643,7 @@ export default function AnalyticsTab({
         weekSlots={WEEK_SLOTS}
       />
 
-      <Reveal className="grid lg:grid-cols-[1.1fr_1fr] gap-3 items-start mt-3">
+      <Reveal className="grid lg:grid-cols-[1.1fr_1fr] gap-3 items-start">
         <ChartCard title="Subject demand" sub="periods on the board against the staff who can teach them">
           <HBarList
             data={subjectRows.slice(0, 12).map((s) => ({
@@ -682,7 +682,7 @@ export default function AnalyticsTab({
       {/* The workload table and the teacher it explains, side by side: a figure in a
           row is a claim, and the pane beside it is the evidence. On a phone the pane
           follows the table rather than squeezing beside it. */}
-      <div className="mt-3 grid xl:grid-cols-[minmax(0,1.7fr)_minmax(310px,0.85fr)] gap-3 items-start">
+      <div className="grid xl:grid-cols-[minmax(0,1.7fr)_minmax(310px,0.85fr)] gap-3 items-start">
         <div className="min-w-0">
           <DataTable
             columns={teacherColumns}
@@ -812,7 +812,7 @@ export default function AnalyticsTab({
         </div>
       </div>
 
-      <div className="mt-3">
+      <div>
         <DataTable
           columns={roomColumns}
           rows={roomRows}
@@ -831,7 +831,7 @@ export default function AnalyticsTab({
       </div>
 
       {clashes.length ? (
-        <Alert className="mt-3" tone="danger" title={`${clashes.length} double booking${clashes.length === 1 ? '' : 's'} inherited by the board`} icon={ShieldAlert}>
+        <Alert tone="danger" title={`${clashes.length} double booking${clashes.length === 1 ? '' : 's'} inherited by the board`} icon={ShieldAlert}>
           <ul className="grid list-none m-0 p-0 gap-1 sm:grid-cols-2 lg:grid-cols-3 mt-1">
             {clashes.slice(0, 9).map((c, i) => (
               <li key={`${c.kind}-${c.day}-${c.period}-${i}`} className="flex items-start gap-2 text-xs min-w-0">
@@ -847,7 +847,7 @@ export default function AnalyticsTab({
         </Alert>
       ) : null}
 
-      <Card className="p-4 mt-3">
+      <Card className="p-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
             <p className="eyebrow mb-1">Notice-board print</p>
@@ -903,6 +903,6 @@ export default function AnalyticsTab({
       </Modal>
 
       <PrintLayer job={job} />
-    </>
+    </div>
   )
 }

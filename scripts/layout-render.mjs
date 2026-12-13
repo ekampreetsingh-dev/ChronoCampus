@@ -684,10 +684,18 @@ for (const who of ROLES) {
         check(`${where}: the palette closes again and the page is still underneath it`, !doc().querySelector('[role="dialog"]') && Boolean(page.querySelector('h1')), page.querySelector('h1')?.textContent?.slice(0, 40))
       }
 
-      /* A page root that stacks its own sections: the gap between them is the
-         single largest lever on how much of a dashboard fits on a screen. */
-      const gap = tokens(root).find((t) => /^gap-\d/.test(t))
-      check(`${where}: the page stacks at gap-4 or tighter`, !gap || ['gap-2', 'gap-2.5', 'gap-3', 'gap-3.5', 'gap-4'].includes(gap), gap || tokens(root).join(' '))
+      /* A page is one element that stacks its own sections, at the one rhythm the
+         app has: 16px between sections, 12px between the cards inside one.
+
+         This used to read "gap-4 or tighter" off `wrap.firstElementChild`, and on
+         the six admin pages that returned a bare fragment the first element child
+         was the PageHeader — whose own internal gap-3 then answered for the whole
+         page's rhythm. Eight pages passed a check that was measuring the wrong
+         element, and two of them had a page header sitting flush against a section
+         title with nothing between them. So the shape is asserted before the
+         number is: one root, and it is a stack rather than a heading. */
+      check(`${where}: the page is one element, not a fragment of siblings`, wrap?.children.length === 1, `${wrap?.children.length ?? 0} children of the transition wrapper`)
+      check(`${where}: that element is the stack the page's sections hang from`, Boolean(root) && root.tagName !== 'HEADER' && hasAll(root, 'flex', 'flex-col', 'gap-4'), `${root?.tagName}.${tokens(root).filter((t) => /^(flex|grid|gap)-/.test(t)).join('.')}`)
 
       const loose = [...page.querySelectorAll('*')].filter((el) => tokens(el).some((t) => LOOSE.includes(t)))
       check(`${where}: no card is padded or gapped wider than the rhythm`, loose.length === 0, loose.slice(0, 3).map((el) => `${el.tagName}.${tokens(el).filter((t) => LOOSE.includes(t)).join('.')}`).join(' | '))

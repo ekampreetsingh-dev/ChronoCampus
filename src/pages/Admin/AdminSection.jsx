@@ -362,7 +362,7 @@ export function AdminOverview() {
   }, [conflicts, today, weekly, register, unverified, noMentor, active, dayName])
 
   return (
-    <div className="flex flex-col gap-3 min-w-0">
+    <div className="flex flex-col gap-4 min-w-0">
       <PageHeader
         eyebrow={activeSession?.name || 'No active session'}
         title={`Welcome back, ${firstName(profile?.full_name) || 'Principal'}`}
@@ -1173,7 +1173,7 @@ export function AdminTimetable() {
   const filledPct = capacity ? Math.round((filtered.length / capacity) * 100) : 0
 
   return (
-    <div className="flex flex-col gap-3 min-w-0">
+    <div className="flex flex-col gap-4 min-w-0">
       <PageHeader
         eyebrow="Academic operations"
         title="Master timetable"
@@ -1354,21 +1354,21 @@ export function AdminTimetable() {
 export function AdminSubstitutes() {
   const p = useTabProps()
   return (
-    <>
+    <div className="flex flex-col gap-4 min-w-0">
       <PageHeader
         eyebrow="Academic operations"
         title="Substitute manager"
         sub="Mark a teacher absent and their periods appear here with only the staff who are genuinely free at that bell — subject matches listed first."
       />
       <SubstituteTab {...p} />
-    </>
+    </div>
   )
 }
 
 export function AdminWorkload() {
   const p = useTabProps()
   return (
-    <>
+    <div className="flex flex-col gap-4 min-w-0">
       <PageHeader
         eyebrow="Academic operations"
         title="Workload analytics"
@@ -1376,7 +1376,7 @@ export function AdminWorkload() {
       />
       <Suspense
         fallback={
-          <div className="grid gap-3" aria-busy="true">
+          <div className="flex flex-col gap-4" aria-busy="true">
             <Skeleton className="h-[76px] rounded-[10px]" />
             <div className="grid lg:grid-cols-[1.15fr_1fr] gap-3 items-start">
               <Skeleton className="h-[280px] rounded-[12px]" />
@@ -1389,7 +1389,7 @@ export function AdminWorkload() {
       >
         <AnalyticsTab {...p} />
       </Suspense>
-    </>
+    </div>
   )
 }
 
@@ -1412,7 +1412,7 @@ export function AdminReports() {
   }
 
   return (
-    <div className="flex flex-col gap-3 min-w-0">
+    <div className="flex flex-col gap-4 min-w-0">
       <PageHeader
         eyebrow="Academic operations"
         title="Reports & printing"
@@ -1486,7 +1486,7 @@ export function AdminSettings() {
   const workingDays = form.working_days || DAYS
 
   return (
-    <div className="flex flex-col gap-3 min-w-0">
+    <div className="flex flex-col gap-4 min-w-0">
       <PageHeader
         eyebrow="Configuration"
         title="School settings"

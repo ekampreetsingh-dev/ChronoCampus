@@ -1142,9 +1142,17 @@ export function PageHeader({ eyebrow, title, sub, subTitle, actions, breadcrumbs
   )
 }
 
+/* A heading for the block under it.
+
+   It does not carry its own bottom margin. A margin inside a flex stack is added
+   to the stack's gap rather than replacing it, so a component that owns one can
+   never be a child of a stack without doubling the space — and the pages that
+   stack are the ones that need a rhythm they can rely on. Where the parent is not
+   a stack, the call site asks for `mb-3`, which is the same 12px this used to
+   ship with, only spelled where the spacing is actually decided. */
 export function SectionTitle({ eyebrow, title, sub, right, className }) {
   return (
-    <div className={cx('flex flex-wrap items-end gap-x-4 gap-y-2.5 mb-3', className)}>
+    <div className={cx('flex flex-wrap items-end gap-x-4 gap-y-2.5', className)}>
       <div className="min-w-0 flex-1 basis-[min(100%,240px)]">
         {eyebrow ? <p className="eyebrow mb-1">{eyebrow}</p> : null}
         <h2 className="display text-lg font-bold">{title}</h2>

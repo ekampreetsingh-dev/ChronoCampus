@@ -330,7 +330,7 @@ export default function SubstituteTab({ slots = [], teachers = [], absences = []
   }
 
   return (
-    <>
+    <div className="flex flex-col gap-4 min-w-0">
       <SectionTitle
         title="Substitute desk"
         sub="Mark a teacher absent and only the staff genuinely free at that bell are offered as cover. Nothing is written until the conflict engine agrees."
@@ -507,7 +507,7 @@ export default function SubstituteTab({ slots = [], teachers = [], absences = []
           </span>
         }
       />
-    </>
+    </div>
   )
 }
 

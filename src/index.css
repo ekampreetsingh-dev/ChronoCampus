@@ -22,33 +22,23 @@
      enough to read as text on white. */
   --color-brand: #ea580c;
   --color-brand-strong: #c2410c;
-  --color-brand-soft: #fb923c;
   --color-brand-ink: #9a3412;
   --color-accent: #5f9c0b;
   --color-accent-strong: #4d7c0f;
   --color-accent-ink: #3f6212;
-  --color-success: #16a34a;
   --color-success-ink: #15803d;
-  --color-warning: #d97706;
   --color-warning-ink: #92400e;
   --color-danger: #dc2626;
   --color-danger-ink: #b91c1c;
-  --color-info: #2563eb;
-  --color-info-ink: #1d4ed8;
 
-  /* ---- surfaces ---------------------------------------------------------- */
-  /* A sheet of paper: the page is a cool off-white, a panel is white, and the
-     difference between them is what separates one thing from the next. */
-  --color-shell: #f5f6f8; /* the page itself */
-  --color-ink: #121417; /* primary text */
-  --color-soft: #4b5158; /* secondary text */
-  --color-muted: #697077; /* tertiary text */
-  --color-faint: #9aa1ab; /* disabled, rules on white */
-  --color-ice: #f2f4f7;
+  /* ---- hairlines and fills ----------------------------------------------- */
+  /* The page, the panel and the three steps of text are runtime tokens on
+     `:root`, not `@theme` entries. They used to be declared in both places under
+     two names for one colour — `--color-shell` and `--bg-base` were both
+     `#f5f6f8`, `--color-ink` and `--text-1` both `#121417` — and only one of the
+     two names was ever read. `--color-lavender` stays because it is a line: a
+     switch track at rest, not a surface anything is written on. */
   --color-lavender: #e4e7ec;
-  --color-mist: #d3d8df;
-
-  /* ---- hairlines --------------------------------------------------------- */
   --color-line: #e3e6ea;
   --color-line-soft: rgba(15, 18, 25, 0.075);
   --color-line-strong: #cfd4da;
@@ -73,8 +63,6 @@
   --text-xs--line-height: 1.5;
   --text-sm: 13px;
   --text-sm--line-height: 1.55;
-  --text-base: 14px;
-  --text-base--line-height: 1.6;
   --text-md: 15.5px;
   --text-md--line-height: 1.45;
   --text-lg: 17.5px;
@@ -93,11 +81,11 @@
   --radius-md: 10px;
   --radius-lg: 12px;
   --radius-xl: 14px;
-  --radius-shell: 14px;
 
   /* ---- motion ------------------------------------------------------------ */
+  /* The one curve a CSS transition uses, and it is `EASE` in `src/lib/motion.js`.
+     Its softer companion is declared only there, where motion is authored. */
   --ease-glass: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-out-soft: cubic-bezier(0.33, 1, 0.68, 1);
 
   /* ---- shadows ---------------------------------------------------------- */
   /* On white, depth is the only way a panel can sit above the page, so the lift
@@ -106,7 +94,6 @@
   --shadow-ambient: 0 1px 2px rgba(16, 20, 28, 0.05);
   --shadow-raise: 0 1px 2px rgba(16, 20, 28, 0.06), 0 10px 24px -14px rgba(16, 20, 28, 0.28);
   --shadow-pop: 0 2px 6px rgba(16, 20, 28, 0.08), 0 24px 56px -24px rgba(16, 20, 28, 0.38);
-  --shadow-inset: inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
 /* ============================================================================
@@ -283,7 +270,6 @@
   --color-success-ink: #86efac;
   --color-warning-ink: #fcd34d;
   --color-danger-ink: #fca5a5;
-  --color-info-ink: #93c5fd;
 
   --tone: #8b909a;
   --tone-ink: #d5d9e0;
@@ -2113,12 +2099,16 @@
     min-width: 0;
     text-align: left;
   }
+  /* A keycap, not a label: recessed into the field with a hairline under it, which
+     is the only way a 6px-tall difference reads on paper. On the dark canvas a cap
+     one step lighter than its field did the same job by being brighter. */
   .search-field-key {
     flex: none;
     padding: 2px 6px;
     border-radius: var(--radius-xs);
     border: 1px solid var(--color-line);
-    background: var(--glass-3);
+    background: var(--well);
+    box-shadow: inset 0 -1px 0 var(--color-line);
     color: var(--text-3);
     font-size: var(--text-2xs);
     font-weight: 700;

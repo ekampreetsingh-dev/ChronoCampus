@@ -266,6 +266,7 @@ export function TeacherOverview() {
 
       <div>
         <SectionTitle
+          className="mb-3"
           eyebrow={`${simulating ? 'Simulated clock' : 'Live clock'} · ${plan.clock} ${zoneLabel(tz)}`}
           title="Right now"
           sub={
@@ -814,6 +815,7 @@ export function TeacherSubstitutions() {
             g.items.length ? (
               <div key={g.key}>
                 <SectionTitle
+                  className="mb-3"
                   eyebrow={`${g.items.length} record${g.items.length === 1 ? '' : 's'}`}
                   title={g.title}
                   right={<Chip tone="neutral" icon={g.icon}>{g.items.length}</Chip>}

@@ -89,7 +89,15 @@ const scale = [...scaleBlock.matchAll(/(\w+):\s*([0-9.]+),/g)].map((m) => [m[1],
 check('the duration scale is six steps and the longest is under half a second', scale.length === 6 && scale.every(([, v]) => v <= 0.45), scale.map(([k, v]) => `${k} ${v}`).join(', '))
 
 const literalCurves = [...css.matchAll(/cubic-bezier\([^)]*\)/g)]
-check('the stylesheet defines its curves once each, as tokens', literalCurves.length === 2 && /--ease-glass:\s*cubic-bezier/.test(css) && /--ease-out-soft:\s*cubic-bezier/.test(css), `${literalCurves.length} cubic-bezier literals`)
+/* A CSS transition and a Framer animation are the same gesture drawn by two
+   engines, so they have to be the same curve. The stylesheet spells it once, as
+   `--ease-glass`, and `EASE` in the motion library spells the same four numbers;
+   the softer companion for anything that travels further than a few pixels is
+   authored only in the library, where the motion is. */
+const glass = css.match(/--ease-glass:\s*cubic-bezier\(([^)]*)\)/)?.[1] || ''
+const easeJs = (motion.match(/export const EASE = \[([^\]]*)\]/)?.[1] || '').split(',').map((n) => n.trim())
+check('the stylesheet spells exactly one curve, as a token', literalCurves.length === 1 && glass !== '', `${literalCurves.length} cubic-bezier literals`)
+check('and it is the same curve the motion library hands Framer', glass.split(',').map((n) => n.trim()).join(' ') === easeJs.join(' '), `css ${glass} vs js ${easeJs.join(' ')}`)
 
 const tailwindEase = everywhere(/ease-\[cubic-bezier/)
 check('no markup hard-codes a curve the stylesheet already owns', tailwindEase.length === 0, tailwindEase.map((f) => f.path).join(', '))
@@ -380,6 +388,39 @@ section('11 · the palette is one a parent can read in daylight, and it is measu
     .filter(([, , body]) => /font-size:/.test(body) && /opacity:\s*0?\.\d/.test(body))
     .map(([sel]) => sel.trim().replace(/\s+/g, ' '))
   check('no rule that sizes text also fades it', fadedText.length === 0, fadedText.join(' | ') || 'none')
+  /* Every token the light palette declares has to be consumed somewhere. A token
+     nobody reads is a leftover from the look it replaced — `--shadow-inset` was a
+     white highlight down the top edge of a panel, which on a dark canvas was the
+     only thing that gave a surface a shape and on paper is white on white. */
+  /* An `@theme` entry is read two ways — as `var(--x)` by a rule, or as the
+     Tailwind utility it generates (`--color-brand` \u2192 `bg-brand`). A token
+     neither of those reaches is a leftover from the look it replaced: it still
+     ships, still generates a utility class nobody can be told not to use, and
+     still gives the next person a second name for a colour that already has one. */
+  const everySource = files.map((f) => f.text).join('\n')
+  const UTILITY = {
+    color: 'text|bg|border|from|via|to|ring|fill|stroke|outline|divide|decoration|shadow|accent|caret|placeholder',
+    text: 'text',
+    radius: 'rounded',
+    ease: 'ease',
+    shadow: 'shadow',
+    font: 'font',
+  }
+  const consumed = (name) => {
+    if (everySource.includes(`var(${name})`)) return true
+    const m = name.match(/^--([a-z]+)-([a-z0-9-]+)$/)
+    if (!m || !UTILITY[m[1]]) return false
+    const utility = new RegExp(`(?:^|[\\s"'\`{:])(?:[a-z-]+:)*(?:${UTILITY[m[1]]})-${m[2]}(?=$|[\\s"'\`}])`)
+    return utility.test(everySource)
+  }
+  const declared = [...new Set([...css.matchAll(/^\s*(--[a-z0-9-]+):/gm)].map((m) => m[1]))]
+  const unused = declared.filter((n) => {
+    /* `--text-sm--line-height` is emitted by Tailwind alongside `text-sm`, so it
+       is consumed exactly when the size it belongs to is. */
+    const base = n.replace(/--line-height$/, '')
+    return base !== n ? !consumed(base) : !consumed(n)
+  })
+  check('every token the palette declares is consumed somewhere', unused.length === 0, unused.join(' | ') || 'none')
   check('a period’s second line is neutral ink, not the subject’s ink faded down', /\.period-time \{[^}]*color: var\(--text-2\)[^}]*\}/.test(css) && !/\.period-time \{[^}]*opacity/.test(css))
   check('the bell’s start time in the gutter is the third ink at full strength', /\.time-rail \.time-start \{[^}]*color: var\(--text-3\)[^}]*opacity: 1/.test(css))
   check('and a count badge is never faded on an inactive tab', !/cx\('badge', active \? '' : 'opacity-70'\)/.test(primitives) && /className="badge" data-tone=\{it\.tone \|\| 'brand'\}/.test(primitives))
