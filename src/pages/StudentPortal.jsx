@@ -26,6 +26,7 @@ import ClassCodeModal from '../components/ClassCodeModal'
 import { DayRows, TimetableBoard } from '../components/timetable/Board'
 import HeaderSearch from '../components/shell/HeaderSearch'
 import PageTransition from '../components/shell/PageTransition'
+import { StaggerGrid } from '../components/ui/motion'
 import { useNotifications } from '../components/shell/NotificationPanel'
 import { useApp } from '../context/AppContext'
 import { useSchool } from '../hooks/useSchool'
@@ -546,7 +547,7 @@ export function StudentOverview() {
 
           <StudentHero plan={plan} day={day} week={week} next={next} facts={facts} clockLine={clockLine} onOpenTimetable={openTimetable} />
 
-          <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+          <StaggerGrid className="grid grid-cols-2 xl:grid-cols-4 gap-3">
             <Stat
               label="Periods this week"
               value={formatCount(week.scheduled)}
@@ -609,7 +610,7 @@ export function StudentOverview() {
               icon={ArrowRightLeft}
               tone="warning"
             />
-          </div>
+          </StaggerGrid>
 
           {/* Today, period by period: the same rows the office published, with
               the clock's verdict on each one. Read-only, like everything else a

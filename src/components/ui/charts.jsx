@@ -1,6 +1,29 @@
 import { useMemo } from 'react'
 import { useId } from 'react'
+import { motion } from 'framer-motion'
 import { Card } from './primitives'
+import { DURATION, EASE, t as tween } from '../../lib/motion'
+
+/**
+ * How a chart arrives.
+ *
+ * A bar grows from its own baseline and a line draws itself from its first point,
+ * because those are the two directions the data is read in: bottom to top for a
+ * magnitude, left to right for a trend. Both are transforms — `scaleY` on a bar
+ * whose height is already its true value, `pathLength` on a polyline whose points
+ * are already its true shape — so a chart that has finished drawing is pixel
+ * identical to one that was never animated, and drawing it costs no layout.
+ *
+ * Nothing here loops. A chart draws once, when it is mounted, and a reader who
+ * changes the range it covers sees it redraw because the component remounts with
+ * the new data, not because a timer is running underneath it.
+ */
+const DRAW = (i = 0) => ({
+  initial: { pathLength: 0, opacity: 0 },
+  animate: { pathLength: 1, opacity: 1 },
+  transition: { duration: DURATION.slow + 0.18, ease: EASE, delay: Math.min(i, 6) * 60 },
+})
+
 
 /* ------------------------------------------------------------------ helpers */
 
@@ -49,7 +72,10 @@ export function ProgressBar({ value = 0, max = 100, tone = 'brand', label, sub, 
         </div>
       ) : null}
       <div className="bar-track" style={{ height }} role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label={label || sub || 'Progress'}>
-        <div className="bar-fill" style={{ width: `${pct}%` }} />
+        {/* The width is set by CSS from `--pct` and never animated: what animates is
+            a scaleX on a full-width fill, so a value that changes slides instead of
+            relaying out the track around it. */}
+        <motion.div className="bar-fill" style={{ '--pct': `${pct}%`, transformOrigin: 'left' }} initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={tween(DURATION.slow, EASE)} />
       </div>
       {sub ? <p className="meta mt-1.5">{sub}</p> : null}
     </div>
@@ -96,8 +122,8 @@ export function Sparkline({ points = [], width = 104, height = 30, tone = 'brand
           <stop offset="100%" stopColor="var(--tone)" stopOpacity="0" />
         </linearGradient>
       </defs>
-      <polygon points={`0,${height} ${line} ${width},${height}`} fill={`url(#spark-${gid})`} />
-      <polyline points={line} fill="none" stroke="var(--tone)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      <motion.polygon points={`0,${height} ${line} ${width},${height}`} fill={`url(#spark-${gid})`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={tween(DURATION.slow, EASE)} />
+      <motion.polyline points={line} fill="none" stroke="var(--tone)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" {...DRAW()} />
       <circle cx={coords[coords.length - 1].x} cy={coords[coords.length - 1].y} r="2.4" fill="var(--tone)" />
     </svg>
   )
@@ -143,19 +169,21 @@ export function BarChart({ data = [], height = 220, valueFormat = (v) => v, labe
         <div className="flex-1 min-w-0 flex items-end gap-1.5 sm:gap-2 border-b border-[color:var(--color-line)] pb-0">
           {rows.map((r, i) => (
             <div key={`${r.label}-${i}`} className="flex-1 min-w-0 h-full flex flex-col justify-end items-center gap-1.5">
-              <div
+              <motion.div
                 data-tone={r.tone || 'brand'}
-                className="w-full rounded-t-full transition-[height] duration-500 ease-[cubic-bezier(.22,1,.36,1)]"
+                className="w-full rounded-t-full chart-bar"
                 style={{
                   height: `${(r.value / (max || 1)) * 100}%`,
                   minHeight: r.value > 0 ? 6 : 2,
-                  background: 'linear-gradient(180deg, var(--tone), color-mix(in oklab, var(--tone) 62%, white))',
                   opacity: r.value > 0 ? 1 : 0.35,
                 }}
+                initial={{ scaleY: 0 }}
+                animate={{ scaleY: 1 }}
+                transition={tween(DURATION.slow, EASE)}
                 title={tip(r)}
               >
                 <span className="sr-only">{tip(r)}</span>
-              </div>
+              </motion.div>
             </div>
           ))}
         </div>
@@ -255,7 +283,13 @@ export function HBarList({ data = [], valueFormat = (v) => v, max, className, to
             </span>
           </div>
           <div className="bar-track" style={{ height: 6 }}>
-            <div className="bar-fill" style={{ width: `${clampPct((r.value / (top || 1)) * 100)}%` }} />
+            <motion.div
+              className="bar-fill"
+              style={{ '--pct': `${clampPct((r.value / (top || 1)) * 100)}%`, transformOrigin: 'left' }}
+              initial={{ scaleX: 0 }}
+              animate={{ scaleX: 1 }}
+              transition={tween(DURATION.slow, EASE)}
+            />
           </div>
         </li>
       ))}
@@ -309,8 +343,14 @@ export function AreaLine({ series = [], xLabels = [], height = 200, yFormat = (v
           const line = path(pts)
           return (
             <g key={s.name || si} data-tone={s.tone || 'brand'}>
-              <polygon points={`${pad.l},${pad.t + innerH} ${line} ${x(s.values.length - 1)},${pad.t + innerH}`} fill={`url(#area-${gid}-${si})`} />
-              <polyline points={line} fill="none" stroke="var(--tone)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+              <motion.polygon
+                points={`${pad.l},${pad.t + innerH} ${line} ${x(s.values.length - 1)},${pad.t + innerH}`}
+                fill={`url(#area-${gid}-${si})`}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: DURATION.slow, ease: EASE, delay: si * 60 }}
+              />
+              <motion.polyline points={line} fill="none" stroke="var(--tone)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" {...DRAW(si)} />
               {pts.map((p, i) => (
                 <circle key={i} cx={p.x} cy={p.y} r="2.6" fill="var(--tone)">
                   <title>{s.hints?.[i] || `${s.name} · ${xLabels[i] || ''}: ${yFormat(s.values[i])}`}</title>

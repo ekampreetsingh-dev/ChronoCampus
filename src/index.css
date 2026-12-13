@@ -1432,11 +1432,47 @@
   }
   .bar-fill {
     height: 100%;
+    /* The width is the value, set once from `--pct`, and it is deliberately not
+       transitioned: a width animation relays out the track around it. What moves
+       is a scaleX on the full fill, which the component animates, so a value that
+       changes slides and costs the compositor nothing. */
+    width: var(--pct, 0%);
     border-radius: 99px;
     background: var(--tone, var(--color-brand));
-    /* Width is the one property a bar has to animate, and it animates only when
-       the value changes — never on a loop, never on every render. */
-    transition: width 0.5s var(--ease-glass);
+  }
+
+  /* The pointer's ambient light. A single fixed layer, painted under the
+     content and never interactive, moved entirely by transform — the component
+     that owns it decides whether it exists at all. */
+  .ambient-glow {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 0;
+    width: 520px;
+    height: 520px;
+    margin: -260px 0 0 -260px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(249, 115, 22, 0.09) 0%, rgba(249, 115, 22, 0.035) 38%, transparent 68%);
+    pointer-events: none;
+    will-change: transform;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ambient-glow {
+      display: none;
+    }
+  }
+  @media (hover: none), (pointer: coarse) {
+    .ambient-glow {
+      display: none;
+    }
+  }
+
+  /* A column in a bar chart. Same rule as a bar: the height is the value and the
+     arrival is a scaleY from the baseline it is measured against. */
+  .chart-bar {
+    transform-origin: bottom;
+    background: linear-gradient(180deg, var(--tone), color-mix(in oklab, var(--tone) 62%, white));
   }
 
   .ring {

@@ -24,6 +24,7 @@ import CommandPalette from './CommandPalette'
 import { DRAWER_LEFT, DURATION, EASE_SOFT, SCRIM, SPRING_SNAPPY, t as tween } from '../../lib/motion'
 import NotificationPanel, { useNotifications } from './NotificationPanel'
 import { Avatar, Button, Dropdown, IconButton, MenuItem, Tooltip } from '../ui/primitives'
+import { AmbientGlow } from '../ui/motion'
 
 const RAIL_KEY = 'chronocampus.rail'
 const ShellCtx = createContext(null)
@@ -461,6 +462,12 @@ export default function AppShell({ role, children, actions }) {
           </motion.div>
         ) : null}
       </AnimatePresence>
+
+      {/* One pool of brand light under the whole shell, for a pointer that can
+          hover and a reader who has not asked for less motion. It is a sibling of
+          the frame rather than a child of any page, so it survives navigation and
+          is never remounted by a route change. */}
+      <AmbientGlow />
 
       <MobileNav role={role} />
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 'framer-motion'
-import { canObserve, COUNT, RISE, STAGGER, STAGGER_ITEM, t, DURATION, EASE } from '../../lib/motion'
+import { animate, motion, useMotionValue, useReducedMotion, useSpring, useTransform } from 'framer-motion'
+import { canObserve, COUNT, RISE, SPRING_SNAPPY, STAGGER, STAGGER_ITEM, t, DURATION, EASE } from '../../lib/motion'
 
 /**
  * The motion primitives every screen builds on.
@@ -95,6 +95,78 @@ export function Enter({ children, className, ...rest }) {
     <motion.div className={className} {...RISE} {...rest}>
       {children}
     </motion.div>
+  )
+}
+
+/**
+ * A grid whose widgets arrive one after another.
+ *
+ * It is the container half of the stagger: it carries the schedule and nothing
+ * else, and the widgets inside it carry `STAGGER_ITEM` as their variants, which
+ * Framer only plays because an ancestor is animating them. The same widget
+ * rendered anywhere else is perfectly still — a variant with nothing to propagate
+ * from is not an animation.
+ *
+ * `className` is the grid's own, unchanged, so this is the same element with the
+ * same layout it always had.
+ */
+export function StaggerGrid({ children, className, ...rest }) {
+  return (
+    <motion.div className={className} variants={STAGGER} initial="initial" animate="animate" {...rest}>
+      {children}
+    </motion.div>
+  )
+}
+
+/* --------------------------------------------------------------------- glow -- */
+
+/**
+ * A soft pool of brand light that follows the pointer.
+ *
+ * One listener for the whole app, one element, and both axes are transforms
+ * smoothed by a spring — so it costs the compositor a layer and nothing else, and
+ * it stops the moment the pointer does. It is mounted only where a pointer can
+ * hover and only for a reader who has not asked for less motion, which is what
+ * `useDecorativeMotion` decides; on a phone it does not exist at all, because a
+ * glow under a thumb is not depth, it is noise.
+ */
+export function AmbientGlow() {
+  const on = useDecorativeMotion()
+  const x = useMotionValue(-400)
+  const y = useMotionValue(-400)
+  const sx = useSpring(x, SPRING_SNAPPY)
+  const sy = useSpring(y, SPRING_SNAPPY)
+
+  useEffect(() => {
+    if (!on) return undefined
+    let frame = 0
+    /* rAF-throttled: a pointermove fires far more often than a frame is drawn,
+       and writing a motion value on every one of them is work nobody sees. */
+    const move = (e) => {
+      if (frame) return
+      frame = requestAnimationFrame(() => {
+        frame = 0
+        x.set(e.clientX)
+        y.set(e.clientY)
+      })
+    }
+    window.addEventListener('pointermove', move, { passive: true })
+    return () => {
+      window.removeEventListener('pointermove', move)
+      if (frame) cancelAnimationFrame(frame)
+    }
+  }, [on, x, y])
+
+  if (!on) return null
+  return (
+    <motion.div
+      className="ambient-glow"
+      aria-hidden
+      style={{ x: sx, y: sy }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={t(DURATION.slow, EASE)}
+    />
   )
 }
 

@@ -67,6 +67,7 @@ import { AreaLine, BarChart, ChartCard, DonutChart, ProgressBar } from '../../co
 import TimetableBoard, { BoardLegend, DayRows } from '../../components/timetable/Board'
 import HeaderSearch from '../../components/shell/HeaderSearch'
 import PageTransition from '../../components/shell/PageTransition'
+import { StaggerGrid } from '../../components/ui/motion'
 import SlotEditor from '../../components/SlotEditor'
 import BoardTools from '../../components/BoardTools'
 import {
@@ -380,7 +381,7 @@ export function AdminOverview() {
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <StaggerGrid className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           {/* The directory holds the student accounts that can sign in, not a
               headcount of the school — beside 56 sections, "Students" reads as a
               contradiction, so the card is named for what it counts. */}
@@ -441,7 +442,7 @@ export function AdminOverview() {
             tone="neutral"
             icon={History}
           />
-        </div>
+        </StaggerGrid>
       )}
 
       <div className="grid lg:grid-cols-[1.35fr_1fr] gap-3 items-start">

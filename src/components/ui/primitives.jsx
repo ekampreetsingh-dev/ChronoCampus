@@ -15,7 +15,15 @@ import {
 } from 'lucide-react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { subjectShort, subjectTone, roomShort, roomTone } from '../../lib/subjects'
-import { DRAWER_RIGHT, MODAL, POP, PRESS, SCRIM, SPRING_SNAPPY, TOAST } from '../../lib/motion'
+import { DRAWER_RIGHT, MODAL, POP, PRESS, SCRIM, SPRING_SNAPPY, STAGGER_ITEM, TOAST } from '../../lib/motion'
+
+/* Card and Stat are the app's two widgets, and a dashboard is a grid of them, so
+   both can take part in a stagger. Only the tags this app actually passes to `as`
+   get a motion version, and the mapping is built once at module level: creating a
+   `motion(Tag)` inside a render would hand React a different component type every
+   time and remount the widget — and with it every chart inside it — on each pass. */
+const MOTION_TAG = { div: motion.div, section: motion.section, article: motion.article }
+const MotionNavLink = motion(NavLink)
 
 /* ------------------------------------------------------------------- motion */
 
@@ -112,15 +120,19 @@ export function Panel({ as: Tag = 'section', tone, className, children, style, .
 }
 
 export function Card({ as: Tag = 'div', tone, hover, className, children, style, ...rest }) {
+  const Motion = MOTION_TAG[Tag] || Tag
   return (
-    <Tag
+    <Motion
       className={cx('card', hover && 'card-raise', className)}
       data-tone={tone}
       style={style}
+      /* The variants are only played when an ancestor is animating them, so a
+         card outside a stagger is a perfectly still card. */
+      variants={MOTION_TAG[Tag] ? STAGGER_ITEM : undefined}
       {...rest}
     >
       {children}
-    </Tag>
+    </Motion>
   )
 }
 
@@ -1131,10 +1143,11 @@ export function Stat({ label, value, sub, subTone, hint, title, tone = 'brand', 
   /* A figure that can be clicked through to the page that proves it is worth more
      than one that has to be taken on faith, so `to` renders the very same card as
      a link. Without it nothing changes: the card is still a plain `div`. */
-  const Tag = to ? NavLink : 'div'
+  const Tag = to ? MotionNavLink : motion.div
   const nav = to ? { to } : onClick ? { type: 'button', onClick } : {}
   return (
     <Tag
+      variants={STAGGER_ITEM}
       data-tone={tone}
       title={title || [sub, hint].filter(Boolean).join(' · ') || undefined}
       className={cx('card p-4 flex flex-col gap-3 min-w-0', (to || onClick) && 'card-raise', className)}

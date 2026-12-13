@@ -21,6 +21,7 @@ import AppShell from '../components/shell/AppShell'
 import { DayRows, TimetableBoard } from '../components/timetable/Board'
 import HeaderSearch from '../components/shell/HeaderSearch'
 import PageTransition from '../components/shell/PageTransition'
+import { StaggerGrid } from '../components/ui/motion'
 import { db } from '../lib/supabase'
 import { useApp } from '../context/AppContext'
 import { useSchool } from '../hooks/useSchool'
@@ -204,7 +205,7 @@ export function TeacherOverview() {
         }
       />
 
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+      <StaggerGrid className="grid grid-cols-2 xl:grid-cols-4 gap-3">
         <Stat
           label="Periods this week"
           value={formatCount(week.total)}
@@ -261,7 +262,7 @@ export function TeacherOverview() {
           icon={Users}
           tone="sage"
         />
-      </div>
+      </StaggerGrid>
 
       <div>
         <SectionTitle
