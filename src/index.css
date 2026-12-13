@@ -730,13 +730,17 @@
     border: 1px solid var(--color-line-soft);
     border-radius: var(--radius-sm);
   }
+  /* A card that can be opened answers the pointer the way a physical card would:
+     it comes up a millimetre, its edge darkens a step and its lift deepens. On a
+     dark canvas the only one of those anybody could see was the movement, which
+     is why the hover used to be a background swap. */
   .card-raise {
     transition: transform 0.2s var(--ease-glass), border-color 0.2s var(--ease-glass),
-      background 0.2s var(--ease-glass);
+      box-shadow 0.2s var(--ease-glass);
   }
   .card-raise:hover {
-    background: var(--glass-3);
     border-color: var(--color-line);
+    box-shadow: var(--shadow-raise);
     transform: translateY(-1px);
   }
   .well {
