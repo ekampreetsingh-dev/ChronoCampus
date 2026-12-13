@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { Outlet, useNavigate } from 'react-router-dom'
 import {
   Activity,
@@ -44,7 +44,7 @@ import {
   periodsFor,
   weekCapacity,
 } from '../../lib/bellSchedule'
-import { normPeriod } from '../../lib/conflicts'
+import { checkSlot, normPeriod } from '../../lib/conflicts'
 import { dayPlan, rowsForSections } from '../../lib/schoolClock'
 import { allSubjects, roomShort } from '../../lib/subjects'
 import { ATTENDANCE, STATE_META, attendanceRates, buildRegister, outTeacherIds, registerHeadline, registerSlices } from '../../lib/attendance'
@@ -77,6 +77,7 @@ import {
   Card,
   CardHead,
   Chip,
+  ConfirmDialog,
   EmptyState,
   Field,
   Input,
@@ -1023,6 +1024,12 @@ export function AdminTimetable() {
   const [value, setValue] = useState(classSections[0] || '')
   const [target, setTarget] = useState(null)
   const [chooser, setChooser] = useState(null)
+  /* A period the reader has asked to move, and nothing written yet. A drag is the
+     quickest way to move a lesson and the easiest way to move it by accident, so
+     it always ends here first: one line saying what will move and where, and the
+     reason it cannot if it cannot. */
+  const [move, setMove] = useState(null)
+  const [moveBusy, setMoveBusy] = useState(false)
 
   const livePeriod = currentPeriodIndex(now)
 
@@ -1084,6 +1091,64 @@ export function AdminTimetable() {
     if (slot) return setTarget({ day, period, slot })
     if (mode === 'class') return setTarget({ day, period, slot: null })
     setChooser({ day, period }) // teacher / room views must still learn which class this is
+  }
+
+  /**
+   * Whether the whole school can take this period in that cell.
+   *
+   * The same engine the editor runs before it will save, so a move cannot land
+   * something a click-through edit would have refused: the teacher's other
+   * classes, the room's other bookings, and a day that would leave one teacher
+   * with more than seven periods. It runs while the card is in the air, which is
+   * why it only ever sees one candidate — the board asks again when the cell
+   * under the pointer changes, and not on every pointer event.
+   */
+  const canDrop = useCallback(
+    ({ slot, to }) => {
+      const verdict = checkSlot(slots.filter((s) => String(s.id) !== String(slot.id)), { ...slot, day: to.day, period: to.period }, teachers, {
+        maxPeriodsPerDay: 7,
+      })
+      if (verdict.ok) return { ok: true }
+      return { ok: false, reason: verdict.conflicts[0]?.message || 'That cell is not free.' }
+    },
+    [slots, teachers],
+  )
+
+  const blocked = useCallback(
+    ({ slot, to, reason }) =>
+      pushToast({
+        tone: 'danger',
+        title: to ? `${slot.subject} stays where it is` : 'There is no cell that way',
+        message: reason || 'That cell cannot take this period.',
+      }),
+    [pushToast],
+  )
+
+  const doMove = async () => {
+    if (!move) return
+    setMoveBusy(true)
+    try {
+      const row = await db.moveSlot(move.slot, move.to)
+      await reload()
+      pushToast({
+        tone: 'success',
+        title: 'Period moved',
+        message: `${row.subject} · ${move.from.day} P${normPeriod(move.from.period)} → ${row.day} P${normPeriod(row.period)} for ${row.class_section}`,
+      })
+      setMove(null)
+    } catch (err) {
+      /* The browser checked this before offering it, and Postgres checks it again:
+         two offices can be editing the same board. The write is refused, the card
+         is still where it was, and the reason is the database's own. */
+      pushToast({
+        tone: 'danger',
+        title: 'The move was refused',
+        message: err?.conflicts?.map((c) => c.message).join(' ') || err?.message || 'Nothing was changed.',
+      })
+      setMove(null)
+    } finally {
+      setMoveBusy(false)
+    }
   }
 
   const filledPct = capacity ? Math.round((filtered.length / capacity) * 100) : 0
@@ -1164,6 +1229,13 @@ export function AdminTimetable() {
               editable
               showClass={mode !== 'class'}
               periods={boardPeriods}
+              /* A move is only offered in the class reading. In the teacher and
+                 room readings the board is one person's or one room's week drawn
+                 across every class, so a cell there is not a cell this period
+                 could occupy — dropping it would mean guessing a class. */
+              onMoveRequest={mode === 'class' && activeValue ? ({ slot, from, to }) => setMove({ slot, from, to }) : undefined}
+              onMoveBlocked={mode === 'class' ? blocked : undefined}
+              canDrop={canDrop}
             />
           </div>
 
@@ -1198,6 +1270,33 @@ export function AdminTimetable() {
           pushToast({ tone: 'success', title: target?.slot ? 'Period updated' : 'Period assigned', message: `${row.subject} · ${row.day} P${row.period} → ${row.class_section}` })
         }
         onDeleted={() => pushToast({ tone: 'warning', title: 'Period cleared', message: 'The cell is open again.' })}
+      />
+
+      <ConfirmDialog
+        open={Boolean(move)}
+        onClose={moveBusy ? undefined : () => setMove(null)}
+        onConfirm={doMove}
+        busy={moveBusy}
+        tone="brand"
+        confirmLabel="Move it"
+        title="Move this period?"
+        body={
+          move ? (
+            <span>
+              <strong className="t1">{move.slot.subject}</strong> with {move.slot.teacher_name || 'no teacher assigned'}
+              {move.slot.room ? ` in ${move.slot.room}` : ''} moves from{' '}
+              <strong className="t1">
+                {move.from.day} P{normPeriod(move.from.period)}
+              </strong>{' '}
+              to{' '}
+              <strong className="t1">
+                {move.to.day} P{normPeriod(move.to.period)}
+              </strong>{' '}
+              for {move.slot.class_section}. The teacher, the room and every other class are checked again before it is
+              written, and the board will refuse it if any of them is already taken.
+            </span>
+          ) : null
+        }
       />
 
       <Modal

@@ -53,6 +53,9 @@ const primitives = file('src/components/ui/primitives.jsx').text
 const pageTransition = file('src/components/shell/PageTransition.jsx').text
 const app = file('src/App.jsx').text
 const charts = file('src/components/ui/charts.jsx').text
+const board = file('src/components/timetable/Board.jsx').text
+const admin = file('src/pages/Admin/AdminSection.jsx').text
+const data = file('src/lib/supabase.js').text
 
 /** Every match of `re` across every source file, tagged with where it came from.
     The flag is forced on: a non-global pattern would throw rather than report
@@ -79,7 +82,10 @@ check('no component invents its own curve', bareEase.length === 0, bareEase.map(
 
 /* The five durations are the whole scale, and the longest of them is shorter than
    the time a reader spends deciding whether a page has changed. */
-const scale = [...motion.matchAll(/^\s{2}(\w+):\s*([0-9.]+),$/gm)].map((m) => [m[1], Number(m[2])])
+/* Read out of the DURATION block only: a preset elsewhere in the file is allowed
+   its own numbers, and a drag's elasticity is not a step on the time scale. */
+const scaleBlock = motion.match(/export const DURATION = \{([\s\S]*?)\n\}/)?.[1] || ''
+const scale = [...scaleBlock.matchAll(/(\w+):\s*([0-9.]+),/g)].map((m) => [m[1], Number(m[2])])
 check('the duration scale is six steps and the longest is under half a second', scale.length === 6 && scale.every(([, v]) => v <= 0.45), scale.map(([k, v]) => `${k} ${v}`).join(', '))
 
 const literalCurves = [...css.matchAll(/cubic-bezier\([^)]*\)/g)]
@@ -211,10 +217,28 @@ check('observers are disconnected where they are created', everywhere(/new Inter
 section('9 · the motion system is imported, not copied')
 
 const importers = files.filter((f) => /from ['"]framer-motion['"]/.test(f.text))
-check('framer-motion is imported by the components that animate and by nothing else', importers.length >= 5 && importers.every((f) => /primitives|charts|AppShell|PageTransition|motion|App\.jsx/.test(f.path)), importers.map((f) => f.path).join(', '))
+check('framer-motion is imported by the components that animate and by nothing else', importers.length >= 5 && importers.every((f) => /primitives|charts|AppShell|PageTransition|motion|timetable\/Board|App\.jsx/.test(f.path)), importers.map((f) => f.path).join(', '))
 check('every one of them takes its timings from src/lib/motion.js', importers.filter((f) => !f.path.endsWith('src/App.jsx')).every((f) => /from ['"].*lib\/motion['"]/.test(f.text)), importers.filter((f) => !/lib\/motion/.test(f.text)).map((f) => f.path).join(', '))
 check('the charts animate a transform over a real size, not the size itself', /initial=\{\{ scaleY: 0 \}\}/.test(charts) && /pathLength: 0/.test(charts) && !/transition-\[height\]/.test(charts))
 check('the one number that counts is a chart’s percentage, and it counts a value', /<CountUp className="num text-2xs t3 tabular-nums" value=\{pct\} suffix="%"/.test(charts))
+
+/* ------------------------------------------------------- 10. moving a period */
+
+section('10 · a period can be dragged, and a drag is never a write')
+
+check('the board owns the gesture and nothing else — it imports no data layer', !/lib\/supabase/.test(board))
+check('a drag ends in a request, and the page decides', /onMoveRequest\(\{ slot: held\.slot, from: held\.from, to: held\.over \}\)/.test(board))
+check('the drag presets come from the motion system, not from the component', /drag=\{movable\}\n\s*\{\.\.\.\(movable \? DRAG : \{\}\)\}/.test(board) && /export const DRAG = \{/.test(motion) && /dragSnapToOrigin: true/.test(motion) && /dragMomentum: false/.test(motion))
+check('a refused drag costs nothing: the card snaps back to its own cell', /dragSnapToOrigin: true/.test(motion))
+check('the card in the air leaves the pointer’s way, or no cell could ever be found', /\.period\[data-dragging='true'\] \{[^}]*pointer-events: none/.test(css))
+check('a cell that will take it and a cell that will not are painted differently', /\.board-cell\[data-drop='valid'\]/.test(css) && /\.board-cell\[data-drop='invalid'\]/.test(css) && !/data-drop='valid'\] \.period \{[^}]*\}/.test(css.match(/\.board-cell\[data-drop='invalid'\][^}]*\}/)?.[0] || ''))
+check('the cell it came from stays visible while it is in the air', /\.board-cell\[data-origin='true'\]/.test(css) && /data-origin=\{/.test(board))
+check('a drag has a keyboard equivalent, down the same path', /event\.altKey/.test(board) && /drag\.onStep\(/.test(board))
+check('the verdict is asked again when the cell changes, not on every pointer event', /if \(same \|\| \(!over && !held\.over\)\) return held/.test(board))
+check('the move is confirmed before it is written', /title="Move this period\?"/.test(admin) && /db\.moveSlot\(move\.slot, move\.to\)/.test(admin))
+check('a move keeps the row’s identity instead of writing a second lesson', /const i = st\.timetable_slots\.findIndex\(\(x\) => String\(x\.id\) === String\(slot\.id\)\)/.test(data) && /action: 'timetable\.move'/.test(data))
+check('a move into a cell this class already fills is refused before the engine is asked', /already holds \$\{taken\.subject\}/.test(data))
+check('the drag is offered only where a cell means what it says', /onMoveRequest=\{mode === 'class'/.test(admin))
 
 /* -------------------------------------------------------------------- verdict */
 

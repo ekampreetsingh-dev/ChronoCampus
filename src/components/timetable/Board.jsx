@@ -1,4 +1,5 @@
-import { Fragment, useMemo, useState } from 'react'
+import { Fragment, useCallback, useMemo, useState } from 'react'
+import { motion } from 'framer-motion'
 import {
   ArrowRightLeft,
   BookOpenText,
@@ -12,13 +13,14 @@ import { DAY_STATE, SLOT_STATE, SLOT_STATE_META, dayPlan, durationLabel, periodN
 import { formatKey } from '../../lib/schoolTime'
 import { roomShort, subjectShort, subjectTone } from '../../lib/subjects'
 import { CardHead, Chip, EmptyState, Segmented, cx } from '../ui/primitives'
+import { DRAG, DRAG_LIFT } from '../../lib/motion'
 
 /**
  * The weekly board. One engine, three readings — by class, by teacher, by room —
  * and one deliberate mobile form: a day strip over a single-column agenda.
  */
 
-function PeriodCard({ slot, day, period, periodDef, mode, liveDay, livePeriod, editable, onClick, showClass }) {
+function PeriodCard({ slot, day, period, periodDef, mode, liveDay, livePeriod, editable, onClick, showClass, drag }) {
   const p = periodDef || PERIODS.find((x) => x.n === Number(period)) || { label: `P${period}`, start: '', end: '' }
   /* A grid row is one bell line, but a senior P4 and a junior P4 are not the same
      forty minutes. A filled cell is therefore timed on its own class's schedule;
@@ -53,6 +55,11 @@ function PeriodCard({ slot, day, period, periodDef, mode, liveDay, livePeriod, e
 
   const sub = slot.is_substitution
   const tone = subjectTone(slot.subject)
+  /* Whether *this* card is the one being held. The card under the pointer has to
+     stop receiving pointer events, or `elementFromPoint` would keep reporting the
+     dragged card as the thing being dragged over and no cell would ever light up. */
+  const held = drag?.slotId === String(slot.id)
+  const movable = Boolean(drag?.enabled)
   const headline = mode === 'teacher' ? slot.class_section : slot.subject
   const second =
     mode === 'teacher'
@@ -62,14 +69,37 @@ function PeriodCard({ slot, day, period, periodDef, mode, liveDay, livePeriod, e
         : slot.teacher_name
 
   return (
-    <button
+    <motion.button
       type="button"
       data-tone={sub ? 'accent' : tone}
       data-now={live ? 'true' : undefined}
       data-sub={sub ? 'true' : undefined}
+      data-dragging={held ? 'true' : undefined}
+      data-movable={movable ? 'true' : undefined}
       className="period"
       onClick={() => onClick?.({ day, period: p.n, slot })}
       aria-label={`${day}, ${bell.label}: ${slot.subject} with ${second}${sub ? ' (substitute)' : ''}${slot.room ? ` in ${slot.room}` : ''}`}
+      /* A drag is the fastest way to move a period and the worst way to be sure
+         of it, so it never writes anything: it ends in a request, and the page
+         that owns the board decides, explains and confirms. `dragSnapToOrigin`
+         puts the card back where it came from on its own, which is what makes an
+         abandoned or refused drag cost the reader nothing. */
+      drag={movable}
+      {...(movable ? DRAG : {})}
+      whileDrag={movable ? DRAG_LIFT : undefined}
+      onDragStart={() => movable && drag.onGrab({ slot, from: { day, period: p.n } })}
+      onDrag={(event, info) => movable && drag.onHover(info.point)}
+      onDragEnd={() => movable && drag.onRelease()}
+      onKeyDown={(event) => {
+        /* The keyboard equivalent of the same gesture, and it goes down the very
+           same path — request, validate, confirm, write. A drag-only interaction
+           is an interaction only some readers have. */
+        if (!movable || !event.altKey) return
+        const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key]
+        if (!step) return
+        event.preventDefault()
+        drag.onStep({ slot, from: { day, period: p.n }, step })
+      }}
     >
       <span
         className="period-time"
@@ -99,7 +129,7 @@ function PeriodCard({ slot, day, period, periodDef, mode, liveDay, livePeriod, e
           ) : null}
         </span>
       </span>
-    </button>
+    </motion.button>
   )
 }
 
@@ -121,9 +151,9 @@ function Interlude({ after, before, minutes }) {
   )
 }
 
-function DesktopBoard({ slots, byCell, rows, gaps, ...cell }) {
+function DesktopBoard({ slots, byCell, rows, gaps, drag, ...cell }) {
   return (
-    <div className="board">
+    <div className="board" data-dragging={drag?.slotId ? 'true' : undefined}>
       <table className="w-full table-fixed border-separate border-spacing-0">
         <caption className="sr-only">Weekly timetable grid</caption>
         <thead>
@@ -163,9 +193,24 @@ function DesktopBoard({ slots, byCell, rows, gaps, ...cell }) {
                   </th>
                   {DAYS.map((d) => {
                     const slot = byCell.get(`${d}|${p.n}`)
+                    /* A cell is a drop target while something is in the air. The
+                       verdict is the page's, not the board's: the board knows
+                       where the pointer is, and the page knows every other class,
+                       every teacher and every room. `data-drop` is what the
+                       stylesheet paints, so a valid destination and a refused one
+                       are different colours and not merely different opinions. */
+                    const over = drag?.slotId && drag.over?.day === d && drag.over?.period === p.n
+                    const state = over ? (drag.verdict?.ok ? 'valid' : 'invalid') : undefined
                     return (
-                      <td key={`${d}-${p.n}`} className="board-cell">
-                        <PeriodCard slot={slot} day={d} period={p.n} periodDef={p} {...cell} />
+                      <td
+                        key={`${d}-${p.n}`}
+                        className="board-cell"
+                        data-cell={`${d}|${p.n}`}
+                        data-drop={state}
+                        data-origin={drag?.from?.day === d && drag?.from?.period === p.n ? 'true' : undefined}
+                        title={over && !drag.verdict?.ok ? drag.verdict?.reason : undefined}
+                      >
+                        <PeriodCard slot={slot} day={d} period={p.n} periodDef={p} drag={drag} {...cell} />
                       </td>
                     )
                   })}
@@ -240,12 +285,94 @@ export function TimetableBoard({
   readOnly = false,
   showClass = false,
   periods,
+  onMoveRequest,
+  onMoveBlocked,
+  canDrop,
   emptyTitle = 'Nothing on the board yet',
   emptyHint = 'The office has not published periods for this selection.',
 }) {
   const rows = periods?.length ? periods : PERIODS
   const byCell = useMemo(() => new Map(slots.map((s) => [`${s.day}|${Number(s.period)}`, s])), [slots])
   const gaps = useMemo(() => interludesFor(rows), [rows])
+
+  /**
+   * One period in the air.
+   *
+   * The board owns the gesture and nothing else: where the pointer is, which cell
+   * that is, and whether the page will take it. It never writes. `verdict` is
+   * recomputed only when the cell under the pointer changes, because a move is a
+   * question about the whole school and asking it on every pointer event would be
+   * asking it sixty times for one answer.
+   */
+  const [drag, setDrag] = useState(null)
+
+  const cellAt = useCallback((point) => {
+    /* The dragged card cannot be the thing found under itself — the stylesheet
+       turns its pointer events off for as long as it is in the air. */
+    const found = typeof document !== 'undefined' ? document.elementFromPoint(point.x, point.y) : null
+    const td = found?.closest?.('[data-cell]')
+    if (!td) return null
+    const [day, period] = String(td.getAttribute('data-cell')).split('|')
+    return { day, period: Number(period) }
+  }, [])
+
+  const verdictFor = useCallback(
+    (held, to) => {
+      if (!to) return null
+      if (held.from.day === to.day && Number(held.from.period) === Number(to.period)) {
+        return { ok: false, reason: `It is already in ${to.day} period ${to.period}.` }
+      }
+      const occupant = byCell.get(`${to.day}|${Number(to.period)}`)
+      if (occupant) {
+        return { ok: false, reason: `${to.day} period ${to.period} already holds ${occupant.subject}${occupant.class_section && showClass ? ` for ${occupant.class_section}` : ''}.` }
+      }
+      return canDrop?.({ slot: held.slot, to }) || { ok: true }
+    },
+    [byCell, canDrop, showClass],
+  )
+
+  const dragApi = useMemo(() => {
+    if (!editable || readOnly || !onMoveRequest) return { enabled: false }
+    return {
+      enabled: true,
+      slotId: drag ? String(drag.slot.id) : null,
+      from: drag?.from,
+      over: drag?.over,
+      verdict: drag?.verdict,
+      onGrab: ({ slot, from }) => setDrag({ slot, from, over: null, verdict: null }),
+      onHover: (point) =>
+        setDrag((held) => {
+          if (!held) return held
+          const over = cellAt(point)
+          const same = over && held.over && over.day === held.over.day && over.period === held.over.period
+          if (same || (!over && !held.over)) return held
+          return { ...held, over, verdict: verdictFor(held, over) }
+        }),
+      onRelease: () =>
+        setDrag((held) => {
+          if (held?.over) {
+            if (held.verdict?.ok) onMoveRequest({ slot: held.slot, from: held.from, to: held.over })
+            else onMoveBlocked?.({ slot: held.slot, from: held.from, to: held.over, reason: held.verdict?.reason })
+          }
+          return null
+        }),
+      /** Alt + arrow: the same request, one cell at a time, from the keyboard. */
+      onStep: ({ slot, from, step }) => {
+        const di = DAYS.indexOf(from.day)
+        const pi = rows.findIndex((r) => Number(r.n) === Number(from.period))
+        const day = DAYS[di + step[0]]
+        const row = rows[pi + step[1]]
+        if (day === undefined || !row) {
+          onMoveBlocked?.({ slot, from, to: null, reason: 'There is no cell that way — it is the edge of the week.' })
+          return
+        }
+        const to = { day, period: row.n }
+        const verdict = verdictFor({ slot, from }, to)
+        if (verdict?.ok) onMoveRequest({ slot, from, to })
+        else onMoveBlocked?.({ slot, from, to, reason: verdict?.reason })
+      },
+    }
+  }, [editable, readOnly, onMoveRequest, onMoveBlocked, drag, cellAt, verdictFor, rows])
 
   if (!slots.length && !editable) {
     return (
@@ -266,8 +393,18 @@ export function TimetableBoard({
 
   return (
     <>
+      {dragApi.enabled ? (
+        /* One line, where the gesture is available and nowhere else. The phone
+           agenda below has no cells to drop into, and a reader on a touch device
+           gets the editor instead — so neither is told about a drag it cannot
+           make. */
+        <p className="meta mb-2">
+          Drag a period to another cell to move it, or focus one and hold Alt with an arrow key. Nothing is
+          written until the move is confirmed.
+        </p>
+      ) : null}
       <div className="hidden lg:block">
-        <DesktopBoard slots={slots} byCell={byCell} rows={rows} gaps={gaps} {...cell} />
+        <DesktopBoard slots={slots} byCell={byCell} rows={rows} gaps={gaps} drag={dragApi} {...cell} />
       </div>
       <div className="lg:hidden">
         <MobileAgenda slots={slots} byCell={byCell} rows={rows} gaps={gaps} liveDay={liveDay} {...cell} />

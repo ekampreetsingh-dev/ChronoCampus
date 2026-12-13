@@ -161,6 +161,26 @@ export const prefersReducedMotion = () =>
   window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /**
+ * A drag.
+ *
+ * Momentum is off and the card snaps back to its own cell, because a period on a
+ * timetable is not a puck: it has one place it belongs, and if the reader lets go
+ * over a cell that will not take it, the honest answer is that nothing moved. The
+ * transition back is the snappy spring, so a refused drag reads as the board
+ * declining rather than as the card drifting home.
+ */
+export const DRAG = {
+  dragMomentum: false,
+  dragElastic: 0.05,
+  dragSnapToOrigin: true,
+  dragTransition: { power: 0.12, timeConstant: 180, bounceStiffness: 480, bounceDamping: 38 },
+}
+
+/** What the held card does: it lifts clear of the board, so the reader can see the
+    cell underneath it — which is the cell they are about to be asked about. */
+export const DRAG_LIFT = { scale: 1.03 }
+
+/**
  * A counter's own easing. Numbers are read, not watched: this is quick, linear at
  * the end, and never runs more than once per value change.
  */

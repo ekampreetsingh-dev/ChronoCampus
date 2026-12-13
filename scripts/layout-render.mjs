@@ -256,7 +256,10 @@ const container = window.document.getElementById('root')
 const doc = () => window.document
 const cssText = fs.readFileSync(path.join(ROOT, 'src', 'index.css'), 'utf8')
 const click = (el) => el?.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }))
-const key = (el, k) => el?.dispatchEvent(new window.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }))
+/* `init` carries modifiers: a keyboard equivalent of a drag is Alt + arrow, and a
+   harness that cannot press Alt cannot test it. */
+const key = (el, k, init) =>
+  el?.dispatchEvent(new window.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...init }))
 
 const ROLES = [
   { role: 'admin', email: 'principal@chronocampus.edu.in', home: '/admin', name: 'Col. S. S. Gill (Retd.)' },
@@ -720,6 +723,239 @@ for (const who of ROLES) {
       }
       check(`${where}: the page is held by the frame, not by the document`, frame().contains(page) && page.closest('.shell') === shellEl())
     })
+  }
+}
+
+/* ============ 7 · admin: a period moves, and only after it is confirmed ===== */
+
+section('7 · admin: a period can be moved across the board, and nothing is written until it is confirmed')
+{
+  await setWidth(1440)
+  await enterRole(ROLES[0])
+  const link = [...navScroller().querySelectorAll('a')].find((a) => a.getAttribute('href') === '/admin/timetable')
+  click(link)
+  await waitFor(() => mainEl().querySelector('.board table'), { timeout: 20000, label: 'the master board' })
+  await settle({ min: 400 })
+
+  const DAYNAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+  const board = () => mainEl().querySelector('.board table')
+  const cells = () => new Map([...board().querySelectorAll('td[data-cell]')].map((td) => [td.getAttribute('data-cell'), td]))
+  const cardIn = (td) => td?.querySelector('button.period[data-movable="true"]') || null
+  const toasts = () => text(doc().querySelector('[role="region"][aria-label="Notifications"]'))
+  const dialogs = () => [...doc().querySelectorAll('[role="dialog"]')]
+  const moveDialog = () => dialogs().find((d) => text(d).includes('Move this period?')) || null
+
+  const filledCells = [...cells()].filter(([, td]) => td.querySelector('button.period[data-movable="true"]')).map(([k]) => k)
+  const periods = [...new Set([...cells().keys()].map((k) => Number(k.split('|')[1])))].sort((a, b) => a - b)
+  /* Which class is this board? Not the prose that says so — "Today in Playway-A"
+     runs straight into "4 periods published for Thursday", and a name pulled out
+     of that with a regex comes back as "Playway-A4", a class that does not exist.
+     The board is one class's week and nothing else, so the class is the one whose
+     slots fill exactly these cells with exactly these subjects. The check below
+     then ties that answer back to what the page says, so a wrong derivation is a
+     failure rather than a silently empty test. */
+  const subjectOn = (k) => {
+    const card = cells().get(k)?.querySelector('button.period[data-movable="true"]')
+    const label = card?.getAttribute('aria-label') || ''
+    return label.split(': ')[1]?.split(' with ')[0] || ''
+  }
+  const seeded = (await pitchStore.ready()).timetable_slots
+  const activeClass =
+    [...new Set(seeded.map((s) => s.class_section))].find((c) => {
+      const mine = seeded.filter((s) => s.class_section === c)
+      return (
+        mine.length === filledCells.length &&
+        filledCells.every((k) => mine.some((s) => `${s.day}|${Number(s.period)}` === k && String(s.subject) === subjectOn(k)))
+      )
+    }) || null
+  check('the board names the class it is reading', Boolean(activeClass) && has(mainEl(), `Today in ${activeClass}`), activeClass || 'no class matched the board')
+  check('the board is the whole week, one cell per day and period', cells().size === DAYNAMES.filter((d) => [...cells().keys()].some((k) => k.startsWith(`${d}|`))).length * periods.length, `${cells().size} cells, ${periods.length} periods`)
+  check('every cell says which day and period it is, so a drop can be found', [...cells().keys()].every((k) => /^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\|\d+$/.test(k)), [...cells().keys()].slice(0, 3).join(', '))
+  check('the board offers the drag where the drag works', has(mainEl(), 'Drag a period to another cell') && has(mainEl(), 'Nothing is written until the move is confirmed'))
+
+  check('a filled cell can be picked up', filledCells.length > 0, `${filledCells.length} filled`)
+  check('an open cell cannot, because there is nothing in it to move', [...cells()].filter(([, td]) => td.querySelector('button.period[data-empty="true"]')).every(([, td]) => !td.querySelector('[data-movable]')))
+
+  /* Alt + arrow is the keyboard equivalent of the same gesture, and it has to
+     reach the same place: a request, a verdict, a confirmation, a write. */
+  const before = await pitchStore.ready()
+  const totalBefore = before.timetable_slots.length
+
+  let moved = null
+  let refused = null
+  for (const key0 of filledCells) {
+    if (moved && refused) break
+    const [day, p] = key0.split('|')
+    const di = DAYNAMES.indexOf(day)
+    const right = cells().get(`${DAYNAMES[di + 1]}|${p}`)
+    if (!right) continue
+    const card = cardIn(cells().get(key0))
+    const subject = text(card).trim().split('\n')[0]
+    card.focus()
+    key(card, 'ArrowRight', { altKey: true })
+    await sleep(120)
+
+    if (cardIn(right)) {
+      /* The destination already holds one of this class's periods. */
+      if (!refused) {
+        const said = toasts()
+        check('a cell this class already fills refuses the move and says why', !moveDialog() && said.includes('stays where it is') && said.includes('already holds'), said.slice(0, 120))
+        const st = await pitchStore.ready()
+        check('a refused move wrote nothing', st.timetable_slots.length === totalBefore)
+        refused = { day, period: p, subject }
+      }
+      continue
+    }
+
+    const dialog = moveDialog()
+    if (!dialog) {
+      /* The conflict engine refused it: the teacher or the room is already
+         somewhere else at that bell. That is a correct answer too, and it has to
+         arrive as an explanation and not as silence. */
+      const said = toasts()
+      check('a move the school cannot take is refused out loud, not dropped', said.includes('stays where it is') && said.length > 30, said.slice(0, 140))
+      continue
+    }
+
+    check('the confirmation names the lesson', text(dialog).includes(subject), subject)
+    check('the confirmation names where it is and where it would go', text(dialog).includes(`${day} P${Number(p)}`) && text(dialog).includes(`${DAYNAMES[di + 1]} P${Number(p)}`), text(dialog).slice(0, 160))
+    check('the confirmation says the school is checked again before it is written', has(dialog, 'checked again before it is written'))
+
+    const slotId = before.timetable_slots.find((s) => s.day === day && Number(s.period) === Number(p) && s.class_section === activeClass)?.id
+
+    /* Cancel first: the reader has to be able to change their mind. */
+    click([...dialog.querySelectorAll('button')].find((b) => text(b).trim() === 'Cancel'))
+    await goneBy(moveDialog)
+    const stCancelled = await pitchStore.ready()
+    check('cancelling the move leaves the board exactly as it was', stCancelled.timetable_slots.length === totalBefore && Boolean(stCancelled.timetable_slots.find((s) => String(s.id) === String(slotId) && s.day === day && Number(s.period) === Number(p))))
+
+    /* Then take it. */
+    card.focus()
+    key(cardIn(cells().get(key0)) || card, 'ArrowRight', { altKey: true })
+    await waitFor(() => moveDialog(), { timeout: 4000, label: 'the move confirmation again' }).catch(() => null)
+    const again = moveDialog()
+    if (!again) continue
+    click([...again.querySelectorAll('button')].find((b) => text(b).trim() === 'Move it'))
+    await goneBy(moveDialog)
+    await waitFor(() => toasts().includes('Period moved'), { timeout: 8000, label: 'the move to land' }).catch(() => null)
+
+    const after = await pitchStore.ready()
+    const row = after.timetable_slots.find((s) => String(s.id) === String(slotId))
+    check('the lesson moved, and it is still one lesson', Boolean(row) && row.day === DAYNAMES[di + 1] && Number(row.period) === Number(p) && after.timetable_slots.filter((s) => String(s.id) === String(slotId)).length === 1, row ? `${row.day} P${row.period}` : 'row gone')
+    check('a move did not leave the original behind', after.timetable_slots.length === totalBefore, `${totalBefore} before, ${after.timetable_slots.length} after`)
+    check('a move did not copy the lesson into the new cell', after.timetable_slots.filter((s) => s.day === DAYNAMES[di + 1] && Number(s.period) === Number(p) && s.class_section === row?.class_section && s.subject === row?.subject).length === 1)
+    check('the move is recorded as a move, with both ends of it', after.audit_logs[0]?.action === 'timetable.move' && after.audit_logs[0]?.target.includes(`${day} P${Number(p)}`) && after.audit_logs[0]?.target.includes(`${DAYNAMES[di + 1]} P${Number(p)}`), after.audit_logs[0]?.target)
+    check('the reader is told what moved and where it went', toasts().includes('Period moved') && toasts().includes(row?.subject || ''), toasts().slice(0, 140))
+    moved = { day, to: DAYNAMES[di + 1], period: p, subject: row?.subject }
+  }
+
+  check('the board also met a cell it had to refuse', Boolean(refused), refused ? `${refused.subject} on ${refused.day}` : 'no occupied neighbour was tried')
+
+  /* This demo school is saturated: 2,459 periods across 78 teachers is about
+     thirty periods each in a thirty-cell week, so a teacher is nearly always
+     already standing in the destination bell with another class and the move is
+     correctly refused — which is what the loop above kept meeting. To reach the
+     write, clear the destination of what would block it: this class's own period
+     there, and anyone else holding that teacher or that room at that bell. What
+     is then under test is the move, not whether the seed has a spare teacher.
+
+     Nothing here is hard-coded to a day. The board reads whichever class the
+     picker opened on, and that class's week is its own — a pre-primary row does
+     not run the same days a senior one does — so the source cell, the direction
+     and the destination are all read off the board in front of the harness. */
+  let wrote = null
+  for (const p of [...periods].reverse()) {
+    if (wrote) break
+    const rowDays = DAYNAMES.filter((d) => cells().get(`${d}|${p}`))
+    const fromDay = rowDays.find((d) => cardIn(cells().get(`${d}|${p}`)))
+    if (!fromDay) continue
+    const di = DAYNAMES.indexOf(fromDay)
+    const toDay = cells().get(`${DAYNAMES[di + 1]}|${p}`) ? DAYNAMES[di + 1] : rowDays[di - 1]
+    const arrow = toDay === DAYNAMES[di + 1] ? 'ArrowRight' : 'ArrowLeft'
+    if (!toDay) continue
+
+    const st0 = await pitchStore.ready()
+    const source = st0.timetable_slots.find((s) => s.class_section === activeClass && s.day === fromDay && Number(s.period) === p)
+    if (!source) continue
+    const room = String(source.room || '').trim().toLowerCase().replace(/\s+/g, ' ')
+    const clearing = st0.timetable_slots.filter(
+      (s) =>
+        s.day === toDay &&
+        Number(s.period) === p &&
+        String(s.id) !== String(source.id) &&
+        (s.class_section === activeClass ||
+          String(s.teacher_id) === String(source.teacher_id) ||
+          (room && String(s.room || '').trim().toLowerCase().replace(/\s+/g, ' ') === room)),
+    )
+    if (!clearing.length) continue
+    const gone = new Set(clearing.map((s) => String(s.id)))
+    await pitchStore.mutate((s) => ({ ...s, timetable_slots: s.timetable_slots.filter((x) => !gone.has(String(x.id))) }))
+    const opened = await waitFor(() => !cardIn(cells().get(`${toDay}|${p}`)), { timeout: 12000, label: 'the cleared cell to reach the board' })
+      .then(() => true)
+      .catch(() => false)
+    await settle({ min: 300 })
+    if (!opened) continue
+    const total = (await pitchStore.ready()).timetable_slots.length
+
+    const src = cardIn(cells().get(`${fromDay}|${p}`))
+    if (!src) continue
+    src.focus()
+    key(src, arrow, { altKey: true })
+    await sleep(140)
+    const dialog = moveDialog()
+    if (!dialog) continue
+
+    check('a move the school can take asks before it writes', has(dialog, 'Move this period?') && has(dialog, source.subject), source.subject)
+    check('the question names both ends of the move', has(dialog, `${fromDay} P${p}`) && has(dialog, `${toDay} P${p}`), text(dialog).slice(0, 150))
+
+    /* Cancel first: the reader has to be able to change their mind, and a
+       cancelled move has to leave the board exactly as it was. */
+    click([...dialog.querySelectorAll('button')].find((b) => text(b).trim() === 'Cancel'))
+    await goneBy(moveDialog)
+    const stCancelled = await pitchStore.ready()
+    check('cancelling leaves the lesson where it was', Boolean(stCancelled.timetable_slots.find((s) => String(s.id) === String(source.id) && s.day === fromDay && Number(s.period) === p)) && stCancelled.timetable_slots.length === total)
+
+    const again0 = cardIn(cells().get(`${fromDay}|${p}`))
+    again0.focus()
+    key(again0, arrow, { altKey: true })
+    const again = await waitFor(() => moveDialog(), { timeout: 4000, label: 'the confirmation again' }).catch(() => null)
+    if (!again) continue
+    click([...again.querySelectorAll('button')].find((b) => text(b).trim() === 'Move it'))
+    await goneBy(moveDialog)
+    await waitFor(() => toasts().includes('Period moved'), { timeout: 10000, label: 'the move to land' }).catch(() => null)
+
+    const after = await pitchStore.ready()
+    const row = after.timetable_slots.find((s) => String(s.id) === String(source.id))
+    check('the lesson moved, and it is still one lesson', Boolean(row) && row.day === toDay && Number(row.period) === p, row ? `${row.day} P${row.period}` : 'the row is gone')
+    check('a move does not leave the original behind or copy the lesson', after.timetable_slots.length === total && after.timetable_slots.filter((s) => s.class_section === activeClass && s.day === toDay && Number(s.period) === p).length === 1, `${total} before, ${after.timetable_slots.length} after`)
+    check('the move is recorded as a move, with both ends of it', after.audit_logs[0]?.action === 'timetable.move' && after.audit_logs[0]?.target.includes(`${fromDay} P${p}`) && after.audit_logs[0]?.target.includes(`${toDay} P${p}`), after.audit_logs[0]?.target)
+    check('the reader is told what moved and where it went', toasts().includes('Period moved') && toasts().includes(source.subject), toasts().slice(0, 150))
+    await waitFor(() => cardIn(cells().get(`${toDay}|${p}`)), { timeout: 10000, label: 'the board to redraw' }).catch(() => null)
+    check('the board redraws with the lesson in its new cell', Boolean(cardIn(cells().get(`${toDay}|${p}`))) && !cardIn(cells().get(`${fromDay}|${p}`)))
+    wrote = { subject: source.subject, from: fromDay, to: toDay, period: p }
+  }
+  check('a move the school can take is offered, written once, and written as a move', Boolean(wrote), wrote ? `${wrote.subject} ${wrote.from} → ${wrote.to} P${wrote.period}` : 'no period could be moved on this board')
+
+  /* The edge of the week is a refusal, not a wrap: Monday has no cell to its left. */
+  {
+    const monday = [...cells()].find(([k, td]) => k.startsWith('Monday|') && cardIn(td))
+    if (monday) {
+      const [, card] = monday
+      const el = cardIn(card)
+      el.focus()
+      key(el, 'ArrowLeft', { altKey: true })
+      await sleep(140)
+      check('the edge of the week says so instead of wrapping to Saturday', !moveDialog() && toasts().includes('no cell that way'), toasts().slice(0, 120))
+    }
+  }
+
+  /* The teacher and room readings draw one person's week across every class, so a
+     cell there is not a cell this period could occupy. */
+  {
+    const seg = [...mainEl().querySelectorAll('.seg-item')].find((b) => text(b).trim() === 'Teacher')
+    click(seg)
+    await settle({ min: 400 })
+    check('the teacher reading offers no drag, because a cell there belongs to whichever class holds it', mainEl().querySelectorAll('[data-movable]').length === 0 && !has(mainEl(), 'Drag a period to another cell'), `${mainEl().querySelectorAll('[data-movable]').length} movable`)
   }
 }
 

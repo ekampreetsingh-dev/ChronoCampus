@@ -1613,6 +1613,49 @@
     border-color: var(--color-brand);
     color: var(--text-1);
   }
+
+  /* ------------------------------------------------------------------------
+     Moving a period
+     A drag is three states the reader has to be able to tell apart without
+     reading anything: the card in the air, the cell that will take it, and the
+     cell that will not. "Invalid" that looks like "hover" is a refusal they
+     only discover on release, which is the one moment they cannot undo.
+     Every property here is one the card already transitions — background,
+     border colour, transform — so a cell lights in the time it takes to see.
+     ------------------------------------------------------------------------ */
+  .period[data-movable='true'] {
+    cursor: grab;
+  }
+  .period[data-movable='true']:active {
+    cursor: grabbing;
+  }
+  /* Out of the pointer's way for as long as it is held, or the cell underneath it
+     can never be found: the card in the air would keep reporting itself as the
+     thing being dragged over. */
+  .period[data-dragging='true'] {
+    pointer-events: none;
+    z-index: 30;
+    border-color: var(--color-brand);
+    box-shadow: var(--shadow-pop);
+  }
+  .board-cell[data-drop='valid'] .period {
+    background: var(--selected);
+    border-color: var(--color-brand);
+    border-style: dashed;
+    color: var(--text-accent);
+  }
+  .board-cell[data-drop='invalid'] .period {
+    background: rgba(239, 68, 68, 0.13);
+    border-color: var(--color-danger);
+    border-style: dashed;
+    color: var(--color-danger-ink);
+  }
+  /* Where it came from, so a long drag across a wide board still has a home to
+     snap back to that the reader can see. */
+  .board-cell[data-origin='true'] .period {
+    outline: 1px dashed var(--color-line-strong);
+    outline-offset: -3px;
+  }
   .period-title {
     font-family: var(--font-display);
     font-size: var(--text-xs);
