@@ -1586,8 +1586,8 @@
   width: 100%;
   height: 100%;
   min-height: 62px;
-  padding: 8px 9px 8px 12px;
-  border-radius: 11px;
+  padding: 8px 9px 8px 11px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--tone-line);
   border-left: 3px solid var(--tone);
   background: var(--tone-soft);
@@ -1599,12 +1599,9 @@
     background 0.16s var(--ease-glass);
 }
 .period:hover {
-  transform: translateY(-2px);
-  background: color-mix(in oklab, var(--tone) 22%, white);
-  box-shadow: 0 12px 24px -16px rgba(20, 40, 68, 0.6);
-}
-.period:hover {
-  background: color-mix(in oklab, var(--tone) 30%, #101a28);
+  transform: translateY(-1px);
+  background: color-mix(in oklab, var(--tone) 26%, var(--glass-3));
+  box-shadow: 0 10px 22px -18px rgba(0, 0, 0, 0.9);
 }
 .period[data-locked] {
   cursor: default;
@@ -1616,11 +1613,10 @@
 .period[data-now='true'] {
   background: var(--tone);
   border-color: var(--tone);
-  color: #fff;
-  box-shadow: 0 14px 30px -16px rgba(20, 40, 68, 0.7);
-}
-.period[data-now='true'] {
-  color: #08111d;
+  /* The cell that is running right now is filled, and its ink is the near-black
+     the filled brand buttons carry everywhere else in the app. */
+  color: #0b0b0d;
+  box-shadow: 0 12px 26px -18px rgba(0, 0, 0, 0.95);
 }
 .period[data-sub='true'] {
   border-style: dashed;
@@ -1628,8 +1624,14 @@
 .period[data-empty='true'] {
   background: transparent;
   border: 1px dashed var(--color-line-strong);
+  border-left: 1px dashed var(--color-line-strong);
   color: var(--text-3);
   box-shadow: none;
+}
+/* The bell that is running school-wide, named in the gutter beside its time. */
+.time-rail[data-now='true'] {
+  color: var(--text-accent);
+  font-weight: 800;
 }
 .period-title {
   font-family: var(--font-display);

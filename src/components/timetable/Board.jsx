@@ -30,8 +30,8 @@ function PeriodCard({ slot, day, period, periodDef, mode, liveDay, livePeriod, e
   if (!slot) {
     if (!editable) {
       return (
-        <div className="period" data-empty="true" aria-label={`${day} ${p.label} — free period`}>
-          <span className="period-title">Free</span>
+        <div className="period" data-empty="true" aria-label={`${day} ${p.label} — open slot, nothing assigned`}>
+          <span className="period-title">Open slot</span>
         </div>
       )
     }
@@ -152,8 +152,12 @@ function DesktopBoard({ slots, byCell, rows, gaps, ...cell }) {
               <Fragment key={p.n}>
                 <tr>
                   <th scope="row" className="p-0">
-                    <div className="time-rail h-full flex flex-col items-end justify-center py-1">
-                      <span className={cell.livePeriod === p.n ? 'text-[color:var(--color-brand-ink)]' : ''}>{p.label}</span>
+                    <div className="time-rail h-full flex flex-col items-end justify-center gap-0.5 py-1" data-now={cell.livePeriod === p.n ? 'true' : undefined}>
+                      <span className="inline-flex items-center gap-1.5">
+                        {cell.livePeriod === p.n ? <span className="dot" data-tone="brand" aria-hidden /> : null}
+                        <span>{p.label}</span>
+                        {cell.livePeriod === p.n ? <span className="text-2xs font-bold">(Now)</span> : null}
+                      </span>
                       <span className="opacity-70 font-normal">{p.start}</span>
                     </div>
                   </th>

@@ -715,6 +715,24 @@ section('3 · Today’s timetable: the board, its times and the period drawer')
     )
     check('the marked cell holds the subject the hero named', has(liveCell, subjectShort(day.live.subject)), text(liveCell))
   }
+  /* The board's own furniture: an unassigned cell says so in words instead of
+     looking like a filled one, the bell that is running is named in the gutter
+     beside its time, and today is the column that carries the marker. */
+  const openSlots = [...container.querySelectorAll('.period[data-empty="true"]')]
+  check(
+    'an unassigned cell reads as an open slot, never as a period',
+    openSlots.every((c) => /open slot/i.test(text(c)) && (c.getAttribute('aria-label') || '').includes('open slot')),
+    openSlots.slice(0, 3).map((c) => text(c) || c.getAttribute('aria-label')).join(' | ') || 'none on this board',
+  )
+  const gutters = [...container.querySelectorAll('.time-rail')]
+  const nowGutters = gutters.filter((g) => g.getAttribute('data-now') === 'true')
+  check('exactly one gutter row is marked as running, and only while a bell runs', nowGutters.length === (plan.current ? 1 : 0), `${nowGutters.length} marked of ${gutters.length}`)
+  if (plan.current && nowGutters[0]) {
+    check('the running bell is named in the gutter with its dot', has(nowGutters[0], '(Now)') && Boolean(nowGutters[0].querySelector('.dot')), text(nowGutters[0]))
+    check('the gutter marked as running is the bell the clock says is running', text(nowGutters[0]).includes(periodName(plan.current)), `${text(nowGutters[0])} vs ${periodName(plan.current)}`)
+  }
+  const todayHeads = [...container.querySelectorAll('.board-head [data-today="true"]')]
+  check("today's column is the one marked, and it is this day", todayHeads.length === 1 && has(todayHeads[0], plan.dayName.slice(0, 3)), todayHeads.map(text).join(' | '))
   /* Every filled cell is timed on this class's own bell schedule. */
   let timed = 0
   for (const row of week.rows.slice(0, 12)) {
