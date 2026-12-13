@@ -422,6 +422,16 @@ export default function AppShell({ role, children, actions }) {
               ref={shellRef}
               className="app-main scroll flex-1 min-w-0 min-h-0 px-4 sm:px-5 lg:px-6 pt-4 pb-[calc(var(--nav-bar-h)+24px)] md:pb-6 overflow-y-auto"
             >
+              {/* One pool of brand light, for a pointer that can hover and a
+                  reader who has not asked for less motion. It sits here — inside
+                  the scroller, outside the page — for two reasons. The shell
+                  paints an opaque canvas, so a light mounted beside the frame
+                  would be behind it and never seen; and it has to be a sibling of
+                  the page rather than a child of it, so it survives navigation and
+                  is never remounted, and so it is never inside the transformed
+                  wrapper a fixed position would otherwise be measured against. */}
+              <AmbientGlow />
+
               {/* Page-level actions (the reference draws them top-right of the
                   header). Rendered in the flow so the shell stays topbar-free. */}
               {actions ? <div className="flex flex-wrap justify-end gap-2 mb-3">{actions}</div> : null}
@@ -462,12 +472,6 @@ export default function AppShell({ role, children, actions }) {
           </motion.div>
         ) : null}
       </AnimatePresence>
-
-      {/* One pool of brand light under the whole shell, for a pointer that can
-          hover and a reader who has not asked for less motion. It is a sibling of
-          the frame rather than a child of any page, so it survives navigation and
-          is never remounted by a route change. */}
-      <AmbientGlow />
 
       <MobileNav role={role} />
 

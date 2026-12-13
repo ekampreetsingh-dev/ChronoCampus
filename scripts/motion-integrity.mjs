@@ -133,6 +133,7 @@ const ambient = /@media \(prefers-reduced-motion: reduce\) \{\s*\.ambient-glow \
 check('the pointer glow is switched off for reduced motion and for a thumb', ambient)
 check('the pointer glow cannot be clicked through and never scrolls', /\.ambient-glow \{[^}]*pointer-events: none/.test(css) && /\.ambient-glow \{[^}]*position: fixed/.test(css))
 check('the component behind it does not even mount one on a touch device', /if \(!on\) return null/.test(uiMotion) && /useDecorativeMotion/.test(uiMotion))
+check('decorative motion is refused for reduced motion as well as for a thumb', /setOn\(Boolean\(hover\) && !reduced\)/.test(uiMotion) && /const reduced = useReducedMotion\(\)/.test(uiMotion))
 
 /* ------------------------------------------------------------- 4. no glass tax */
 

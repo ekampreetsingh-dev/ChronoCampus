@@ -1071,6 +1071,50 @@ section('8 · admin: a page arrives once, the shell around it never moves, and n
   }
 }
 
+/* ====== 9 · admin: the pointer's light is behind the page, or it is nowhere == */
+
+section('9 · admin: the ambient light is for a pointer that can hover, and it sits behind the page')
+{
+  await setWidth(1440)
+  await enterRole(ROLES[0])
+  const glow = () => mainEl()?.querySelector(':scope > .ambient-glow') || null
+  const glows = () => doc().querySelectorAll('.ambient-glow').length
+
+  /* jsdom answers `(hover: hover) and (pointer: fine)` with yes and
+     `(prefers-reduced-motion: reduce)` with no, so an unstubbed run is the desktop
+     case that wants the light. Without knowing that, a harness would test the
+     negative case by accident and the positive one never at all. */
+  check('a pointer that can hover gets one light, and only one', glows() === 1 && Boolean(glow()), `${glows()} in the document`)
+  check('the light is inside the scroller, where the canvas is not opaque over it', Boolean(glow()) && glow()?.parentElement === mainEl())
+  check('the light is the scroller’s first child, so the page is painted after it', mainEl()?.firstElementChild === glow())
+  check('the light is decoration and says so', glow()?.getAttribute('aria-hidden') === 'true')
+  check('the light cannot be clicked, focused or scrolled', /pointer-events:\s*none/.test(cssText.match(/\.ambient-glow\s*\{([^}]*)\}/)?.[1] || ''))
+  check('the page is lifted above it, so it reads in the gutters and not over a figure', /\.app-main > \*:not\(\.ambient-glow\) \{\s*position: relative;\s*z-index: 1;/.test(cssText))
+  check('the page is still one page, with the light beside it and not around it', mainEl().querySelectorAll(':scope > [data-page-transition]').length === 1 && Boolean(mainEl().querySelector('h1')))
+
+  /* A pointer that cannot hover gets no light at all, and the component does not
+     mount one — hiding it would still cost a layer, two springs and a listener on
+     every pointer move. The hover query has to be answered no explicitly: jsdom
+     says yes to it by default, so "not yes" cannot be left to the environment.
+
+     The reduced-motion half of the same gate is not tested here, and cannot be.
+     Framer Motion reads `(prefers-reduced-motion: reduce)` once and keeps the
+     MediaQueryList it was given, so a stub installed after this run's first mount
+     never reaches it; in a browser the setting changes through that same
+     subscription and the light goes away. What this harness can prove is the
+     pointer half, and `scripts/motion-integrity.mjs` reads the reduced-motion half
+     off the source: the component's own guard, and the stylesheet hiding the
+     element under the query as well. */
+  const realMatchMedia = window.matchMedia
+  const noHover = (query) => (/hover:\s*hover/.test(query) ? { media: query, matches: false, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false } : realMatchMedia.call(window, query))
+  window.matchMedia = noHover
+  await enterRole(ROLES[0])
+  check('a pointer that cannot hover gets no light either', glows() === 0, `${glows()} rendered`)
+  check('and the shell is whole without it', Boolean(frame()) && Boolean(aside()) && mainEl().querySelectorAll(':scope > [data-page-transition]').length === 1 && Boolean(mainEl().querySelector('h1')))
+
+  window.matchMedia = realMatchMedia
+}
+
 /* ================================= summary ================================= */
 
 console.log('')

@@ -1458,6 +1458,13 @@
       display: none;
     }
   }
+  /* The light is ambient, which means behind: the page and everything in it is
+     lifted a layer, so the glow shows in the gutters between panels and never
+     washes over a figure somebody is trying to read. */
+  .app-main > *:not(.ambient-glow) {
+    position: relative;
+    z-index: 1;
+  }
 
   /* A column in a bar chart. Same rule as a bar: the height is the value and the
      arrival is a scaleY from the baseline it is measured against. */
