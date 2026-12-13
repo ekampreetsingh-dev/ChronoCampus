@@ -40,6 +40,10 @@ export function DataTable({
   pageSize = 25,
   initialSort,
   onRowClick,
+  /* Which row the reader has opened elsewhere on the page. A table that answers a
+     click has to say which click it answered, or the pane beside it looks like it
+     chose on its own. */
+  selectedId,
   toolbar,
   searchKeys,
   searchPlaceholder = 'Search rows',
@@ -200,10 +204,14 @@ export function DataTable({
             <tbody>
               {shown.map((row, i) => {
                 const clickable = typeof onRowClick === 'function'
+                const id = getRowId ? String(getRowId(row, i)) : String(i)
+                const chosen = selectedId != null && String(selectedId) === id
                 return (
                   <tr
                     key={getRowId ? getRowId(row, i) : i}
                     data-clickable={clickable || undefined}
+                    data-selected={chosen || undefined}
+                    aria-selected={clickable && chosen ? true : undefined}
                     onClick={clickable ? () => onRowClick(row) : undefined}
                     tabIndex={clickable ? 0 : undefined}
                     onKeyDown={

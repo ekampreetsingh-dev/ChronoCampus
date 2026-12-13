@@ -61,7 +61,7 @@ function BoardPreview() {
             key={d}
             data-tone={d === liveDay ? 'brand' : 'neutral'}
             className={`num text-2xs font-bold text-center py-1.5 rounded-[9px] border ${
-              d === liveDay ? 'bg-[color:var(--tone)] text-white border-transparent' : 't3 border-[color:var(--color-line-soft)] bg-[color:var(--well)]'
+              d === liveDay ? 'bg-[color:var(--tone-soft)] text-[color:var(--tone-ink)] border-[color:var(--tone)]' : 't3 border-[color:var(--color-line-soft)] bg-[color:var(--well)]'
             }`}
           >
             {d.slice(0, 3)}
@@ -81,7 +81,7 @@ function BoardPreview() {
                   data-tone={slot ? subjectTone(slot.subject) : 'neutral'}
                   className={`h-[42px] rounded-[10px] border px-2 py-1 flex flex-col justify-center overflow-hidden min-w-0 ${
                     live
-                      ? 'bg-[color:var(--tone)] border-transparent text-white'
+                      ? 'bg-[color:var(--tone-soft)] border-[color:var(--tone)] text-[color:var(--tone-ink)]'
                       : slot
                         ? 'bg-[color:var(--tone-soft)] border-[color:var(--tone-line)]'
                         : 'border-dashed border-[color:var(--color-line-strong)] bg-[color:var(--cell-empty)]'

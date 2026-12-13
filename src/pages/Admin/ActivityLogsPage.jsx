@@ -208,7 +208,7 @@ export function ActivityLogsPage() {
       onClick={onClick}
       className={cx(
         'chip cursor-pointer transition-colors',
-        on ? '!bg-[color:var(--tone)] !border-[color:var(--tone)] text-white' : 'hover:border-[color:var(--tone-line)]',
+        on ? 'shadow-[0_0_0_1.5px_var(--tone)]' : 'hover:border-[color:var(--tone-line)]',
       )}
     >
       {children}

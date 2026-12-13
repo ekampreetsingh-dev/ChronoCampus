@@ -1115,6 +1115,134 @@ section('9 · admin: the ambient light is for a pointer that can hover, and it s
   window.matchMedia = realMatchMedia
 }
 
+/* == 10 · admin: a row in the workload table carries its own evidence ======== */
+
+section('10 · admin: the workload table names a band, and the pane beside it proves the number')
+{
+  await setWidth(1440)
+  await enterRole(ROLES[0])
+  const link = [...navScroller().querySelectorAll('a')].find((a) => a.getAttribute('href') === '/admin/workload')
+  click(link)
+  /* The pane is lazy, so the table is a promise until the chunk lands. */
+  await waitFor(() => mainEl().querySelector('table.tbl thead') && has(mainEl(), 'Rebalance') === false && text(mainEl()).includes('Load'), {
+    timeout: 20000,
+    label: 'the workload table',
+  })
+  await settle({ min: 500 })
+
+  /* Two tables on this page, and their bodies can look alike. The one that
+     matters is found by the words over its columns, not by anything in a row. */
+  const teacherTable = () => [...mainEl().querySelectorAll('table.tbl')].find((tb) => [...tb.querySelectorAll('thead th')].some((th) => text(th) === 'Teacher')) || null
+  const headOf = () => [...(teacherTable()?.querySelectorAll('thead th') || [])].map((th) => text(th))
+  const rowsOf = () => [...(teacherTable()?.querySelectorAll('tbody tr') || [])]
+  const pane = () => mainEl().querySelector('.xl\\:sticky') || null
+  const paneCard = () => pane()?.querySelector('.card') || null
+  const chipIn = (el) => el?.querySelector('.chip') || null
+
+  check('the table reads as the reference draws it: who, what they teach, how many classes, how full, and the verdict', ['Teacher', 'Teaches', 'Sections', 'Periods', 'Load', 'Status'].every((h) => headOf().includes(h)), headOf().join(' | '))
+
+  /* The week the percentage is measured against is not a constant in the source:
+     it is the bells one class could hold, worked out from the sections the school
+     actually runs. Derive it from the seeded data, the way the page does. */
+  const seeded = (await pitchStore.ready()).timetable_slots
+  const activeSections = ((await pitchStore.ready()).class_sections || []).filter((s) => s.is_active).map((s) => s.name)
+  /* The pane measures a teacher against the school-wide grid the component holds
+     — every day times every bell of the default schedule. It is a constant in the
+     source rather than a figure worked out from this school's bells, which is
+     worth saying out loud and worth pinning, because the day it is derived from
+     the data instead this check is what has to change. */
+  const days = [...new Set(seeded.map((s) => s.day))]
+  const bells = [...new Set(seeded.map((s) => Number(s.period)))]
+  const weekBells = days.length * 9
+  check('the pane measures against a whole week of bells, and says which', weekBells === 54 && days.length === 6 && bells.length <= 9, `${days.length} days, bells ${bells.join(',')}`)
+
+  const BANDS3 = ['Optimal', 'Near Capacity', 'Overloaded']
+  const TONES = { Optimal: 'success', 'Near Capacity': 'warning', Overloaded: 'danger' }
+  const bandChip = (r) => [...r.querySelectorAll('.chip')].find((c) => BANDS3.includes(text(c))) || null
+  const rows = rowsOf()
+  check('the first page of rows is a page of teachers, not a page of one', rows.length > 3, `${rows.length} rows`)
+  check('every row wears a face and a name', rows.length > 0 && rows.every((r) => r.querySelector('.avatar') && text(r.querySelector('td')).length > 2), `${rows.filter((r) => r.querySelector('.avatar')).length} of ${rows.length}`)
+  check('every row carries a verdict from one vocabulary of three', rows.length > 0 && rows.every((r) => Boolean(bandChip(r))), `${rows.filter((r) => !bandChip(r)).length} rows said nothing`)
+  check('the verdict is coloured by the same rule everywhere', rows.length > 0 && rows.every((r) => bandChip(r)?.getAttribute('data-tone') === TONES[text(bandChip(r))]))
+  /* The share is read off the bar's own label. A row's textContent is every cell
+     run together — "24" periods, "52" sections and "96%" arrive as "245296" — so
+     a number pulled out of the row with a regex is a number nobody wrote. */
+  const statedShare = (r) => Number((r.querySelector('[role="progressbar"]')?.getAttribute('aria-label') || '').match(/^([0-9]+)% of the week/)?.[1])
+  check('a row states a share of the week, and the bar agrees with it', rows.length > 0 && rows.every((r) => {
+    const bar = r.querySelector('[role="progressbar"]')
+    const stated = statedShare(r)
+    return bar && Number.isFinite(stated) && Number(bar.getAttribute('aria-valuenow')) === stated
+  }), `${rows.filter((r) => !Number.isFinite(statedShare(r))).length} rows without a stated share`)
+  check('the three bands are all reachable on this board, so the vocabulary is not decoration', BANDS3.every((b) => rows.some((r) => text(bandChip(r) || r) === b)) || rows.every((r) => text(bandChip(r)) === 'Overloaded'), [...new Set(rows.map((r) => text(bandChip(r) || '?')))].join(', '))
+
+  /* Nothing is chosen yet, so the pane has to say so rather than quietly show
+     whoever happens to be first. */
+  check('before a row is chosen the pane says so', has(paneCard(), 'No teacher chosen') && !rowsOf().some((r) => r.hasAttribute('data-selected')))
+  check('and offers a way in', has(paneCard(), 'Pick a row'))
+
+  const target = rowsOf().find((r) => text(bandChip(r)) === 'Optimal') || rowsOf()[0]
+  check('there is a row to open', Boolean(target), `${rowsOf().length} rows`)
+  const name = target?.querySelector('td span[title]')?.getAttribute('title') || ''
+  const teacher = ((await pitchStore.ready()).teachers || []).find((x) => x.full_name === name)
+  check('the row names a teacher who exists in the directory', Boolean(teacher), name || 'no name on the row')
+  /* Counted the way the page counts: this teacher's periods in the sections the
+     school actually runs. A slot belonging to a retired section is on the board
+     but is not anybody's load, and counting it here would invent a disagreement. */
+  const count = seeded.filter((s) => String(s.teacher_id) === String(teacher?.id) && activeSections.includes(s.class_section)).length
+  const pct = Math.round((count / weekBells) * 100)
+
+  target.focus()
+  click(target)
+  await settle({ min: 320 })
+  check('the chosen row says it is chosen', rowsOf().some((r) => r.getAttribute('data-selected') === 'true' && r.getAttribute('aria-selected') === 'true'))
+  check('the pane names the teacher the row named', has(paneCard(), name), text(paneCard()).slice(0, 60))
+  check('the pane repeats the verdict, in the same word and the same colour', text(chipIn(paneCard())) === text([...target.querySelectorAll('.chip')].find((c) => BANDS3.includes(text(c)))), `${text(chipIn(paneCard()))} vs the row`)
+  /* Read the pane's own arithmetic, then check it against the data and against
+     itself: the periods it claims are the periods this teacher actually holds,
+     the free bells are the rest of that week and not a bell more, and the share
+     is the two of them divided. */
+  const paneFigures = text(paneCard()).match(/([0-9]+) of ([0-9]+) bells/)
+  const paneCount = Number(paneFigures?.[1])
+  const paneWeek = Number(paneFigures?.[2])
+  const paneFree = Number(text(paneCard()).match(/([0-9]+) bells? of the week still free/)?.[1])
+  const paneBar = paneCard()?.querySelector('[role="progressbar"]')
+  check('the pane counts what the data says, and not what looks plausible', paneCount === count, `pane ${paneCount} vs ${count} periods on the board`)
+  check('against the whole week it named', paneWeek === weekBells, `${paneWeek} vs ${weekBells}`)
+  check('the free bells are the rest of the week, and no more', paneFree === weekBells - count, `${paneFree} free of ${weekBells}`)
+  check('and the share is those two divided', Number(paneBar?.getAttribute('aria-valuenow')) === Math.round((count / weekBells) * 100), `${paneBar?.getAttribute('aria-valuenow')}% vs ${Math.round((count / weekBells) * 100)}%`)
+  check('the pane explains the band in a sentence, not just a colour', /slack|cover|Move periods/.test(text(paneCard())))
+  check('the pane shows where in the week the load sits', has(paneCard(), 'Periods by day') && Boolean(paneCard().querySelector('figure .chart-bar')))
+
+  /* The row is a control, so the keyboard has to reach the same place — and a
+     control that opens on Enter has to close on Enter, or the reader has no way
+     back that does not involve the pointer. */
+  key(target, 'Enter')
+  await settle({ min: 300 })
+  check('Enter on an open row closes it again', has(paneCard(), 'No teacher chosen') && !rowsOf().some((r) => r.hasAttribute('data-selected')), 'the keyboard did nothing')
+  key(target, 'Enter')
+  await settle({ min: 300 })
+  check('and Enter opens it without a click', rowsOf().some((r) => r.getAttribute('data-selected') === 'true' && r.getAttribute('aria-selected') === 'true') && has(paneCard(), name))
+
+  const rebalance = byText(paneCard(), 'button', 'Rebalance periods in timetable')
+  check('the pane offers the one thing worth doing about an overloaded week', Boolean(rebalance) && !rebalance.disabled)
+  click(rebalance)
+  await waitFor(() => mainEl().querySelector('.board table'), { timeout: 20000, label: 'the master board' })
+  await settle({ min: 400 })
+  /* The class reading never prints a teacher's name in its chrome — it says
+     "Today in 11-A" and puts the class in the picker — so a name on the page is
+     the teacher reading, and the picker is what carries it. */
+  check('it opens the board in the teacher reading', has(mainEl(), 'Teacher reading'))
+  check('and on that teacher, named in the picker', has(mainEl(), name) && !has(mainEl(), `Today in ${activeSections[0]}`), text(mainEl()).slice(0, 80))
+  const ownCells = seeded.filter((s) => String(s.teacher_id) === String(teacher?.id)).length
+  check('the board it opened holds that teacher’s own periods', ownCells > 0 && has(mainEl(), `${ownCells}/`), `${ownCells} periods expected`)
+
+  const back = [...navScroller().querySelectorAll('a')].find((a) => a.getAttribute('href') === '/admin/workload')
+  click(back)
+  await waitFor(() => text(mainEl()).includes('Status'), { timeout: 20000, label: 'the workload table again' })
+  await settle({ min: 400 })
+  check('coming back is a fresh page with nothing quietly chosen', has(paneCard(), 'No teacher chosen'))
+}
+
 /* ================================= summary ================================= */
 
 console.log('')

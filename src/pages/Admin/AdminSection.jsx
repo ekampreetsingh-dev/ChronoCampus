@@ -1,5 +1,5 @@
 import { memo, Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
-import { Outlet, useNavigate } from 'react-router-dom'
+import { Outlet, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Activity,
   AlertTriangle,
@@ -1027,8 +1027,20 @@ const VIEWS = [
 export function AdminTimetable() {
   const { slots, teachers, sections, settings, conflicts, reload, loading, classSections, rooms, pushToast, holidays } = useTabProps()
   const { now, todayName, todayKey } = useApp()
-  const [mode, setMode] = useState('class')
-  const [value, setValue] = useState(classSections[0] || '')
+  const [params] = useSearchParams()
+  /* A figure on another page can name the teacher it came from, so the reader
+     lands on that teacher's own week rather than on the first class in the list
+     and has to find them again. The board still validates the answer below: an
+     unknown mode falls back to the class reading, an unknown name to the first
+     entry of whichever list is in play. */
+  const asked = params.get('mode')
+  const askedValue = params.get('value')
+  const [mode, setMode] = useState(VIEWS.some((v) => v.id === asked) ? asked : 'class')
+  const [value, setValue] = useState(
+    asked === 'teacher'
+      ? (teachers.find((t) => String(t.id) === String(askedValue))?.id ?? classSections[0] ?? '')
+      : (askedValue || classSections[0] || ''),
+  )
   const [target, setTarget] = useState(null)
   const [chooser, setChooser] = useState(null)
   /* A period the reader has asked to move, and nothing written yet. A drag is the

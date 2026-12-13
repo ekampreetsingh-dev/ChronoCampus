@@ -241,6 +241,95 @@ check('a move keeps the row’s identity instead of writing a second lesson', /c
 check('a move into a cell this class already fills is refused before the engine is asked', /already holds \$\{taken\.subject\}/.test(data))
 check('the drag is offered only where a cell means what it says', /onMoveRequest=\{mode === 'class'/.test(admin))
 
+/* ---------------------------------------------------- 11. a palette you can read */
+
+section('11 · the palette is one a parent can read in daylight, and it is measured')
+{
+  /* Contrast is the one visual property that can rot without anybody noticing:
+     a token is nudged a step lighter, a tint goes in behind small type, and the
+     page still builds, still renders and still passes every structural check —
+     it is just harder to read, for the person who has the least time to squint.
+     So the palette is computed here from the stylesheet rather than eyeballed,
+     against the same thresholds a browser extension would use. */
+  const html = readFileSync(join(ROOT, 'index.html'), 'utf8')
+  const entry = file('src/main.jsx').text
+  const rootBlock = css.slice(css.indexOf(':root {'), css.indexOf("[data-tone='neutral']"))
+  const rgbOf = (hex) => {
+    const h = String(hex).replace('#', '').trim()
+    const full = h.length === 3 ? [...h].map((c) => c + c).join('') : h
+    return [0, 2, 4].map((i) => Number.parseInt(full.slice(i, i + 2), 16))
+  }
+  const channel = (v) => {
+    const c = v / 255
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  }
+  const luminance = (hex) => {
+    const [r, g, b] = rgbOf(hex)
+    return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
+  }
+  const ratio = (a, b) => {
+    const x = luminance(a)
+    const y = luminance(b)
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
+  }
+  const token = (name, block = rootBlock) => (block.match(new RegExp(`${name}:\\s*([^;]+);`)) || [])[1]?.trim() || ''
+  const tones = [...css.matchAll(/\[data-tone='([a-z]+)'\]\s*\{([^}]*)\}/g)].map(([, name, body]) => ({
+    name,
+    fill: token('--tone', body),
+    ink: token('--tone-ink', body),
+  }))
+
+  const page = token('--bg-base')
+  const panel = token('--glass-2')
+
+  check('the app is a light one, and says so in both places', /color-scheme:\s*light/.test(css) && !/class="dark"/.test(html), page)
+  check('a panel sits above the page rather than being painted the same colour', ratio(panel, page) >= 1.02 && luminance(panel) > luminance(page), `${panel} on ${page}`)
+
+  const prose = [
+    ['--text-1', 12],
+    ['--text-2', 7],
+    ['--text-3', 4.5],
+    ['--text-accent', 4.5],
+  ]
+  for (const [name, floor] of prose) {
+    const v = token(name)
+    const worst = Math.min(ratio(v, panel), ratio(v, page))
+    check(`${name} clears ${floor}:1 on the panel and on the page`, worst >= floor, `${v} → ${worst.toFixed(2)}:1`)
+  }
+
+  check('every tone was parsed out of the stylesheet', tones.length === 11, `${tones.length} found`)
+  for (const t of tones) {
+    check(`the ${t.name} tone reads as a graphic on white (3:1)`, ratio(t.fill, panel) >= 3, `${t.fill} → ${ratio(t.fill, panel).toFixed(2)}:1`)
+    check(`the ${t.name} ink reads as text on white (4.5:1)`, ratio(t.ink, panel) >= 4.5, `${t.ink} → ${ratio(t.ink, panel).toFixed(2)}:1`)
+  }
+
+  /* The rule the whole palette is built around. A solid tone fill is a graphic —
+     a bar, a dot, a ring, the brand's own button. Text on a tone is a tint with
+     an ink on it, because there is no single colour that reads on all eleven
+     tones: white on the amber is 2.1:1 and near-black on the blue is 3.4:1, so a
+     palette that picks one of them has chosen who cannot read it. */
+  check('the running period on the board is a tint with an ink, not a stamp on a fill', /\.period\[data-now='true'\] \{[^}]*background: var\(--tone-soft\)[^}]*color: var\(--tone-ink\)/.test(css))
+  check('the hottest cell of a heat grid stays a tint a dark ink can sit on', /8 \+ pct \* 0\.36/.test(charts) && /color: 'var\(--tone-ink\)'/.test(charts))
+  check('no page puts white text on a tone fill', everywhere(/text-white/).length === 0, everywhere(/text-white/).map((f) => f.path).join(', '))
+  check('white ink appears only where the fill is the brand’s own, and it clears 4.5:1 there', (() => {
+    const hits = [...css.matchAll(/color: #ffffff;/g)].length
+    const brand = token('--color-brand-strong', css.slice(css.indexOf('@theme {'), css.indexOf(':root {')))
+    return hits > 0 && ratio('#ffffff', brand) >= 4.5
+  })(), `#ffffff on ${token('--color-brand-strong', css.slice(css.indexOf('@theme {'), css.indexOf(':root {')))}`)
+
+  /* The one surface that stays dark, because it floats over whatever is beneath
+     it and has to be legible on all of it. */
+  const tipBlock = css.slice(css.indexOf('  .tip {'), css.indexOf('  .toast {'))
+  check('the tooltip is dark ink on paper, whichever theme the app is wearing', (() => {
+    const bg = token('background', tipBlock).trim()
+    const fg = token('color', tipBlock).trim()
+    return /^#[0-9a-f]{6}$/i.test(bg) && /^#[0-9a-f]{6}$/i.test(fg) && ratio(fg, bg) >= 7
+  })(), `${token('color', tipBlock)} on ${token('background', tipBlock)}`)
+
+  check('both faces are bundled locally, so no reader waits on a network font', /@fontsource-variable\/inter/.test(entry) && /@fontsource\/jetbrains-mono/.test(entry) && !/fonts\.googleapis\.com/.test(html))
+  check('prose is set in the reading face and figures in the counting one', /--font-sans: 'Inter Variable'/.test(css) && /--font-mono: 'JetBrains Mono'/.test(css))
+}
+
 /* -------------------------------------------------------------------- verdict */
 
 console.log('')

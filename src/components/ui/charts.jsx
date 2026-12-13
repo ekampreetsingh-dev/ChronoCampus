@@ -400,8 +400,14 @@ export function HeatCell({ value = 0, max = 1, tone = 'brand', label, className 
       data-tone={tone}
       className={`grid place-content-center rounded-[9px] text-2xs font-bold tabular-nums ${className || ''}`}
       style={{
-        background: `color-mix(in oklab, var(--tone) ${8 + pct * 0.55}%, var(--glass-2))`,
-        color: pct > 62 ? '#fff' : 'var(--tone-ink)',
+        /* The mix stops at 44% of the tone. Past that a hot cell becomes a
+           saturated fill, and there is no text colour that reads on every tone
+           in the palette at once — white fails on amber at 2.1:1 and near-black
+           fails on blue at 3.4:1. A cell that stays a tint keeps one ink that
+           works everywhere, and the hottest cell is still unmistakably the
+           hottest. */
+        background: `color-mix(in oklab, var(--tone) ${8 + pct * 0.36}%, var(--glass-2))`,
+        color: 'var(--tone-ink)',
         minHeight: 34,
       }}
       title={label || `${value}`}

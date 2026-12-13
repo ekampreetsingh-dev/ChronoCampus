@@ -122,8 +122,8 @@ function Sidebar({ role, collapsed, onToggle, onNavigate, mobile }) {
     <aside
       className={
         mobile
-          ? 'flex flex-col h-full w-full bg-black'
-          : `shrink-0 flex flex-col border-r border-[color:var(--color-line)] bg-black transition-[width] duration-300 ease-[var(--ease-glass)] ${
+          ? 'flex flex-col h-full w-full bg-[color:var(--glass-1)]'
+          : `shrink-0 flex flex-col border-r border-[color:var(--color-line)] bg-[color:var(--glass-1)] transition-[width] duration-300 ease-[var(--ease-glass)] ${
               collapsed ? 'w-[74px]' : 'w-[254px]'
             }`
       }
