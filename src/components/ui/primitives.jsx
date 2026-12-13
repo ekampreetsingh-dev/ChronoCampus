@@ -170,7 +170,7 @@ export function CardHead({ title, sub, right, action, actionTo, icon: Icon, clas
             {title}
           </h3>
         </div>
-        {sub ? <p className="text-2xs t3 mt-1">{sub}</p> : null}
+        {sub ? <p className="text-xs t3 mt-1">{sub}</p> : null}
       </div>
       <div className="flex items-center gap-2 flex-wrap max-w-full shrink-0">
         {right}
@@ -1127,7 +1127,11 @@ export function PageHeader({ eyebrow, title, sub, subTitle, actions, breadcrumbs
             {eyebrow ? <Chip tone="neutral" className="shrink-0">{eyebrow}</Chip> : null}
           </div>
           {sub ? (
-            <p className="text-2xs t3 mt-1.5" title={subTitle || undefined}>
+            /* The one sentence that says what this page is for. It is prose and is
+               set as prose — 12px of secondary ink on a readable measure — rather
+               than as an 11px caption, which is what it was when the whole app was
+               a console at arm's length. */
+            <p className="text-xs t2 mt-1.5 leading-relaxed max-w-[86ch]" title={subTitle || undefined}>
               {sub}
             </p>
           ) : null}

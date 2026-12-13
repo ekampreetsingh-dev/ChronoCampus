@@ -200,9 +200,9 @@ export default function Login() {
 
   return (
     <div className="min-h-dvh flex items-center justify-center p-3 sm:p-4">
-      <div className="shell w-full max-w-[1180px] grid lg:grid-cols-[1.15fr_.85fr] overflow-hidden">
+      <div className="login-shell w-full max-w-[1180px] grid lg:grid-cols-[1.15fr_.85fr] overflow-hidden">
         {/* -------------------------------------------------------------- left */}
-        <section className="hidden lg:flex flex-col justify-between p-8 xl:p-10 border-r border-[color:var(--color-line-soft)]">
+        <section className="login-pitch hidden lg:flex flex-col justify-between p-8 xl:p-10 border-r border-[color:var(--color-line-soft)]">
           <div>
             <Brand />
             <div className="mt-10">
@@ -219,7 +219,7 @@ export default function Login() {
             </div>
           </div>
 
-          <div className="card-flat p-4 mt-8">
+          <div className="card p-4 mt-8">
             <BoardPreview />
           </div>
 
