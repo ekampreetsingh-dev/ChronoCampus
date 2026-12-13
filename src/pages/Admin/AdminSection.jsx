@@ -66,6 +66,7 @@ import {
 import { AreaLine, BarChart, ChartCard, DonutChart, ProgressBar } from '../../components/ui/charts'
 import TimetableBoard, { BoardLegend, DayRows } from '../../components/timetable/Board'
 import HeaderSearch from '../../components/shell/HeaderSearch'
+import PageTransition from '../../components/shell/PageTransition'
 import SlotEditor from '../../components/SlotEditor'
 import BoardTools from '../../components/BoardTools'
 import {
@@ -111,7 +112,9 @@ export function AdminLayout() {
   return (
     <SchoolProvider>
       <AppShell role="admin">
-        <Outlet />
+        <PageTransition>
+          <Outlet />
+        </PageTransition>
       </AppShell>
     </SchoolProvider>
   )

@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { MotionConfig } from 'framer-motion'
 import { Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import { useApp } from './context/AppContext'
 import ProtectedRoute from './components/ProtectedRoute'
@@ -66,7 +67,12 @@ function AuthCallback() {
 export default function App() {
   const { toasts, dismissToast } = useApp()
   return (
-    <>
+    /* One reduced-motion decision for the whole app. Framer Motion then drops
+       every transform animation and keeps the opacity fades, so a reader who
+       asked their system for less movement gets the same feedback about what
+       changed and none of the travel; the stylesheet's own clamp covers the
+       transitions that are not Framer's. */
+    <MotionConfig reducedMotion="user">
       <Routes>
         <Route path="/" element={<Index />} />
         <Route path="/login" element={<Login />} />
@@ -140,6 +146,6 @@ export default function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       <Toaster toasts={toasts} onDismiss={dismissToast} />
-    </>
+    </MotionConfig>
   )
 }

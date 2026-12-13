@@ -364,45 +364,15 @@
     opacity: 1;
   }
 }
-@keyframes pop-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes slide-in {
-  from {
-    opacity: 0;
-    transform: translateX(-8px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes drawer-in {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: none;
-  }
-}
-@keyframes toast-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-/* Only transform and opacity are animated anywhere in this file: both are
+/* The modal, the drawer, the toast and the phone navigation are animated by
+   Framer Motion, from the presets in `src/lib/motion.js`, so the keyframes that
+   used to introduce them are gone. A CSS animation on the same element would not
+   merely duplicate that work — a running animation outranks an inline style in
+   the cascade, so it would win, and the exit animation would never be seen.
+   What remains here is what Framer does not own: the tooltip's fade, the
+   skeleton's sheen, the spinner, and the one-shot `rise`.
+
+   Only transform and opacity are animated anywhere in this file: both are
    compositor work, and neither can move a neighbour and shift the layout. */
 @keyframes rise {
   from {
@@ -560,13 +530,55 @@
   .nav-item:active {
     transform: scale(0.99);
   }
+  /* The chosen destination keeps its text colour here and gets its background
+     from one element the whole list shares, so moving between sections slides a
+     single pill down the rail instead of fading one highlight out and another
+     in. That pill is positioned, which puts it above the item's inline content
+     in paint order — hence every child being lifted into its own layer. */
   .nav-item.is-active {
-    background: #7c2d12;
-    border-color: rgba(249, 115, 22, 0.42);
     color: #fdba74;
   }
   .nav-item.is-active svg {
     color: #fb923c;
+  }
+  .nav-active {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(249, 115, 22, 0.42);
+    background: #7c2d12;
+    pointer-events: none;
+  }
+  .nav-item > *:not(.nav-active) {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* The account block at the foot of the rail. It reads as the identity it is —
+     an avatar, a name and a role — and behaves as the menu trigger it became, so
+     it takes the same hover a navigation item does and nothing more. */
+  .account-btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 1;
+    padding: 6px 8px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    cursor: pointer;
+    text-align: left;
+    transition: background 0.18s var(--ease-glass), border-color 0.18s var(--ease-glass);
+  }
+  .account-btn:hover {
+    background: var(--hovered);
+    border-color: var(--color-line-soft);
+  }
+  .account-btn[aria-expanded='true'] {
+    background: var(--selected);
+    border-color: rgba(249, 115, 22, 0.34);
   }
   .nav-item svg {
     flex: none;
@@ -678,7 +690,6 @@
     background: #000;
     border-right: 1px solid var(--color-line);
     box-shadow: var(--shadow-pop);
-    animation: drawer-in 0.26s var(--ease-glass) both;
   }
 
   .scrim {
@@ -686,7 +697,6 @@
     inset: 0;
     z-index: 60;
     background: var(--scrim);
-    animation: fade-in 0.2s var(--ease-glass) both;
   }
 
   /* ==========================================================================
@@ -1087,6 +1097,7 @@
     display: none;
   }
   .seg-item {
+    position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1110,9 +1121,19 @@
   }
   .seg-item[aria-selected='true'],
   .seg-item.is-active {
-    background: var(--glass-3);
-    border-color: var(--color-line);
     color: var(--text-1);
+  }
+  /* As with the rail and the tabs, the lit segment is one element shared by the
+     whole control, so choosing a view slides the pill across instead of swapping
+     which segment is painted. */
+  .seg-pill {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    border-radius: 99px;
+    border: 1px solid var(--color-line);
+    background: var(--glass-3);
+    pointer-events: none;
   }
 
   .tabs {
@@ -1126,6 +1147,7 @@
     display: none;
   }
   .tab {
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 7px;
@@ -1146,7 +1168,19 @@
   }
   .tab.is-active {
     color: var(--text-accent);
-    border-bottom-color: var(--color-brand);
+  }
+  /* The underline, inset by the tab's own padding so it spans the label and not
+     the whole box. `layout="position"` in the component keeps it from stretching
+     between two tabs of different widths. */
+  .tab-line {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: -1px;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--color-brand);
+    pointer-events: none;
   }
 
   /* A thumb on a phone cannot hit 30px, so every control that can be tapped
@@ -1637,7 +1671,6 @@
     background: var(--glass-2);
     border: 1px solid var(--color-line);
     box-shadow: var(--shadow-pop);
-    animation: pop-in 0.22s var(--ease-glass) both;
   }
   .drawer {
     position: relative;
@@ -1646,14 +1679,12 @@
     background: var(--glass-1);
     border-left: 1px solid var(--color-line);
     box-shadow: var(--shadow-pop);
-    animation: slide-in 0.26s var(--ease-glass) both;
   }
   .pop {
     border-radius: var(--radius-md);
     background: var(--glass-3);
     border: 1px solid var(--color-line);
     box-shadow: var(--shadow-pop);
-    animation: pop-in 0.16s var(--ease-glass) both;
   }
   .menu-item {
     display: flex;
@@ -1706,7 +1737,6 @@
     background: var(--glass-3);
     border: 1px solid var(--color-line);
     box-shadow: var(--shadow-pop);
-    animation: toast-in 0.24s var(--ease-glass) both;
   }
 
   /* ==========================================================================

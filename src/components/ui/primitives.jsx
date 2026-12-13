@@ -13,7 +13,24 @@ import {
   Search,
   X,
 } from 'lucide-react'
+import { AnimatePresence, motion } from 'framer-motion'
 import { subjectShort, subjectTone, roomShort, roomTone } from '../../lib/subjects'
+import { DRAWER_RIGHT, MODAL, POP, PRESS, SCRIM, SPRING_SNAPPY, TOAST } from '../../lib/motion'
+
+/* ------------------------------------------------------------------- motion */
+
+/**
+ * Every control in the app answers a pointer the same way: it lifts one pixel on
+ * hover and settles on press. Those two values are the entire vocabulary of the
+ * app's micro-interactions, and they are transform-only, so answering a pointer
+ * never costs a layout. `whileHover` and `whileTap` are Framer's own gesture
+ * state — no `mouseenter` listener, no class toggling, no re-render.
+ */
+const GESTURE = { whileHover: { y: -1 }, whileTap: PRESS }
+const GESTURE_ICON = { whileHover: { scale: 1.05 }, whileTap: PRESS }
+/** A disabled control must not answer a pointer at all: it would promise an
+    action it cannot take. */
+const gesture = (on, values) => (on ? values : {})
 
 /* ------------------------------------------------------------------ helpers */
 
@@ -159,8 +176,9 @@ export function Button({
   type = 'button',
   ...rest
 }) {
+  const off = Boolean(rest.disabled || loading)
   return (
-    <button
+    <motion.button
       type={type}
       data-tone={tone}
       className={cx(
@@ -171,7 +189,8 @@ export function Button({
         block && 'btn-block',
         className,
       )}
-      disabled={rest.disabled || loading}
+      disabled={off}
+      {...gesture(!off, GESTURE)}
       {...rest}
     >
       {loading ? (
@@ -181,23 +200,24 @@ export function Button({
       ) : null}
       {children}
       {IconRight ? <IconRight size={size === 'sm' ? 14 : 16} aria-hidden /> : null}
-    </button>
+    </motion.button>
   )
 }
 
 export function IconButton({ label, icon: Icon, size = 'md', tone, active, className, ...rest }) {
   return (
-    <button
+    <motion.button
       type="button"
       aria-label={label}
       title={label}
       data-tone={tone}
       aria-pressed={active === undefined ? undefined : !!active}
       className={cx('icon-btn', size === 'sm' && 'icon-btn-sm', active && 'is-on', className)}
+      {...gesture(!rest.disabled, GESTURE_ICON)}
       {...rest}
     >
       <Icon size={size === 'sm' ? 16 : 18} aria-hidden />
-    </button>
+    </motion.button>
   )
 }
 
@@ -374,6 +394,12 @@ export function Avatar({ name = '', initials, size = 'md', tone, src, className 
 
 export function Tabs({ items = [], value, onChange, className, label }) {
   const refs = useRef([])
+  /* One underline for the whole tablist, moved between tabs by Framer's layout
+     projection instead of faded out in one place and in in another.
+     `layout="position"` is what keeps it honest: two tabs are rarely the same
+     width, and letting the rule scale from one to the other would stretch it
+     into a smear on the way across. */
+  const lineId = useId()
   const move = (from, dir) => {
     const n = items.length
     const next = (from + dir + n) % n
@@ -406,6 +432,9 @@ export function Tabs({ items = [], value, onChange, className, label }) {
                 {it.count}
               </span>
             ) : null}
+            {active ? (
+              <motion.span layoutId={`tab-line-${lineId}`} layout="position" className="tab-line" transition={SPRING_SNAPPY} aria-hidden />
+            ) : null}
           </button>
         )
       })}
@@ -414,6 +443,9 @@ export function Tabs({ items = [], value, onChange, className, label }) {
 }
 
 export function Segmented({ items = [], value, onChange, className, label = 'View' }) {
+  /* The pill inside a segmented control is one element too, so choosing between
+     two views slides the selection rather than swapping which segment is lit. */
+  const pillId = useId()
   return (
     <div className={cx('seg', className)} role="group" aria-label={label}>
       {items.map((it) => {
@@ -428,8 +460,13 @@ export function Segmented({ items = [], value, onChange, className, label = 'Vie
             className={cx('seg-item', on && 'is-active')}
             onClick={() => onChange?.(id)}
           >
-            {it.icon ? <it.icon size={14} aria-hidden /> : null}
-            {it.label ?? it}
+            {on ? (
+              <motion.span layoutId={`seg-pill-${pillId}`} className="seg-pill" transition={SPRING_SNAPPY} aria-hidden />
+            ) : null}
+            <span className="relative z-[1] inline-flex items-center gap-1.5">
+              {it.icon ? <it.icon size={14} aria-hidden /> : null}
+              {it.label ?? it}
+            </span>
           </button>
         )
       })}
@@ -442,11 +479,18 @@ export function Segmented({ items = [], value, onChange, className, label = 'Vie
 export function Modal({ open, onClose, title, sub, icon: Icon, children, footer, width = 'max-w-xl', tone }) {
   const box = useRef(null)
   useOverlay({ open, onClose, containerRef: box })
-  if (!open) return null
+  /* The component itself stays mounted while `open` is false, and the presence of
+     the panel is what AnimatePresence animates. That is what buys the exit: the
+     overlay fades and settles back instead of vanishing between frames. The
+     focus trap, the Escape binding and the scroll lock all hang off `open`, not
+     off presence, so they release the instant the reader closes the dialog
+     rather than at the end of its animation. */
   return createPortal(
-    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-5">
-      <div className="scrim" onClick={onClose} aria-hidden />
-      <div
+    <AnimatePresence>
+      {open ? (
+    <motion.div key="modal" className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-5">
+      <motion.div className="scrim" onClick={onClose} aria-hidden {...SCRIM} />
+      <motion.div
         ref={box}
         data-tone={tone}
         role="dialog"
@@ -454,6 +498,7 @@ export function Modal({ open, onClose, title, sub, icon: Icon, children, footer,
         aria-label={typeof title === 'string' ? title : 'Dialog'}
         tabIndex={-1}
         className={cx('modal rounded-b-none sm:rounded-[12px] max-h-[92vh] flex flex-col', width)}
+        {...MODAL}
       >
         <header className="flex items-start gap-3 px-4 pt-4 pb-4 border-b border-[color:var(--color-line-soft)] shrink-0">
           {Icon ? (
@@ -473,8 +518,10 @@ export function Modal({ open, onClose, title, sub, icon: Icon, children, footer,
             {footer}
           </footer>
         ) : null}
-      </div>
-    </div>,
+      </motion.div>
+    </motion.div>
+      ) : null}
+    </AnimatePresence>,
     document.body,
   )
 }
@@ -482,11 +529,12 @@ export function Modal({ open, onClose, title, sub, icon: Icon, children, footer,
 export function Drawer({ open, onClose, title, sub, children, footer, width = 'sm:w-[460px]', tone }) {
   const box = useRef(null)
   useOverlay({ open, onClose, containerRef: box })
-  if (!open) return null
   return createPortal(
-    <div className="fixed inset-0 z-[60] flex justify-end">
-      <div className="scrim" onClick={onClose} aria-hidden />
-      <div
+    <AnimatePresence>
+      {open ? (
+    <motion.div key="drawer" className="fixed inset-0 z-[60] flex justify-end">
+      <motion.div className="scrim" onClick={onClose} aria-hidden {...SCRIM} />
+      <motion.div
         ref={box}
         data-tone={tone}
         role="dialog"
@@ -494,6 +542,7 @@ export function Drawer({ open, onClose, title, sub, children, footer, width = 's
         aria-label={typeof title === 'string' ? title : 'Panel'}
         tabIndex={-1}
         className={cx('drawer w-full max-w-[520px] flex flex-col', width)}
+        {...DRAWER_RIGHT}
       >
         <header className="flex items-start gap-3 px-4 pt-4 pb-4 border-b border-[color:var(--color-line-soft)] shrink-0">
           <div className="min-w-0 flex-1">
@@ -508,8 +557,10 @@ export function Drawer({ open, onClose, title, sub, children, footer, width = 's
             {footer}
           </footer>
         ) : null}
-      </div>
-    </div>,
+      </motion.div>
+    </motion.div>
+      ) : null}
+    </AnimatePresence>,
     document.body,
   )
 }
@@ -584,16 +635,24 @@ export function Dropdown({ trigger, children, align = 'end', width = 'w-56', lab
           {trigger}
         </button>
       )}
-      {open ? (
-        <div
-          ref={box}
-          role="menu"
-          style={{ transform: shift ? `translateX(${shift}px)` : undefined }}
-          className={cx('pop absolute top-[calc(100%+8px)] z-50 p-1.5 max-w-[calc(100vw-16px)]', align === 'end' ? 'right-0' : 'left-0', width)}
-        >
-          {typeof children === 'function' ? children({ close: () => setOpen(false) }) : children}
-        </div>
-      ) : null}
+      {/* Two elements, because they do two different jobs. The outer one is
+          positioned and carries the measured nudge back inside the viewport; the
+          inner one is the surface and carries the animation. Sharing a single
+          element would mean Framer's transform overwrote the nudge, and the menu
+          would hang past the very edge it was measured to avoid. */}
+      <AnimatePresence>
+        {open ? (
+          <div
+            ref={box}
+            style={{ transform: shift ? `translateX(${shift}px)` : undefined }}
+            className={cx('absolute top-[calc(100%+8px)] z-50 max-w-[calc(100vw-16px)]', align === 'end' ? 'right-0' : 'left-0')}
+          >
+            <motion.div role="menu" className={cx('pop p-1.5', width)} {...POP}>
+              {typeof children === 'function' ? children({ close: () => setOpen(false) }) : children}
+            </motion.div>
+          </div>
+        ) : null}
+      </AnimatePresence>
     </div>
   )
 }
@@ -931,8 +990,13 @@ export function Toaster({ toasts = [], onDismiss }) {
       role="region"
       aria-label="Notifications"
     >
-      {toasts.map((t) => (
-        <div key={t.id} data-tone={t.tone || 'brand'} className="toast pointer-events-auto">
+      {/* Presence, so a toast arrives from the corner it lives in and leaves the
+          same way — and so dismissing one does not simply delete it from between
+          two frames, which is what makes a stack of them feel abrupt. `layout`
+          keeps the ones below a dismissed toast from snapping up into its place. */}
+      <AnimatePresence initial={false}>
+        {toasts.map((t) => (
+          <motion.div key={t.id} data-tone={t.tone || 'brand'} className="toast pointer-events-auto" layout {...TOAST}>
           <span className="shrink-0 mt-0.5" aria-hidden>
             {t.tone === 'error' || t.tone === 'danger' ? (
               <AlertTriangle size={17} className="text-[color:var(--tone-ink)]" />
@@ -956,9 +1020,10 @@ export function Toaster({ toasts = [], onDismiss }) {
               </button>
             ) : null}
           </div>
-          <IconButton label="Dismiss" icon={X} size="sm" onClick={() => onDismiss?.(t.id)} />
-        </div>
-      ))}
+            <IconButton label="Dismiss" icon={X} size="sm" onClick={() => onDismiss?.(t.id)} />
+          </motion.div>
+        ))}
+      </AnimatePresence>
     </div>,
     document.body,
   )

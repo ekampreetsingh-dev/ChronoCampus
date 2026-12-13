@@ -20,6 +20,7 @@ import {
 import AppShell from '../components/shell/AppShell'
 import { DayRows, TimetableBoard } from '../components/timetable/Board'
 import HeaderSearch from '../components/shell/HeaderSearch'
+import PageTransition from '../components/shell/PageTransition'
 import { db } from '../lib/supabase'
 import { useApp } from '../context/AppContext'
 import { useSchool } from '../hooks/useSchool'
@@ -94,7 +95,9 @@ export function TeacherLayout() {
   return (
     <TeacherCtx.Provider value={{ ...school, mine, classes, rows, plan, week, covers }}>
       <AppShell role="teacher">
-        <Outlet />
+        <PageTransition>
+          <Outlet />
+        </PageTransition>
       </AppShell>
     </TeacherCtx.Provider>
   )

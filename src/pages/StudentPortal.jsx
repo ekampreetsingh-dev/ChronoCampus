@@ -25,6 +25,7 @@ import AppShell from '../components/shell/AppShell'
 import ClassCodeModal from '../components/ClassCodeModal'
 import { DayRows, TimetableBoard } from '../components/timetable/Board'
 import HeaderSearch from '../components/shell/HeaderSearch'
+import PageTransition from '../components/shell/PageTransition'
 import { useNotifications } from '../components/shell/NotificationPanel'
 import { useApp } from '../context/AppContext'
 import { useSchool } from '../hooks/useSchool'
@@ -139,7 +140,7 @@ export function StudentLayout() {
           )
         }
       >
-        {needsCode ? <Unverified /> : <Outlet />}
+        <PageTransition>{needsCode ? <Unverified /> : <Outlet />}</PageTransition>
         <ClassCodeModal
           open={Boolean(gate) || needsCode}
           onClose={needsCode ? undefined : () => setGate(null)}

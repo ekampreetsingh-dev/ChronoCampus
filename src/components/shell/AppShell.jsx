@@ -19,7 +19,9 @@ import { useApp } from '../../context/AppContext'
 import { NAV, findCrumb } from '../../config/navigation'
 import { db } from '../../lib/supabase'
 import Brand from '../Brand'
+import { AnimatePresence, motion } from 'framer-motion'
 import CommandPalette from './CommandPalette'
+import { DRAWER_LEFT, DURATION, EASE_SOFT, SCRIM, SPRING_SNAPPY, t as tween } from '../../lib/motion'
 import NotificationPanel, { useNotifications } from './NotificationPanel'
 import { Avatar, Button, Dropdown, IconButton, MenuItem, Tooltip } from '../ui/primitives'
 
@@ -31,7 +33,14 @@ const isApple = () => /Mac|iPhone|iPad|iPod/i.test(navigator.platform || '')
 
 /* ------------------------------------------------------------------ sidebar */
 
-function NavList({ items, collapsed, role, onNavigate, badgeFor }) {
+function NavList({ items, collapsed, role, onNavigate, badgeFor, scope = 'rail' }) {
+  /* One indicator for the whole list. It is a single absolutely-positioned pill
+     that Framer moves between items with `layoutId`, so choosing a destination
+     slides the highlight instead of fading one out and another in — and it moves
+     with a transform, which costs no layout. The rail and the phone drawer get
+     their own indicator: two lists are on screen at once on a phone, and a pill
+     travelling between them would cross the drawer's edge. */
+  const indicatorId = `nav-active-${role}-${scope}`
   return (
     <nav aria-label={`${role} navigation`} className="flex-1 min-h-0 overflow-y-auto scroll px-3 pt-1 pb-3">
       {items.map((group) => (
@@ -54,11 +63,29 @@ function NavList({ items, collapsed, role, onNavigate, badgeFor }) {
                      cover. On the desktop rail there is nothing to close. */
                   onClick={onNavigate}
                 >
-                  <it.icon size={18} aria-hidden />
-                  {collapsed ? null : <span className="truncate">{it.label}</span>}
-                  {collapsed ? null : (it.badge || (badgeFor && it.to.endsWith('/notifications'))) ? (
-                    <span className="badge ml-auto">{it.badge || badgeFor.notifications}</span>
-                  ) : null}
+                  {({ isActive }) => (
+                    <>
+                      {isActive ? (
+                        /* In the drawer the pill is a plain element. A phone drawer
+                           closes the moment a destination is chosen, so a slide
+                           would never be seen — and an element animating its layout
+                           inside a subtree that is itself animating out is a
+                           second animation for the reader to wait for and nothing
+                           for them to look at. The rail, which never leaves, keeps
+                           the shared pill. */
+                        scope === 'drawer' ? (
+                          <span className="nav-active" aria-hidden />
+                        ) : (
+                          <motion.span layoutId={indicatorId} className="nav-active" transition={SPRING_SNAPPY} aria-hidden />
+                        )
+                      ) : null}
+                      <it.icon size={18} aria-hidden />
+                      {collapsed ? null : <span className="truncate">{it.label}</span>}
+                      {collapsed ? null : it.badge || (badgeFor && it.to.endsWith('/notifications')) ? (
+                        <span className="badge ml-auto">{it.badge || badgeFor.notifications}</span>
+                      ) : null}
+                    </>
+                  )}
                 </NavLink>
               )
               return (
@@ -83,8 +110,12 @@ function NavList({ items, collapsed, role, onNavigate, badgeFor }) {
 function Sidebar({ role, collapsed, onToggle, onNavigate, mobile }) {
   const { profile, demoOn, signOut } = useApp()
   const items = NAV[role] || []
+  const go = useNavigate()
   /* The rail is the only place notifications live now, so it owns the count. */
   const { unread } = useNotifications(role)
+  /* An administrator has no profile page of their own — the directory is the
+     record, and the menu offers nothing it cannot open. */
+  const hasProfile = items.some((g) => (g.items || []).some((it) => it.to === `/${role}/profile`))
 
   return (
     <aside
@@ -131,6 +162,7 @@ function Sidebar({ role, collapsed, onToggle, onNavigate, mobile }) {
         role={role}
         onNavigate={mobile ? onNavigate : undefined}
         badgeFor={unread ? { notifications: unread } : undefined}
+        scope={mobile ? 'drawer' : collapsed ? 'rail-collapsed' : 'rail'}
       />
 
       <div className="shrink-0 border-t border-[color:var(--color-line-soft)] p-3 space-y-2">
@@ -140,13 +172,63 @@ function Sidebar({ role, collapsed, onToggle, onNavigate, mobile }) {
           </span>
         ) : null}
         <div className={`flex items-center gap-2.5 min-w-0 ${collapsed && !mobile ? 'justify-center' : ''}`}>
-          <Avatar name={profile?.full_name || 'Guest'} size="sm" tone="brand" />
-          {collapsed && !mobile ? null : (
-            <span className="min-w-0 flex-1">
-              <span className="block text-xs font-bold t1 truncate">{profile?.full_name || 'Not signed in'}</span>
-              <span className="block text-2xs t3 capitalize truncate">{profile?.role || 'guest'}</span>
-            </span>
-          )}
+          {/* The account block opens a menu rather than being a dead label with a
+              sign-out bolted beside it: it is the one place the shell can say who
+              is signed in and offer the two destinations that belong to them and
+              not to the navigation. Sign out stays a control of its own on the
+              rail — in a build people hand to each other, burying the way out
+              two clicks down is a cost, not a refinement. */}
+          <Dropdown
+            align="start"
+            width="w-60"
+            label="Account menu"
+            trigger={({ open, toggle }) => (
+              <button
+                type="button"
+                className="account-btn"
+                aria-haspopup="menu"
+                aria-expanded={open}
+                aria-label="Account menu"
+                onClick={toggle}
+              >
+                <Avatar name={profile?.full_name || 'Guest'} size="sm" tone="brand" />
+                {collapsed && !mobile ? null : (
+                  <span className="min-w-0 flex-1 text-left">
+                    <span className="block text-xs font-bold t1 truncate">{profile?.full_name || 'Not signed in'}</span>
+                    <span className="block text-2xs t3 capitalize truncate">{profile?.role || 'guest'}</span>
+                  </span>
+                )}
+              </button>
+            )}
+          >
+            {({ close }) => (
+              <>
+                <p className="field-label px-1 pt-0.5 pb-1.5">{profile?.email || 'Signed in'}</p>
+                <MenuItem
+                  icon={Bell}
+                  onClick={() => {
+                    close()
+                    go(`/${role}/notifications`)
+                    onNavigate?.()
+                  }}
+                >
+                  Notifications{unread ? ` · ${unread} unread` : ''}
+                </MenuItem>
+                {hasProfile ? (
+                  <MenuItem
+                    icon={User}
+                    onClick={() => {
+                      close()
+                      go(`/${role}/profile`)
+                      onNavigate?.()
+                    }}
+                  >
+                    Your profile
+                  </MenuItem>
+                ) : null}
+              </>
+            )}
+          </Dropdown>
           {collapsed && !mobile ? null : (
             <IconButton label="Sign out" icon={LogOut} size="sm" onClick={signOut} />
           )}
@@ -328,10 +410,16 @@ export default function AppShell({ role, children, actions }) {
           </div>
 
           <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
+            {/* The scroller is deliberately *not* keyed on the pathname. Keying it
+                rebuilt the whole `<main>` on every navigation, which threw away
+                its scroll position, remounted every child and restarted every
+                entrance animation — the layout jump a transition exists to
+                remove. `PageTransition` inside it now owns the page's arrival,
+                and it owns the one thing the key used to buy: putting the new
+                page back at the top. */}
             <main
               ref={shellRef}
-              key={location.pathname}
-              className="app-main scroll flex-1 min-w-0 min-h-0 px-4 sm:px-5 lg:px-6 pt-4 pb-[calc(var(--nav-bar-h)+24px)] md:pb-6 overflow-y-auto rise"
+              className="app-main scroll flex-1 min-w-0 min-h-0 px-4 sm:px-5 lg:px-6 pt-4 pb-[calc(var(--nav-bar-h)+24px)] md:pb-6 overflow-y-auto"
             >
               {/* Page-level actions (the reference draws them top-right of the
                   header). Rendered in the flow so the shell stays topbar-free. */}
@@ -347,24 +435,32 @@ export default function AppShell({ role, children, actions }) {
           outside the frame on purpose: the frame is a z-10 stacking context, so a
           dialog rendered inside it would paint *under* the fixed bottom bar
           (z-45) that summoned it. */}
-      {mobileMenu ? (
-        <div className="fixed inset-0 z-[60] md:hidden">
-          <div className="scrim" onClick={() => setMobileMenu(false)} aria-hidden />
-          <div
-            ref={drawerRef}
-            className="nav-drawer absolute inset-y-0 left-0"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="nav-drawer-title"
-            tabIndex={-1}
-          >
-            <h2 id="nav-drawer-title" className="sr-only">
-              All sections
-            </h2>
-            <Sidebar role={role} mobile onNavigate={() => setMobileMenu(false)} />
-          </div>
-        </div>
-      ) : null}
+      <AnimatePresence>
+        {mobileMenu ? (
+          <motion.div key="nav-drawer" className="fixed inset-0 z-[60] md:hidden">
+            <motion.div className="scrim" onClick={() => setMobileMenu(false)} aria-hidden {...SCRIM} />
+            <motion.div
+              ref={drawerRef}
+              className="nav-drawer absolute inset-y-0 left-0"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="nav-drawer-title"
+              tabIndex={-1}
+              /* Out is quicker than in. A reader who has chosen a destination is
+                 already looking at the page it leads to, and a drawer that
+                 finishes leaving after the page has arrived feels like it is
+                 lagging behind them. */
+              {...DRAWER_LEFT}
+              exit={{ x: '-100%', transition: tween(0.17, EASE_SOFT) }}
+            >
+              <h2 id="nav-drawer-title" className="sr-only">
+                All sections
+              </h2>
+              <Sidebar role={role} mobile onNavigate={() => setMobileMenu(false)} />
+            </motion.div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
 
       <MobileNav role={role} />
 

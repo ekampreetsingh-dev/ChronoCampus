@@ -66,7 +66,7 @@ async function bootDom() {
   }
   Object.defineProperty(window.navigator, 'clipboard', { value: { writeText: async () => {} }, configurable: true })
 
-  const expose = ['window', 'document', 'navigator', 'location', 'HTMLElement', 'HTMLInputElement', 'HTMLTextAreaElement', 'HTMLButtonElement', 'Element', 'Node', 'Event', 'CustomEvent', 'MouseEvent', 'KeyboardEvent', 'MessageChannel', 'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame', 'localStorage', 'DOMParser']
+  const expose = ['window', 'document', 'navigator', 'location', 'HTMLElement', 'HTMLInputElement', 'HTMLTextAreaElement', 'HTMLButtonElement', 'Element', 'Node', 'Event', 'CustomEvent', 'MouseEvent', 'KeyboardEvent', 'MessageChannel', 'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame', 'localStorage', 'DOMParser', 'SVGElement', 'SVGGraphicsElement', 'DocumentFragment', 'Text', 'HTMLAnchorElement', 'HTMLDivElement', 'HTMLSpanElement', 'PointerEvent', 'TouchEvent', 'FocusEvent', 'WheelEvent', 'ResizeObserver', 'IntersectionObserver', 'AbortController', 'AbortSignal']
   for (const k of expose) {
     if (window[k] === undefined) continue
     Object.defineProperty(globalThis, k, { value: window[k], writable: true, configurable: true })
@@ -185,6 +185,24 @@ async function waitFor(fn, { timeout = 20000, label = 'condition' } = {}) {
     if (value) return value
     if (realNow() - started > timeout) throw new Error(`timed out waiting for ${label}`)
     await sleep(100)
+  }
+}
+
+/**
+ * Wait for something to stop being there, and report how long that took.
+ *
+ * A drawer, a dialog and a toast now animate out instead of being deleted between
+ * two frames, so "has it gone?" is a question about elapsed time and not about a
+ * fixed sleep. Waiting and then bounding the wait is the stronger assertion of the
+ * two: a sleep shorter than the exit fails an animation that works, and a sleep
+ * long enough to pass hides an exit that has begun to lag behind the reader.
+ */
+async function goneBy(fn, { timeout = 2000 } = {}) {
+  const started = realNow()
+  for (;;) {
+    if (!fn()) return realNow() - started
+    if (realNow() - started > timeout) return Infinity
+    await sleep(40)
   }
 }
 
@@ -554,8 +572,8 @@ for (const who of ROLES) {
     /* The one case a route change cannot cover: the destination already open. */
     const here = [...dialog.querySelectorAll('nav a')].find((a) => a.getAttribute('href') === who.home)
     click(here)
-    await sleep(320)
-    check('choosing the page already open still closes the drawer', !navDialog())
+    const again = await goneBy(navDialog)
+    check('choosing the page already open still closes the drawer', again < 700, `gone after ${again}ms`)
     check('the lock is released when the drawer closes', doc().body.style.overflow === '', `'${doc().body.style.overflow}'`)
     check('focus returns to the control that opened it', doc().activeElement === more, doc().activeElement?.textContent?.trim() || doc().activeElement?.tagName)
 
@@ -564,20 +582,23 @@ for (const who of ROLES) {
     const target = [...navDialog().querySelectorAll('nav a')].find((a) => a.getAttribute('href') !== who.home)
     const where = target.getAttribute('href')
     click(target)
-    await sleep(420)
-    check('choosing a destination navigates and closes the drawer', !navDialog() && window.location.pathname !== where ? true : !navDialog(), `drawer:${Boolean(navDialog())}`)
+    const went = await goneBy(navDialog)
+    /* The harness runs a MemoryRouter, so `window.location` never moves; what
+       proves the navigation is the rail's own active link. */
+    const landed = aside()?.querySelector('a.nav-item.is-active')?.getAttribute('href')
+    check('choosing a destination navigates and closes the drawer', went < 700 && landed === where, `gone after ${went}ms, active link ${landed}`)
     check('the page behind a closed drawer scrolls again', doc().body.style.overflow === '')
 
     click(more)
     await waitFor(() => navDialog(), { timeout: 6000, label: 'the drawer once more' })
     key(navDialog(), 'Escape')
-    await sleep(320)
-    check('Escape closes the drawer', !navDialog())
+    const esc = await goneBy(navDialog)
+    check('Escape closes the drawer', esc < 700, `gone after ${esc}ms`)
     click(more)
     await waitFor(() => navDialog(), { timeout: 6000, label: 'the drawer for the scrim' })
     click(navDialog().parentElement.querySelector('.scrim'))
-    await sleep(320)
-    check('the scrim closes the drawer', !navDialog())
+    const scrim = await goneBy(navDialog)
+    check('the scrim closes the drawer', scrim < 700, `gone after ${scrim}ms`)
     /* Re-open once more to read the wrapper: the drawer must not exist on the
        bands that already have the rail on screen. */
     click(more)
@@ -613,8 +634,17 @@ for (const who of ROLES) {
 
     await everyPage(role, async (item) => {
       const page = mainEl()
-      const root = page?.firstElementChild
       const where = `${role} · ${item.label}`
+      /* The scroller holds a page-level action row on the roles that pass one, and
+         then the page-transition wrapper — a `motion.div` that fades the page in
+         and out — whose own child is the page's root. Reading the wrapper instead
+         of the page would make every rhythm check below pass vacuously, because
+         neither the action row nor the wrapper carries spacing of its own. */
+      const wrap = [...(page?.children || [])].find((el) => el.hasAttribute('data-page-transition')) || null
+      const root = wrap ? wrap.firstElementChild : page?.firstElementChild
+      if (item.label === 'Overview') {
+        check(`${where}: the page sits inside exactly one transition wrapper`, page?.querySelectorAll(':scope > [data-page-transition]').length === 1 && !root?.querySelector('[data-page-transition]'), `${page?.querySelectorAll(':scope > [data-page-transition]').length || 0} wrappers`)
+      }
 
       /* The reference puts a search field on the right of a dashboard header. It
          is the palette's trigger and not a second search: a field that only

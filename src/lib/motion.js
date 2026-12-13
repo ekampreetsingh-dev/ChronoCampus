@@ -1,0 +1,166 @@
+/**
+ * The motion system: every duration, every curve and every preset the app is
+ * allowed to animate with, in one file.
+ *
+ * Two rules shaped it. First, consistency — a random duration per component is
+ * what makes an interface feel assembled rather than designed, so there are five
+ * durations and one curve family here and nowhere else. Second, cost — everything
+ * animates `transform` or `opacity`, because those are the only two properties a
+ * browser can move on the compositor without laying out the page again. Nothing
+ * here animates a width, a height, a top or a left except the sidebar, which has
+ * no other way to collapse and pays for it inside one element.
+ *
+ * Reduced motion is handled once, in `<MotionConfig reducedMotion="user">` at the
+ * root: Framer Motion then drops every transform animation and keeps the opacity
+ * fades, so a reader who asked for less movement still gets the same feedback and
+ * loses none of the information. The CSS clamp in index.css does the same for the
+ * transitions that are not Framer's.
+ */
+
+/** The app's one curve. It matches `--ease-glass` in the stylesheet exactly, so
+    a CSS transition and a Framer animation of the same thing feel identical. */
+export const EASE = [0.22, 1, 0.36, 1]
+
+/** A softer curve for anything that travels further than a few pixels. */
+export const EASE_SOFT = [0.33, 1, 0.68, 1]
+
+/**
+ * Five durations. `fast` is feedback on a control the reader is already holding,
+ * `base` is a state change, `page` and `modal` are the two big entrances, and
+ * `sidebar` is the rail. Anything slower than `slow` is decoration, and the app
+ * has no decoration that runs on a loop.
+ */
+export const DURATION = {
+  fast: 0.14,
+  base: 0.22,
+  page: 0.28,
+  modal: 0.24,
+  sidebar: 0.26,
+  slow: 0.42,
+}
+
+/** A transition object for Framer: `t()` or `t(DURATION.page, EASE_SOFT)`. */
+export const t = (duration = DURATION.base, ease = EASE) => ({ duration, ease })
+
+/**
+ * A restrained spring for the two places a spring reads better than a tween: the
+ * active-navigation indicator sliding between items, and a tooltip appearing.
+ * High stiffness, high damping, low mass — it arrives quickly and does not
+ * overshoot, because a bounce on a control is a bounce the reader has to wait for.
+ */
+export const SPRING_SNAPPY = { type: 'spring', stiffness: 480, damping: 38, mass: 0.6 }
+
+/* ------------------------------------------------------------------ presets -- */
+
+/**
+ * Page transition: a fade with six pixels of travel. Enough to say "this is a new
+ * page", not enough to make the reader wait for it or to move a layout.
+ */
+export const PAGE = {
+  initial: { opacity: 0, y: 6 },
+  animate: { opacity: 1, y: 0 },
+  exit: { opacity: 0, y: -4 },
+  transition: t(DURATION.page, EASE_SOFT),
+}
+
+/** One section of a page rising into place. Used by `Reveal` and by the dashboards. */
+export const RISE = {
+  initial: { opacity: 0, y: 8 },
+  animate: { opacity: 1, y: 0 },
+  transition: t(DURATION.slow, EASE),
+}
+
+/** A parent that releases its children one after another. The delay is short
+    enough that a nine-card dashboard has finished before the reader's eye has
+    travelled down it, and no child waits on a timer longer than the whole. */
+export const STAGGER = {
+  animate: { transition: { staggerChildren: 0.045, delayChildren: 0.03 } },
+}
+export const STAGGER_ITEM = {
+  initial: { opacity: 0, y: 8 },
+  animate: { opacity: 1, y: 0, transition: t(DURATION.base, EASE) },
+}
+
+/** Micro-interaction: what a control does under a pointer and under a press.
+    Two percent of scale on hover, one and a half on press — felt, not seen. */
+export const HOVER_LIFT = { y: -2 }
+export const TAP = { scale: 0.985 }
+export const PRESS = { scale: 0.97 }
+
+/** An overlay: the scrim fades, the panel scales from 98.5% and rises 4px. */
+export const MODAL = {
+  initial: { opacity: 0, scale: 0.985, y: 6 },
+  animate: { opacity: 1, scale: 1, y: 0 },
+  exit: { opacity: 0, scale: 0.99, y: 4 },
+  transition: t(DURATION.modal, EASE),
+}
+export const SCRIM = {
+  initial: { opacity: 0 },
+  animate: { opacity: 1 },
+  exit: { opacity: 0 },
+  transition: t(DURATION.base),
+}
+
+/** A drawer and a phone navigation enter from the edge they are hinged on. */
+export const DRAWER_RIGHT = {
+  initial: { opacity: 0, x: 24 },
+  animate: { opacity: 1, x: 0 },
+  exit: { opacity: 0, x: 16 },
+  transition: t(DURATION.modal, EASE_SOFT),
+}
+export const DRAWER_LEFT = {
+  initial: { x: '-100%' },
+  animate: { x: 0 },
+  exit: { x: '-100%' },
+  transition: t(DURATION.sidebar, EASE_SOFT),
+}
+
+/** A popover or a menu: it grows from the corner it was opened from. */
+export const POP = {
+  initial: { opacity: 0, scale: 0.97, y: -4 },
+  animate: { opacity: 1, scale: 1, y: 0 },
+  exit: { opacity: 0, scale: 0.98, y: -2 },
+  transition: t(DURATION.fast, EASE),
+}
+
+/** A toast arrives from below and leaves the same way, because it sits at the
+    bottom of the screen and moving up is the direction it came from. */
+export const TOAST = {
+  initial: { opacity: 0, y: 12, scale: 0.98 },
+  animate: { opacity: 1, y: 0, scale: 1 },
+  exit: { opacity: 0, y: 8, scale: 0.99 },
+  transition: t(DURATION.base, EASE),
+}
+
+/* --------------------------------------------------------------- capability -- */
+
+/**
+ * Whether this browser can watch an element enter the viewport.
+ *
+ * Scroll reveals are built on IntersectionObserver, and where there is none — an
+ * old browser, a server render, a DOM under test — the answer is "everything is
+ * already revealed". Content is never held behind an animation that cannot run,
+ * which is also what reduced motion asks for.
+ */
+export const canObserve = () => typeof window !== 'undefined' && 'IntersectionObserver' in window
+
+/** Whether the pointer can hover at all. Decorative cursor work is desktop-only:
+    on a phone there is no hover, and a glow following a thumb is just noise. */
+export const canHover = () =>
+  typeof window !== 'undefined' &&
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(hover: hover) and (pointer: fine)').matches
+
+/** Whether the reader asked the system for less motion. Framer's `MotionConfig`
+    already honours this for its own animations; the few effects that are not
+    Framer's — a pointer-tracking glow, a counter — ask here. */
+export const prefersReducedMotion = () =>
+  typeof window !== 'undefined' &&
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/**
+ * A counter's own easing. Numbers are read, not watched: this is quick, linear at
+ * the end, and never runs more than once per value change.
+ */
+export const COUNT = { duration: 0.7, ease: EASE_SOFT }
