@@ -47,13 +47,30 @@ export const cx = (...parts) => parts.filter(Boolean).join(' ')
 const FOCUSABLE =
   'a[href],button:not([disabled]),textarea:not([disabled]),input:not([disabled]:not([type=hidden])),select:not([disabled]),[tabindex]:not([tabindex="-1"])'
 
+/**
+ * Overlays stack: the period editor opens a confirmation on top of itself, and a
+ * drawer can open a dialog. Every one of them binds Escape and a focus trap to
+ * the document, so without an order somebody has to keep, one press of Escape
+ * closes the whole pile and the reader loses the work underneath it — and Tab
+ * from the top overlay walks into the one buried below it.
+ *
+ * `stopPropagation` cannot solve this: both listeners sit on the same node, and
+ * stopping propagation only stops *other* nodes from hearing the event. The stack
+ * does — the open overlay that was mounted last is the one that answers a key,
+ * and the ones underneath stay exactly as they were.
+ */
+const OVERLAY_STACK = []
+
 /** Escape, focus trap, focus restore and scroll lock — every overlay shares this. */
 function useOverlay({ open, onClose, containerRef }) {
   const restore = useRef(null)
+  const token = useRef(null)
+  if (!token.current) token.current = {}
 
   useEffect(() => {
     if (!open) return undefined
     restore.current = document.activeElement
+    OVERLAY_STACK.push(token.current)
     const node = containerRef.current
     const first = node?.querySelector(FOCUSABLE)
     ;(first || node)?.focus?.()
@@ -62,6 +79,8 @@ function useOverlay({ open, onClose, containerRef }) {
     document.body.style.overflow = 'hidden'
 
     const onKey = (e) => {
+      /* Keys belong to the overlay on top, and to nothing under it. */
+      if (OVERLAY_STACK[OVERLAY_STACK.length - 1] !== token.current) return
       if (e.key === 'Escape') {
         e.stopPropagation()
         onClose?.()
@@ -83,6 +102,8 @@ function useOverlay({ open, onClose, containerRef }) {
     document.addEventListener('keydown', onKey, true)
     return () => {
       document.removeEventListener('keydown', onKey, true)
+      const at = OVERLAY_STACK.lastIndexOf(token.current)
+      if (at >= 0) OVERLAY_STACK.splice(at, 1)
       document.body.style.overflow = prevOverflow
       if (restore.current && document.contains(restore.current)) restore.current.focus?.()
     }

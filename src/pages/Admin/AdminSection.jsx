@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useState } from 'react'
+import { memo, Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
 import { Outlet, useNavigate } from 'react-router-dom'
 import {
   Activity,
@@ -91,7 +91,14 @@ import {
   cx,
 } from '../../components/ui/primitives'
 import SubstituteTab from './SubstituteTab'
-import AnalyticsTab from './AnalyticsTab'
+/* The analytics screen is the heaviest thing the admin section owns: four kinds of
+   chart, a data table and a print sheet, none of which anybody needs until they
+   open that one route. It is fetched when the route asks for it and not before,
+   so the rest of the admin section — and both other roles — never downloads or
+   parses it. The fallback is the shape of what is coming, not a spinner: a
+   reader who sees the layout arrive knows the screen is being built rather than
+   wondering whether anything happened. */
+const AnalyticsTab = lazy(() => import('./AnalyticsTab'))
 import { CodesPage, DirectoryPage, SectionsPage, SessionsPage } from './Records'
 import BellSchedulesPage from './Schedules'
 import { firstName } from '../../lib/names'
@@ -1355,7 +1362,21 @@ export function AdminWorkload() {
         title="Workload analytics"
         sub="Period load per teacher, how much of the week each room holds, and where the balance has drifted."
       />
-      <AnalyticsTab {...p} />
+      <Suspense
+        fallback={
+          <div className="grid gap-3" aria-busy="true">
+            <Skeleton className="h-[76px] rounded-[10px]" />
+            <div className="grid lg:grid-cols-[1.15fr_1fr] gap-3 items-start">
+              <Skeleton className="h-[280px] rounded-[12px]" />
+              <Skeleton className="h-[280px] rounded-[12px]" />
+              <Skeleton className="h-[220px] rounded-[12px]" />
+              <Skeleton className="h-[220px] rounded-[12px]" />
+            </div>
+          </div>
+        }
+      >
+        <AnalyticsTab {...p} />
+      </Suspense>
     </>
   )
 }

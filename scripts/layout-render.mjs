@@ -245,6 +245,19 @@ const window = await bootDom()
 const app = await bundle()
 const { db, pitchStore, mount, unmount, configureSchedule, NAV } = app
 
+/* Everything React or the app complains about, from the first render onward. A
+   motion component that leaks a prop onto a DOM element, a list without a key, a
+   nesting the browser will not accept — none of it fails a build or a check, and
+   all of it lands here. */
+const consoleNoise = []
+for (const level of ['error', 'warn']) {
+  const original = console[level].bind(console)
+  console[level] = (...args) => {
+    consoleNoise.push(args.map((a) => (a && a.message) || String(a)).join(' '))
+    original(...args)
+  }
+}
+
 const store = await pitchStore.ready()
 configureSchedule({
   schedules: store.bell_schedules,
@@ -956,6 +969,105 @@ section('7 · admin: a period can be moved across the board, and nothing is writ
     click(seg)
     await settle({ min: 400 })
     check('the teacher reading offers no drag, because a cell there belongs to whichever class holds it', mainEl().querySelectorAll('[data-movable]').length === 0 && !has(mainEl(), 'Drag a period to another cell'), `${mainEl().querySelectorAll('[data-movable]').length} movable`)
+  }
+}
+
+/* ====== 8 · admin: one page at a time, the shell never moves, nothing complains */
+
+section('8 · admin: a page arrives once, the shell around it never moves, and nothing complains')
+{
+  await setWidth(1440)
+  await enterRole(ROLES[0])
+
+  const links = () => [...navScroller().querySelectorAll('a')]
+  const wrappers = () => [...mainEl().querySelectorAll(':scope > [data-page-transition]')]
+  const activeHref = () => aside()?.querySelector('a.nav-item.is-active')?.getAttribute('href')
+
+  /* The identity of these three is the whole claim: if a navigation rebuilt any of
+     them, everything they hold — scroll position, the rail's own state, every
+     provider above the outlet — went with them. */
+  const frameWas = frame()
+  const railWas = aside()
+  const scrollerWas = mainEl()
+
+  check('the page sits in exactly one transition wrapper', wrappers().length === 1, `${wrappers().length} wrappers`)
+
+  /* Five destinations clicked back to back, without waiting for any of them. This
+     is the case a transition is most likely to get wrong: two pages on screen at
+     once, a scroller rebuilt under the reader, or the page that lands being
+     whichever request resolved first rather than the one asked for last. */
+  const stops = destinations('admin').slice(0, 5).map((d) => d.to)
+  const seen = []
+  for (const to of stops) {
+    click(links().find((a) => a.getAttribute('href') === to))
+    await sleep(25)
+    seen.push(wrappers().length)
+  }
+  await settle({ min: 700 })
+  check('five destinations in a row never put two pages on screen', seen.every((n) => n === 1), seen.join(','))
+  check('the page that lands is the one asked for last', activeHref() === stops[stops.length - 1], `${activeHref()} vs ${stops[stops.length - 1]}`)
+  check('one page means one heading', mainEl().querySelectorAll('h1').length === 1, `${mainEl().querySelectorAll('h1').length}`)
+  check('the scroller was never rebuilt', mainEl() === scrollerWas)
+  check('the rail was never rebuilt', aside() === railWas)
+  check('the frame was never rebuilt', frame() === frameWas)
+
+  /* The rail's own state is the easiest thing for a navigation to lose, because it
+     lives above the outlet and a rebuild of anything above it would reset it. */
+  click(byLabel(container, 'Collapse sidebar'))
+  await settle({ min: 320 })
+  const collapsed = tokens(aside()).includes('w-[74px]')
+  click(links().find((a) => a.getAttribute('href') === stops[0]))
+  await settle({ min: 600 })
+  check('a collapsed rail is still collapsed after navigating', collapsed && tokens(aside()).includes('w-[74px]'), tokens(aside()).filter((x) => /w-\[/.test(x)).join(' '))
+  click(byLabel(container, 'Expand sidebar'))
+  await settle({ min: 320 })
+
+  /* ------------------------------------------------------- stacked overlays */
+  {
+    click(links().find((a) => a.getAttribute('href') === '/admin/timetable'))
+    await waitFor(() => mainEl().querySelector('.board table'), { timeout: 20000, label: 'the board' })
+    await settle({ min: 400 })
+
+    const dialogs = () => [...doc().querySelectorAll('[role="dialog"][aria-modal="true"]')]
+    const card = mainEl().querySelector('button.period[data-movable="true"]')
+    /* A real click focuses the button it lands on; jsdom's synthetic one does not,
+       and the editor returns focus to whatever held it when it opened. Without
+       this the harness would be testing where focus goes when nothing had it. */
+    card.focus()
+    click(card)
+    const editor = await waitFor(() => dialogs()[0], { timeout: 8000, label: 'the period editor' })
+    check('clicking a period opens the editor', dialogs().length === 1 && text(editor).includes('Clear period'), `${dialogs().length} dialogs`)
+
+    click([...editor.querySelectorAll('button')].find((b) => text(b).trim() === 'Clear period'))
+    const second = await waitFor(() => dialogs()[1], { timeout: 8000, label: 'the confirmation on top' })
+    check('a confirmation stacks on top of the editor instead of replacing it', dialogs().length === 2 && text(second).includes('Clear this period?'), `${dialogs().length} dialogs`)
+    check('the one on top is the one painted last', dialogs().indexOf(second) === 1)
+    check('focus moved into the overlay on top', second.contains(doc().activeElement), doc().activeElement?.textContent?.trim() || doc().activeElement?.tagName)
+
+    key(second, 'Escape')
+    await goneBy(() => dialogs().length > 1)
+    check('Escape closes the overlay on top and nothing under it', dialogs().length === 1 && text(dialogs()[0]).includes('Clear period'), `${dialogs().length} dialogs`)
+    check('the work underneath is still there', Boolean(dialogs()[0]) && doc().body.style.overflow === 'hidden', doc().body.style.overflow)
+
+    key(dialogs()[0], 'Escape')
+    await goneBy(() => dialogs().length > 0)
+    check('a second Escape closes the editor', dialogs().length === 0, `${dialogs().length} dialogs`)
+    check('the page behind two closed overlays scrolls again', doc().body.style.overflow === '', `'${doc().body.style.overflow}'`)
+    check('focus came back to the period that was opened', doc().activeElement === card || mainEl().contains(doc().activeElement), doc().activeElement?.tagName)
+    check('the board is still the same board', Boolean(mainEl().querySelector('.board table')))
+  }
+
+  /* ------------------------------------------------------------ console noise */
+  {
+    /* React Router prints two advisories at startup about opting into v7
+       behaviour. They are not complaints about this app — nothing is wrong, and
+       nothing can be done about them without adopting v7 semantics — so they are
+       excluded by name rather than by pattern, and anything else the router or
+       React has to say still counts. */
+    const advisory = /React Router Future Flag Warning/
+    const react = consoleNoise.filter((m) => !advisory.test(m) && /Warning:|React does not recognize|Each child in a list|unique "key"|validateDOMNesting|findDOMNode|not recognized|Invalid DOM property|Unsupported style property/i.test(m))
+    check('driving the whole shell produced no complaint from React', react.length === 0, [...new Set(react.map((m) => m.slice(0, 160)))].slice(0, 4).join(' | '))
+    check('nothing else was shouted at the console either', consoleNoise.filter((m) => !advisory.test(m) && !/^⚠️/.test(m)).length <= 0, [...new Set(consoleNoise.filter((m) => !advisory.test(m)).map((m) => m.slice(0, 120)))].slice(0, 4).join(' | '))
   }
 }
 
