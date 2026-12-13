@@ -530,7 +530,7 @@ export function Modal({ open, onClose, title, sub, icon: Icon, children, footer,
         aria-modal="true"
         aria-label={typeof title === 'string' ? title : 'Dialog'}
         tabIndex={-1}
-        className={cx('modal rounded-b-none sm:rounded-[12px] max-h-[92vh] flex flex-col', width)}
+        className={cx('modal rounded-b-none sm:rounded-sm max-h-[92vh] flex flex-col', width)}
         {...MODAL}
       >
         <header className="flex items-start gap-3 px-4 pt-4 pb-4 border-b border-[color:var(--color-line-soft)] shrink-0">
@@ -846,7 +846,7 @@ export function SearchSelect({
             role="button"
             tabIndex={0}
             aria-label={`Clear ${label || 'selection'}`}
-            className="t3 hover:t1 p-0.5 rounded"
+            className="t3 hover:t1 p-0.5 rounded-full"
             onClick={(e) => {
               e.stopPropagation()
               onChange?.('')
@@ -979,7 +979,7 @@ export function SkeletonBoard() {
       <Skeleton className="h-8 w-40" />
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
         {Array.from({ length: 18 }).map((_, i) => (
-          <Skeleton key={i} className="h-16 rounded-[11px]" />
+          <Skeleton key={i} className="h-16 rounded-xs" />
         ))}
       </div>
     </div>

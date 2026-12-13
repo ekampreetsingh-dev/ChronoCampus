@@ -459,6 +459,31 @@ section('11 · the palette is one a parent can read at nine in the evening, and 
     return base !== n ? !consumed(base) : !consumed(n)
   })
   check('every token the palette declares is consumed somewhere', unused.length === 0, unused.join(' | ') || 'none')
+  /* The radius scale is a vocabulary like the palette is: five steps for
+     anything read, one pill for anything pressed. Two ways it rots — a component
+     types its own number, and the number drifts off the scale one page at a time
+     until no two cards agree. So neither is allowed: no arbitrary radius in a
+     component, and no radius in the stylesheet that is not a token. */
+  const offScale = [...glassCss.matchAll(/border-radius:\s*([^;}]+)/g)].map((m) => m[1].trim()).filter((v) => v !== '0' && !/^var\(--radius-/.test(v))
+  check('every radius in the stylesheet is a step of the scale', offScale.length === 0, offScale.join(' | ') || 'none')
+  const arbitrary = everywhere(/rounded-\[/)
+  check('and no component types a radius of its own', arbitrary.length === 0, arbitrary.map((f) => f.path).join(', ') || 'none')
+  /* The pill half of the rule. A Tailwind utility outranks a component rule, so a
+     radius declared on an element wins over one declared here — which is how
+     `.day-pill` came to be an 8px rectangle: it was named a pill in the
+     stylesheet and rounded by a utility in the JSX. */
+  const PRESSED = ['.btn', '.btn-sm', '.btn-lg', '.chip', '.chip-lg', '.icon-btn', '.icon-btn-sm', '.nav-item', '.nav-active', '.seg', '.seg-pill', '.select', '.switch', '.pill', '.react', '.day-pill', '.bottombar-item', '.sheet-grab::after']  /* the handle is a hit area; its visible bar is the pill */
+  /* Parsed rather than matched: a grouped selector (`.btn, .btn-sm { … }`) is
+     invisible to a per-selector regex, and a check that cannot see a rule is a
+     check that passes on its absence. */
+  const radii = new Map()
+  for (const [, sel, body] of glassCss.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const r = body.match(/border-radius:\s*([^;}]+)/)?.[1]?.trim()
+    if (!r) continue
+    for (const s of sel.split(',')) radii.set(s.trim(), r)
+  }
+  const notPill = PRESSED.filter((s) => radii.get(s) !== 'var(--radius-pill)')
+  check('everything that gets pressed is a pill', notPill.length === 0, notPill.map((s) => `${s}=${radii.get(s) || 'unset'}`).join(', ') || `all ${PRESSED.length}`)
   check('a period’s second line is neutral ink, not the subject’s ink faded down', /\.period-time \{[^}]*color: var\(--text-2\)[^}]*\}/.test(css) && !/\.period-time \{[^}]*opacity/.test(css))
   check('the bell’s start time in the gutter is the third ink at full strength', /\.time-rail \.time-start \{[^}]*color: var\(--text-3\)[^}]*opacity: 1/.test(css))
   check('and a count badge is never faded on an inactive tab', !/cx\('badge', active \? '' : 'opacity-70'\)/.test(primitives) && /className="badge" data-tone=\{it\.tone \|\| 'brand'\}/.test(primitives))

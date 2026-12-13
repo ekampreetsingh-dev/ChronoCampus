@@ -60,7 +60,7 @@ function BoardPreview() {
           <div
             key={d}
             data-tone={d === liveDay ? 'brand' : 'neutral'}
-            className={`num text-2xs font-bold text-center py-1.5 rounded-[9px] border ${
+            className={`num text-2xs font-bold text-center py-1.5 rounded-xs border ${
               d === liveDay ? 'bg-[color:var(--tone-soft)] text-[color:var(--tone-ink)] border-[color:var(--tone)]' : 't3 border-[color:var(--color-line-soft)] bg-[color:var(--well)]'
             }`}
           >
@@ -79,7 +79,7 @@ function BoardPreview() {
                 <div
                   key={day}
                   data-tone={slot ? subjectTone(slot.subject) : 'neutral'}
-                  className={`h-[42px] rounded-[10px] border px-2 py-1 flex flex-col justify-center overflow-hidden min-w-0 ${
+                  className={`h-[42px] rounded-xs border px-2 py-1 flex flex-col justify-center overflow-hidden min-w-0 ${
                     live
                       ? 'bg-[color:var(--tone-soft)] border-[color:var(--tone)] text-[color:var(--tone-ink)]'
                       : slot

@@ -155,7 +155,7 @@ export function BarChart({ data = [], height = 220, valueFormat = (v) => v, labe
   if (!rows.length) {
     return (
       <figure className={`m-0 ${className || ''}`}>
-        <div className="grid place-content-center text-center rounded-[12px] bg-[color:var(--well)]" style={{ height }}>
+        <div className="grid place-content-center text-center rounded-sm bg-[color:var(--well)]" style={{ height }}>
           <p className="text-sm t3 px-4">{emptyHint || 'Nothing to plot yet.'}</p>
         </div>
         <figcaption className="sr-only">{label}</figcaption>
@@ -398,7 +398,7 @@ export function HeatCell({ value = 0, max = 1, tone = 'brand', label, className 
   return (
     <div
       data-tone={tone}
-      className={`grid place-content-center rounded-[9px] text-2xs font-bold tabular-nums ${className || ''}`}
+      className={`grid place-content-center rounded-xs text-2xs font-bold tabular-nums ${className || ''}`}
       style={{
         /* The mix stops at 44% of the tone. Past that a hot cell becomes a
            saturated fill, and there is no text colour that reads on every tone

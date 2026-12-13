@@ -385,7 +385,7 @@ export function AdminOverview() {
       {booting ? (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           {Array.from({ length: 8 }).map((_, i) => (
-            <Skeleton key={i} className="h-[112px] rounded-[10px]" />
+            <Skeleton key={i} className="h-[112px] rounded-xs" />
           ))}
         </div>
       ) : (
@@ -466,7 +466,7 @@ export function AdminOverview() {
                 <p className="field-label mb-0">Periods placed · by weekday</p>
                 <p className="meta">whole master timetable</p>
               </div>
-              {booting ? <Skeleton className="h-[176px] w-full rounded-[12px]" /> : (
+              {booting ? <Skeleton className="h-[176px] w-full rounded-sm" /> : (
               <AreaLine
                 xLabels={activity.bells.map((d) => d.label)}
                 height={176}
@@ -494,7 +494,7 @@ export function AdminOverview() {
                 </p>
               </div>
               {booting ? (
-                <Skeleton className="h-[104px] w-full rounded-[12px]" />
+                <Skeleton className="h-[104px] w-full rounded-sm" />
               ) : activity.changesInWindow ? (
                 <BarChart
                   height={104}
@@ -528,7 +528,7 @@ export function AdminOverview() {
             right={<Chip tone={weekly.pct === null ? 'neutral' : weekly.pct >= 90 ? 'success' : 'warning'}>{weekly.pct === null ? 'no data' : `${weekly.pct}%`}</Chip>}
           />
           <div className="px-4 pb-4 flex flex-col gap-4">
-            {booting ? <Skeleton className="h-[46px] w-full rounded-[10px]" /> : (
+            {booting ? <Skeleton className="h-[46px] w-full rounded-xs" /> : (
             <ProgressBar
               value={weekly.assigned}
               max={weekly.expected}
@@ -577,7 +577,7 @@ export function AdminOverview() {
           />
           <div className="px-4 pb-4">
             {booting ? (
-              <Skeleton className="h-40 w-full rounded-[12px]" />
+              <Skeleton className="h-40 w-full rounded-sm" />
             ) : !isWorkingDay ? (
               <EmptyState
                 icon={CalendarX2}
@@ -626,7 +626,7 @@ export function AdminOverview() {
             />
             <div className="px-4 pb-4">
               {booting ? (
-                <Skeleton className="h-[140px] w-full rounded-[12px]" />
+                <Skeleton className="h-[140px] w-full rounded-sm" />
               ) : register.hasAnyRecord ? (
                 <DonutChart
                   size={140}
@@ -697,7 +697,7 @@ export function AdminOverview() {
             />
             <div className="px-4 pb-4">
               {booting ? (
-                <Skeleton className="h-24 w-full rounded-[12px]" />
+                <Skeleton className="h-24 w-full rounded-sm" />
               ) : upcoming.length ? (
                 <ul className="flex flex-col gap-1.5 m-0 p-0 list-none">
                   {upcoming.map((e) => (
@@ -746,7 +746,7 @@ export function AdminOverview() {
           />
           <div className="px-4 pb-4 flex flex-col gap-2">
             {booting ? (
-              <Skeleton className="h-32 w-full rounded-[12px]" />
+              <Skeleton className="h-32 w-full rounded-sm" />
             ) : alerts.length ? (
               alerts.map((a) => (
                 <Alert
@@ -802,7 +802,7 @@ export function AdminOverview() {
           />
           <div className="px-4 pb-4">
             {booting ? (
-              <Skeleton className="h-40 w-full rounded-[12px]" />
+              <Skeleton className="h-40 w-full rounded-sm" />
             ) : auditRows.length ? (
               <>
                 <ul className="flex flex-col gap-1 m-0 p-0 list-none">
@@ -951,7 +951,7 @@ const TodayRow = memo(function TodayRow({ slot, livePeriod, outIds }) {
   return (
     <li
       className={cx(
-        'flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] min-w-0',
+        'flex items-center gap-2.5 px-2.5 py-2 rounded-xs min-w-0',
         isNow ? 'well' : 'hover:bg-[color:var(--hovered)] transition-colors',
       )}
     >
@@ -1377,12 +1377,12 @@ export function AdminWorkload() {
       <Suspense
         fallback={
           <div className="flex flex-col gap-4" aria-busy="true">
-            <Skeleton className="h-[76px] rounded-[10px]" />
+            <Skeleton className="h-[76px] rounded-xs" />
             <div className="grid lg:grid-cols-[1.15fr_1fr] gap-3 items-start">
-              <Skeleton className="h-[280px] rounded-[12px]" />
-              <Skeleton className="h-[280px] rounded-[12px]" />
-              <Skeleton className="h-[220px] rounded-[12px]" />
-              <Skeleton className="h-[220px] rounded-[12px]" />
+              <Skeleton className="h-[280px] rounded-sm" />
+              <Skeleton className="h-[280px] rounded-sm" />
+              <Skeleton className="h-[220px] rounded-sm" />
+              <Skeleton className="h-[220px] rounded-sm" />
             </div>
           </div>
         }
@@ -1443,7 +1443,7 @@ export function AdminReports() {
       </Card>
 
       {job ? (
-        <div className="overflow-x-auto scroll rounded-[10px] border border-[color:var(--color-line-soft)] bg-[color:var(--glass-1)]">
+        <div className="overflow-x-auto scroll rounded-xs border border-[color:var(--color-line-soft)] bg-[color:var(--glass-1)]">
           <NoticeBoardSheet {...job} />
         </div>
       ) : (

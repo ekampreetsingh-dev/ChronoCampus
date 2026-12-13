@@ -609,7 +609,7 @@ export function TeacherHomework() {
                             type="button"
                             onClick={() => edit(s)}
                             title={`${s.day} ${w.label} · ${w.time}${covered ? ' · you are covering for ' + s.teacher_name : ''}${s.homework_note ? ' · note published' : ' · no note'}`}
-                            className="w-full text-left px-3 py-2.5 rounded-[12px] hover:bg-[color:var(--hovered)] transition-colors border-0 bg-transparent cursor-pointer"
+                            className="w-full text-left px-3 py-2.5 rounded-sm hover:bg-[color:var(--hovered)] transition-colors border-0 bg-transparent cursor-pointer"
                           >
                             <span className="flex items-center gap-2.5 text-sm min-w-0">
                               <span className="num text-2xs t3 shrink-0 w-[86px]">

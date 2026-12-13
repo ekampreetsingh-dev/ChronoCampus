@@ -896,7 +896,7 @@ export default function AnalyticsTab({
         }
       >
         {job ? (
-          <div className="overflow-x-auto rounded-[12px] border border-[color:var(--color-line)]">
+          <div className="overflow-x-auto rounded-sm border border-[color:var(--color-line)]">
             <NoticeBoardSheet {...job} />
           </div>
         ) : null}

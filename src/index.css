@@ -1263,7 +1263,7 @@
     appearance: none;
     width: 17px;
     height: 17px;
-    border-radius: 6px;
+    border-radius: var(--radius-xs);
     border: 1px solid var(--color-line-strong);
     background: var(--well);
     cursor: pointer;
@@ -1432,7 +1432,9 @@
     right: 12px;
     bottom: -1px;
     height: 2px;
-    border-radius: 2px;
+    /* A 2px line with rounded ends is a pill that happens to be thin, so it is
+       spelled with the token rather than with the number that fakes it. */
+    border-radius: var(--radius-pill);
     background: var(--color-brand);
     pointer-events: none;
   }
@@ -1727,7 +1729,7 @@
     width: 520px;
     height: 520px;
     margin: -260px 0 0 -260px;
-    border-radius: 50%;
+    border-radius: var(--radius-pill);
     background: radial-gradient(circle, color-mix(in srgb, var(--color-brand) 13%, transparent) 0%, color-mix(in srgb, var(--color-brand) 5%, transparent) 40%, transparent 70%);
     pointer-events: none;
     will-change: transform;
@@ -2030,6 +2032,13 @@
   }
   .day-head[data-today='true'] {
     color: var(--text-accent);
+  }
+  /* The day a board is read by. It is named a pill and it is one, and the radius
+     lives here rather than as a utility on the element: a Tailwind utility
+     outranks a component rule, so `rounded-lg` in the JSX was winning over
+     whatever this file said and the pill was an 8px rectangle. */
+  .day-pill {
+    border-radius: var(--radius-pill);
   }
   .day-head[data-today='true'] .day-pill {
     background: color-mix(in srgb, var(--color-brand) 12%, transparent);

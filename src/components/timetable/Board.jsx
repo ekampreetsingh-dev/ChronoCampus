@@ -166,7 +166,7 @@ function DesktopBoard({ slots, byCell, rows, gaps, drag, ...cell }) {
               return (
                 <th key={d} scope="col" className="px-1.5 py-2.5">
                   <span className={`day-head inline-flex items-center gap-1.5 ${today ? '' : ''}`} data-today={today}>
-                    <span className="day-pill px-2 py-0.5 rounded-lg">{d.slice(0, 3)}</span>
+                    <span className="day-pill px-2 py-0.5">{d.slice(0, 3)}</span>
                     {today ? <span className="badge" data-tone="brand">now</span> : null}
                   </span>
                 </th>
