@@ -25,6 +25,7 @@ import { ActivityLogsPage } from './pages/Admin/ActivityLogsPage'
 import { CalendarPage } from './pages/Admin/CalendarPage'
 import AdminGroupsPage from './pages/Admin/GroupsPage'
 import MyGroups from './pages/Groups/MyGroups'
+import NotificationsPage from './pages/NotificationsPage'
 import GroupPage from './pages/Groups/GroupPage'
 import { TeacherHomework, TeacherLayout, TeacherOverview, TeacherProfile, TeacherSubstitutions, TeacherTimetable } from './pages/TeacherPortal'
 import {
@@ -80,6 +81,7 @@ export default function App() {
           }
         >
           <Route index element={<AdminOverview />} />
+          <Route path="notifications" element={<NotificationsPage role="admin" />} />
           <Route path="timetable" element={<AdminTimetable />} />
           <Route path="substitutes" element={<AdminSubstitutes />} />
           <Route path="workload" element={<AdminWorkload />} />
@@ -108,6 +110,7 @@ export default function App() {
           }
         >
           <Route index element={<TeacherOverview />} />
+          <Route path="notifications" element={<NotificationsPage role="teacher" />} />
           <Route path="timetable" element={<TeacherTimetable />} />
           <Route path="homework" element={<TeacherHomework />} />
           <Route path="substitutions" element={<TeacherSubstitutions />} />
@@ -125,6 +128,7 @@ export default function App() {
           }
         >
           <Route index element={<StudentOverview />} />
+          <Route path="notifications" element={<NotificationsPage role="student" />} />
           <Route path="timetable" element={<StudentTimetable />} />
           <Route path="homework" element={<StudentHomework />} />
           <Route path="academic" element={<StudentAcademic />} />

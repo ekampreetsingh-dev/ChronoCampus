@@ -73,7 +73,7 @@ export function useNotifications(role, { enabled = true } = {}) {
  * record the notice carries (its day, period and class) against the school clock
  * — never from the wording of the title.
  */
-function coverTag(n, { now, todayKey }) {
+export function coverTag(n, { now, todayKey }) {
   if (n.kind !== 'substitution') return null
   const day = n.payload?.day
   const period = n.payload?.period

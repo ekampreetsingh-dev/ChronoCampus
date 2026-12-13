@@ -31,7 +31,7 @@ const isApple = () => /Mac|iPhone|iPad|iPod/i.test(navigator.platform || '')
 
 /* ------------------------------------------------------------------ sidebar */
 
-function NavList({ items, collapsed, role, onNavigate }) {
+function NavList({ items, collapsed, role, onNavigate, badgeFor }) {
   return (
     <nav aria-label={`${role} navigation`} className="flex-1 min-h-0 overflow-y-auto scroll px-3 pt-1 pb-3">
       {items.map((group) => (
@@ -56,7 +56,9 @@ function NavList({ items, collapsed, role, onNavigate }) {
                 >
                   <it.icon size={18} aria-hidden />
                   {collapsed ? null : <span className="truncate">{it.label}</span>}
-                  {collapsed ? null : it.badge ? <span className="badge ml-auto">{it.badge}</span> : null}
+                  {collapsed ? null : (it.badge || (badgeFor && it.to.endsWith('/notifications'))) ? (
+                    <span className="badge ml-auto">{it.badge || badgeFor.notifications}</span>
+                  ) : null}
                 </NavLink>
               )
               return (
@@ -81,6 +83,8 @@ function NavList({ items, collapsed, role, onNavigate }) {
 function Sidebar({ role, collapsed, onToggle, onNavigate, mobile }) {
   const { profile, demoOn, signOut } = useApp()
   const items = NAV[role] || []
+  /* The rail is the only place notifications live now, so it owns the count. */
+  const { unread } = useNotifications(role)
 
   return (
     <aside
@@ -121,7 +125,13 @@ function Sidebar({ role, collapsed, onToggle, onNavigate, mobile }) {
         </div>
       ) : null}
 
-      <NavList items={items} collapsed={collapsed && !mobile} role={role} onNavigate={mobile ? onNavigate : undefined} />
+      <NavList
+        items={items}
+        collapsed={collapsed && !mobile}
+        role={role}
+        onNavigate={mobile ? onNavigate : undefined}
+        badgeFor={unread ? { notifications: unread } : undefined}
+      />
 
       <div className="shrink-0 border-t border-[color:var(--color-line-soft)] p-3 space-y-2">
         {demoOn && !(collapsed && !mobile) ? (
@@ -143,128 +153,6 @@ function Sidebar({ role, collapsed, onToggle, onNavigate, mobile }) {
         </div>
       </div>
     </aside>
-  )
-}
-
-/* ------------------------------------------------------------------ topbar */
-
-function Topbar({ role, onOpenPalette }) {
-  const { pathname } = useLocation()
-  const { profile, theme, toggleTheme, demoOn, signOut } = useApp()
-  const navigate = useNavigate()
-  const [notices, setNotices] = useState(false)
-  /* One feed for the badge and one for the panel would leave the count showing
-     notices the panel had just marked read, so the panel reports back. */
-  const { unread, reload } = useNotifications(role)
-  const crumb = useMemo(() => findCrumb(role, pathname), [role, pathname])
-
-  return (
-    <header className="topbar-glass sticky top-0 z-40 shrink-0 h-[62px] flex items-center gap-2 sm:gap-3 px-3 sm:px-5 border-b border-[color:var(--color-line-soft)] bg-[color:var(--glass-1)] backdrop-blur-xl">
-      {/* No menu button: from `md` up the rail is on screen, and below it the bar
-          carries More. One affordance per band, never two that both mean "menu". */}
-      <div className="min-w-0 flex-1">
-        <p className="eyebrow truncate leading-none mb-1">{crumb?.group || role}</p>
-        <h1 className="display text-md font-extrabold leading-none truncate">{crumb?.label || 'ChronoCampus'}</h1>
-      </div>
-
-      <button
-        type="button"
-        onClick={onOpenPalette}
-        className="hidden md:flex items-center gap-2 h-9 pl-3 pr-2 rounded-xl border border-[color:var(--color-line)] bg-[color:var(--well)] text-sm t3 hover:bg-[color:var(--well-hover)] hover:t2 transition-colors min-w-[200px]"
-      >
-        <Search size={15} aria-hidden />
-        <span className="flex-1 text-left">Search the school…</span>
-        <span className="meta px-1.5 py-0.5 rounded-md border border-[color:var(--color-line)] bg-[color:var(--glass-2)]">
-          {isApple() ? '⌘K' : 'Ctrl K'}
-        </span>
-      </button>
-      <IconButton label="Search" icon={Search} className="md:hidden" onClick={onOpenPalette} />
-
-      <div className="relative">
-        <IconButton
-          label={`Notifications${unread ? `, ${unread} unread` : ''}`}
-          icon={Bell}
-          active={notices}
-          onClick={() => setNotices((o) => !o)}
-        />
-        {unread ? (
-          <span className="badge badge-count absolute -top-1 -right-1 pointer-events-none" aria-hidden>
-            {unread > 9 ? '9+' : unread}
-          </span>
-        ) : null}
-        {notices ? <NotificationPanel role={role} onClose={() => setNotices(false)} onCountChange={reload} /> : null}
-      </div>
-
-      <IconButton
-        label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-        icon={theme === 'dark' ? Sun : Moon}
-        onClick={toggleTheme}
-      />
-
-      <Dropdown
-        align="end"
-        width="w-56"
-        trigger={({ open, toggle }) => (
-          <button
-            type="button"
-            aria-haspopup="menu"
-            aria-expanded={open}
-            aria-label="Account menu"
-            onClick={toggle}
-            className="flex items-center gap-0 h-10 p-1 xl:gap-2 xl:pr-2 rounded-xl border border-[color:var(--color-line-soft)] bg-[color:var(--well)] hover:bg-[color:var(--well-hover)] transition-colors"
-          >
-            <Avatar name={profile?.full_name || 'Guest'} size="sm" tone="accent" />
-            <span className="hidden xl:block text-xs font-bold t1 max-w-[110px] truncate">
-              {profile?.full_name || 'Account'}
-            </span>
-            <ChevronLeft size={14} className="t3 hidden xl:block rotate-[-90deg]" aria-hidden />
-          </button>
-        )}
-      >
-        {({ close }) => (
-          <>
-            <div className="px-3 pt-2 pb-2 border-b border-[color:var(--color-line-soft)] mb-1">
-              <p className="text-sm font-bold t1 truncate">{profile?.full_name}</p>
-              <p className="text-2xs t3 truncate">{profile?.email}</p>
-            </div>
-            <MenuItem
-              icon={User}
-              onClick={() => {
-                close()
-                navigate(`/${role}/profile`)
-              }}
-            >
-              My profile
-            </MenuItem>
-            {role === 'admin' ? (
-              <MenuItem
-                icon={Settings}
-                onClick={() => {
-                  close()
-                  navigate('/admin/settings')
-                }}
-              >
-                School settings
-              </MenuItem>
-            ) : null}
-            <MenuItem
-              icon={MoveRight}
-              danger
-              onClick={async () => {
-                close()
-                /* The sidebar signs out through the context; doing it here with a
-                   bare db call left the session in memory, so a back navigation
-                   could still render the portal. One path for both. */
-                await signOut()
-                navigate('/login', { replace: true })
-              }}
-            >
-              Sign out
-            </MenuItem>
-          </>
-        )}
-      </Dropdown>
-    </header>
   )
 }
 
@@ -440,15 +328,14 @@ export default function AppShell({ role, children, actions }) {
           </div>
 
           <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
-            <Topbar role={role} onOpenPalette={() => setPalette(true)} />
-            {actions ? (
-              <div className="shrink-0 px-4 sm:px-5 lg:px-6 pt-3 flex flex-wrap items-center gap-2">{actions}</div>
-            ) : null}
             <main
               ref={shellRef}
               key={location.pathname}
               className="app-main scroll flex-1 min-w-0 min-h-0 px-4 sm:px-5 lg:px-6 pt-4 pb-[calc(var(--nav-bar-h)+24px)] md:pb-6 overflow-y-auto rise"
             >
+              {/* Page-level actions (the reference draws them top-right of the
+                  header). Rendered in the flow so the shell stays topbar-free. */}
+              {actions ? <div className="flex flex-wrap justify-end gap-2 mb-3">{actions}</div> : null}
               {children ?? <Outlet />}
             </main>
           </div>

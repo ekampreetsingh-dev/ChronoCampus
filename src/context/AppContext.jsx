@@ -138,25 +138,8 @@ export function AppProvider({ children }) {
      empty and the clock falls back to the configured weekdays. */
   const [holidays, setHolidays] = useState([])
   const [toasts, setToasts] = useState([])
-  /* The reference design is drawn dark; the inline script in index.html sets the
-     attribute before first paint, and this only mirrors it. */
-  const [theme, setTheme] = useState(() =>
-    typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') !== 'dark' ? 'light' : 'dark',
-  )
+
   const toastId = useRef(0)
-
-  useEffect(() => {
-    const root = document.documentElement
-    if (theme === 'dark') root.setAttribute('data-theme', 'dark')
-    else root.removeAttribute('data-theme')
-    try {
-      localStorage.setItem('chronocampus.theme', theme)
-    } catch {
-      /* storage disabled */
-    }
-  }, [theme])
-
-  const toggleTheme = useCallback(() => setTheme((t) => (t === 'dark' ? 'light' : 'dark')), [])
 
   // Motion defaults to the OS preference; 'full' is an explicit opt-in.
   const [motion, setMotion] = useState(() => {
@@ -294,8 +277,6 @@ export function AppProvider({ children }) {
       signInAs,
       signOut,
       refreshSession,
-      theme,
-      toggleTheme,
       motion,
       toggleMotion,
       now,
@@ -316,7 +297,7 @@ export function AppProvider({ children }) {
          mislabel the day read `dayName` instead. */
       todayName: DAYS[Math.min(dayIndex(now), DAYS.length - 1)],
     }),
-    [session, booting, settings, holidays, demoOn, toasts, pushToast, dismissToast, setProfile, signInAs, signOut, refreshSession, theme, toggleTheme, motion, toggleMotion, now, simulating, jumpTo],
+    [session, booting, settings, holidays, demoOn, toasts, pushToast, dismissToast, setProfile, signInAs, signOut, refreshSession, motion, toggleMotion, now, simulating, jumpTo],
   )
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>

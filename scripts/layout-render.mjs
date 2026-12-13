@@ -427,11 +427,14 @@ for (const who of ROLES) {
     check('the page is the growing child of that column', hasAll(mainEl(), 'flex-1', 'min-w-0', 'min-h-0', 'overflow-y-auto'), mainEl().className)
     check('the page is a landmark', mainEl().tagName === 'MAIN')
 
-    check('the header is pinned above the scroller, not inside it', topbar()?.parentElement === column && !mainEl().contains(topbar()))
-    check('the header sticks to the top of its column', hasAll(topbar(), 'sticky', 'top-0', 'shrink-0'), topbar()?.className)
-    check('the header comes before the page, so it cannot scroll away', [...column.children].indexOf(topbar()) < [...column.children].indexOf(mainEl()))
-    check('the header and the mark are the same height, so the two lines meet', /h-\[62px\]/.test(topbar().className) && /h-\[62px\]/.test(brand.className))
-    check('the header cannot be squeezed by a long breadcrumb', Boolean(topbar().querySelector('.min-w-0.flex-1')))
+    /* The reference shell has no topbar at all: the greeting, the meta line, the
+       search field and the page's actions live in the page, and notifications
+       live in the rail. So the content column holds exactly one child — the
+       scroller — and nothing competes with it for height. */
+    check('the shell owns no topbar; the page owns its header', !topbar(), topbar()?.className || 'none')
+    check('the scroller is the column’s only child', [...column.children].length === 1 && column.children[0] === mainEl(), `${[...column.children].length} children`)
+    check('the mark keeps the rail’s header height', /h-\[62px\]/.test(brand.className), brand.className)
+    check('notifications are a rail destination, not a bell', [...sidebarLinks()].some((h) => String(h).endsWith('/notifications')), sidebarLinks().join(' '))
 
     const want = destinations(role).map((d) => d.to)
     check(`every ${role} destination is still in the sidebar`, want.every((to) => sidebarLinks().includes(to)), `${sidebarLinks().length} of ${want.length}: ${want.filter((w) => !sidebarLinks().includes(w)).join(', ')}`)
