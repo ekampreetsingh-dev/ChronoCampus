@@ -7,31 +7,33 @@
 
 @theme {
   /* ---- brand palette ---------------------------------------------------- */
-  --color-ice: #eaf3f8;
-  --color-lavender: #eef0fa;
-  --color-mist: #f5f8fc;
+  /* Stitch reference: an operations console — near-black canvas, one orange
+     action colour, lime for healthy load, red for overload and conflict. */
+  --color-ice: #fafafa;
+  --color-lavender: #f4f4f5;
+  --color-mist: #f4f4f5;
   --color-shell: #ffffff;
 
-  --color-ink: #172331;
-  --color-soft: #3d4c5e;
-  --color-muted: #5b6a7c;
-  --color-faint: #7d8b9c;
+  --color-ink: #18181b;
+  --color-soft: #3f3f46;
+  --color-muted: #71717a;
+  --color-faint: #a1a1aa;
 
-  --color-brand: #668fd6;
-  --color-brand-strong: #3d6cb0;
-  --color-brand-ink: #2e5590;
-  --color-accent: #9b91e5;
-  --color-accent-strong: #5a4fc4;
-  --color-accent-ink: #4a41a8;
+  --color-brand: #f97316;
+  --color-brand-strong: #ea580c;
+  --color-brand-ink: #9a3412;
+  --color-accent: #a3e635;
+  --color-accent-strong: #84cc16;
+  --color-accent-ink: #3f6212;
 
-  --color-success: #3fae8b;
-  --color-success-ink: #146b55;
-  --color-warning: #d9a55f;
-  --color-warning-ink: #7a5514;
-  --color-danger: #d9717c;
-  --color-danger-ink: #a62f3c;
-  --color-info: #4fa3b8;
-  --color-info-ink: #145f72;
+  --color-success: #4ade80;
+  --color-success-ink: #166534;
+  --color-warning: #fbbf24;
+  --color-warning-ink: #92400e;
+  --color-danger: #f87171;
+  --color-danger-ink: #991b1b;
+  --color-info: #60a5fa;
+  --color-info-ink: #1e40af;
 
   /* ---- lines ------------------------------------------------------------ */
   --color-line: rgba(23, 35, 49, 0.11);
@@ -39,9 +41,11 @@
   --color-line-strong: rgba(23, 35, 49, 0.18);
 
   /* ---- typography: Manrope headings, Inter body, 12px floor -------------- */
-  --font-display: 'Manrope', 'Inter', ui-sans-serif, system-ui, sans-serif;
-  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  /* The reference sets every string — headings, figures, meta — in one
+     monospace face, which is what gives the console its character. */
+  --font-display: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-sans: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --text-2xs: 0.75rem; /* 12px — the floor. Nothing renders smaller. */
   --text-2xs--line-height: 1.35;
@@ -63,12 +67,13 @@
   --text-3xl--line-height: 1.15;
 
   /* ---- radii ------------------------------------------------------------ */
-  --radius-xs: 10px;
-  --radius-sm: 14px;
-  --radius-md: 18px;
-  --radius-lg: 24px;
-  --radius-xl: 30px;
-  --radius-shell: 34px;
+  /* Flat panels with a tight corner, as drawn — not pill-rounded glass. */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
+  --radius-shell: 14px;
 
   /* ---- motion ----------------------------------------------------------- */
   --ease-glass: cubic-bezier(0.22, 1, 0.36, 1);
@@ -82,121 +87,121 @@
 :root {
   color-scheme: light;
 
-  /* ambient background */
-  --bg-base: linear-gradient(158deg, #e9f2f9 0%, #eef0fa 42%, #e6eef8 68%, #edf4f9 100%);
-  --bg-bloom-1: radial-gradient(48% 52% at 8% 6%, rgba(102, 143, 214, 0.34), transparent 68%);
-  --bg-bloom-2: radial-gradient(44% 48% at 96% 12%, rgba(155, 145, 229, 0.3), transparent 66%);
-  --bg-bloom-3: radial-gradient(56% 60% at 78% 96%, rgba(63, 174, 139, 0.16), transparent 70%);
-  --bg-grid: rgba(23, 35, 49, 0.045);
+  /* Flat fills: the reference has no blooms, no grid, no frosted glass. */
+  --bg-base: #f4f4f5;
+  --bg-bloom-1: none;
+  --bg-bloom-2: none;
+  --bg-bloom-3: none;
+  --bg-grid: transparent;
   --bg-grid-size: 46px;
 
-  /* three glass elevations — blur lives only on these */
-  --glass-1: rgba(255, 255, 255, 0.56);
-  --glass-2: rgba(255, 255, 255, 0.74);
-  --glass-3: rgba(255, 255, 255, 0.9);
-  --glass-blur-1: 20px;
-  --glass-blur-2: 26px;
-  --glass-blur-3: 34px;
-  --well: rgba(255, 255, 255, 0.5);
-  --well-hover: rgba(255, 255, 255, 0.72);
-  --hovered: rgba(23, 35, 49, 0.05);
-  --selected: rgba(255, 255, 255, 0.86);
-  --sheen: rgba(255, 255, 255, 0.72);
+  /* elevations are fill steps now; the blur variables stay declared so any
+     legacy rule that reads them resolves to nothing rather than breaking. */
+  --glass-1: #ffffff;
+  --glass-2: #ffffff;
+  --glass-3: #fafafa;
+  --glass-blur-1: 0px;
+  --glass-blur-2: 0px;
+  --glass-blur-3: 0px;
+  --well: #f4f4f5;
+  --well-hover: #ececee;
+  --hovered: rgba(24, 24, 27, 0.05);
+  --selected: rgba(249, 115, 22, 0.1);
+  --sheen: transparent;
 
-  --shadow-ambient: 0 30px 70px -34px rgba(20, 40, 68, 0.38), 0 2px 10px -4px rgba(20, 40, 68, 0.14);
-  --shadow-raise: 0 20px 44px -26px rgba(20, 40, 68, 0.4);
-  --shadow-pop: 0 40px 84px -30px rgba(16, 34, 60, 0.5), 0 6px 18px -8px rgba(16, 34, 60, 0.2);
-  --shadow-inset: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  --shadow-ambient: 0 1px 2px rgba(24, 24, 27, 0.06);
+  --shadow-raise: 0 2px 6px rgba(24, 24, 27, 0.08);
+  --shadow-pop: 0 8px 24px rgba(24, 24, 27, 0.14);
+  --shadow-inset: none;
 
   /* board */
-  --board: rgba(255, 255, 255, 0.46);
-  --board-head: rgba(255, 255, 255, 0.6);
-  --cell-empty: rgba(23, 35, 49, 0.05);
+  --board: #ffffff;
+  --board-head: #fafafa;
+  --cell-empty: rgba(24, 24, 27, 0.04);
 
   /* text */
-  --text-1: #172331;
-  --text-2: #3d4c5e;
-  --text-3: #5b6a7c;
-  /* the accent used for text on the page background, theme-flipped */
-  --text-accent: #3d6cb0;
+  --text-1: #18181b;
+  --text-2: #3f3f46;
+  --text-3: #71717a;
+  --text-accent: #c2410c;
 
   /* tone vocabulary — the only tone mechanism in the app */
-  --tone: #668fd6;
-  --tone-ink: #2e5590;
-  --tone-soft: rgba(102, 143, 214, 0.14);
-  --tone-line: rgba(102, 143, 214, 0.32);
+  --tone: #f97316;
+  --tone-ink: #9a3412;
+  --tone-soft: rgba(249, 115, 22, 0.1);
+  --tone-line: rgba(249, 115, 22, 0.3);
 
-  --scrim: rgba(18, 29, 44, 0.42);
+  --scrim: rgba(9, 9, 11, 0.5);
 }
 
 [data-tone='neutral'] {
-  --tone: #7d8b9c;
-  --tone-ink: #4d5b6b;
-  --tone-soft: rgba(125, 139, 156, 0.16);
-  --tone-line: rgba(125, 139, 156, 0.3);
+  --tone: #71717a;
+  --tone-ink: #3f3f46;
+  --tone-soft: rgba(113, 113, 122, 0.12);
+  --tone-line: rgba(113, 113, 122, 0.28);
 }
 [data-tone='brand'] {
-  --tone: #668fd6;
-  --tone-ink: #2e5590;
-  --tone-soft: rgba(102, 143, 214, 0.15);
-  --tone-line: rgba(102, 143, 214, 0.32);
+  --tone: #f97316;
+  --tone-ink: #9a3412;
+  --tone-soft: rgba(249, 115, 22, 0.11);
+  --tone-line: rgba(249, 115, 22, 0.32);
 }
 [data-tone='accent'] {
-  --tone: #9b91e5;
-  --tone-ink: #4a41a8;
-  --tone-soft: rgba(155, 145, 229, 0.16);
-  --tone-line: rgba(155, 145, 229, 0.32);
+  --tone: #84cc16;
+  --tone-ink: #3f6212;
+  --tone-soft: rgba(132, 204, 22, 0.14);
+  --tone-line: rgba(132, 204, 22, 0.34);
 }
 [data-tone='success'] {
-  --tone: #3fae8b;
-  --tone-ink: #146b55;
-  --tone-soft: rgba(63, 174, 139, 0.16);
-  --tone-line: rgba(63, 174, 139, 0.32);
+  --tone: #22c55e;
+  --tone-ink: #166534;
+  --tone-soft: rgba(34, 197, 94, 0.13);
+  --tone-line: rgba(34, 197, 94, 0.32);
 }
 [data-tone='warning'] {
-  --tone: #d9a55f;
-  --tone-ink: #7a5514;
-  --tone-soft: rgba(217, 165, 95, 0.19);
-  --tone-line: rgba(217, 165, 95, 0.36);
+  --tone: #f59e0b;
+  --tone-ink: #92400e;
+  --tone-soft: rgba(245, 158, 11, 0.14);
+  --tone-line: rgba(245, 158, 11, 0.34);
 }
 [data-tone='danger'] {
-  --tone: #d9717c;
-  --tone-ink: #a62f3c;
-  --tone-soft: rgba(217, 113, 124, 0.16);
-  --tone-line: rgba(217, 113, 124, 0.32);
+  --tone: #ef4444;
+  --tone-ink: #991b1b;
+  --tone-soft: rgba(239, 68, 68, 0.12);
+  --tone-line: rgba(239, 68, 68, 0.32);
 }
 [data-tone='info'] {
-  --tone: #4fa3b8;
-  --tone-ink: #145f72;
-  --tone-soft: rgba(79, 163, 184, 0.16);
-  --tone-line: rgba(79, 163, 184, 0.32);
+  --tone: #3b82f6;
+  --tone-ink: #1e40af;
+  --tone-soft: rgba(59, 130, 246, 0.12);
+  --tone-line: rgba(59, 130, 246, 0.3);
 }
 
 /* decorative pastel family — used only to colour-code subjects and rooms,
    never for status. Semantic tones above stay reserved. */
 [data-tone='sky'] {
-  --tone: #5aa8dc;
-  --tone-ink: #1d5f87;
-  --tone-soft: rgba(90, 168, 220, 0.17);
-  --tone-line: rgba(90, 168, 220, 0.32);
+  --tone: #3b82f6;
+  --tone-ink: #1e40af;
+  --tone-soft: rgba(59, 130, 246, 0.13);
+  --tone-line: rgba(59, 130, 246, 0.32);
 }
 [data-tone='sage'] {
-  --tone: #6fae86;
-  --tone-ink: #2c6743;
-  --tone-soft: rgba(111, 174, 134, 0.18);
-  --tone-line: rgba(111, 174, 134, 0.32);
+  --tone: #65a30d;
+  --tone-ink: #3f6212;
+  --tone-soft: rgba(101, 163, 13, 0.14);
+  --tone-line: rgba(101, 163, 13, 0.34);
 }
 [data-tone='clay'] {
-  --tone: #d99a6c;
-  --tone-ink: #8a5124;
-  --tone-soft: rgba(217, 154, 108, 0.18);
-  --tone-line: rgba(217, 154, 108, 0.33);
+  --tone: #c2622a;
+  --tone-ink: #7c2d12;
+  --tone-soft: rgba(194, 98, 42, 0.15);
+  --tone-line: rgba(194, 98, 42, 0.36);
 }
 [data-tone='rose'] {
-  --tone: #d97fa4;
-  --tone-ink: #93345f;
-  --tone-soft: rgba(217, 127, 164, 0.16);
-  --tone-line: rgba(217, 127, 164, 0.32);
+  --tone: #b91c1c;
+  --tone-ink: #7f1d1d;
+  --tone-soft: rgba(185, 28, 28, 0.13);
+  --tone-line: rgba(185, 28, 28, 0.34);
 }
 
 /* ------------------------------- dark ------------------------------------- */
@@ -204,107 +209,109 @@
 [data-theme='dark'] {
   color-scheme: dark;
 
-  --bg-base: linear-gradient(158deg, #0d1520 0%, #111a29 44%, #0c1420 72%, #101a28 100%);
-  --bg-bloom-1: radial-gradient(48% 52% at 8% 6%, rgba(102, 143, 214, 0.3), transparent 70%);
-  --bg-bloom-2: radial-gradient(44% 48% at 96% 12%, rgba(155, 145, 229, 0.24), transparent 68%);
-  --bg-bloom-3: radial-gradient(56% 60% at 78% 96%, rgba(63, 174, 139, 0.14), transparent 70%);
-  --bg-grid: rgba(190, 214, 240, 0.06);
+  /* The reference's canvas: near-black, flat, no blooms. The shell sits a step
+     lighter than the page; panels a step lighter again. */
+  --bg-base: #09090b;
+  --bg-bloom-1: none;
+  --bg-bloom-2: none;
+  --bg-bloom-3: none;
+  --bg-grid: transparent;
 
-  --glass-1: rgba(24, 36, 52, 0.62);
-  --glass-2: rgba(28, 42, 60, 0.78);
-  --glass-3: rgba(26, 39, 56, 0.94);
-  --well: rgba(12, 20, 31, 0.5);
-  --well-hover: rgba(12, 20, 31, 0.7);
-  --hovered: rgba(206, 226, 248, 0.08);
-  --selected: rgba(206, 226, 248, 0.13);
-  --sheen: rgba(255, 255, 255, 0.1);
+  --glass-1: #0c0c0e; /* shell / sidebar */
+  --glass-2: #141416; /* cards */
+  --glass-3: #1a1a1d; /* raised surfaces, menus */
+  --well: #101012;
+  --well-hover: #17171a;
+  --hovered: rgba(255, 255, 255, 0.05);
+  --selected: rgba(249, 115, 22, 0.16);
+  --sheen: transparent;
 
-  --shadow-ambient: 0 30px 70px -34px rgba(0, 0, 0, 0.7), 0 2px 10px -4px rgba(0, 0, 0, 0.4);
-  --shadow-raise: 0 20px 44px -26px rgba(0, 0, 0, 0.72);
-  --shadow-pop: 0 40px 84px -30px rgba(0, 0, 0, 0.78), 0 6px 18px -8px rgba(0, 0, 0, 0.45);
-  --shadow-inset: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --shadow-ambient: 0 1px 2px rgba(0, 0, 0, 0.6);
+  --shadow-raise: 0 2px 8px rgba(0, 0, 0, 0.5);
+  --shadow-pop: 0 10px 30px rgba(0, 0, 0, 0.6);
+  --shadow-inset: none;
 
-  --board: rgba(12, 20, 31, 0.42);
-  --board-head: rgba(12, 20, 31, 0.6);
-  --cell-empty: rgba(206, 226, 248, 0.07);
+  --board: #101012;
+  --board-head: #141416;
+  --cell-empty: rgba(255, 255, 255, 0.04);
 
-  --text-1: #e9f1f9;
-  --text-2: #c3d1e0;
-  --text-3: #9dafc2;
-  --text-accent: #93bdf0;
+  --text-1: #f4f4f5;
+  --text-2: #a1a1aa;
+  --text-3: #71717a;
+  --text-accent: #fb923c;
 
-  --color-line: rgba(206, 226, 248, 0.14);
-  --color-line-soft: rgba(206, 226, 248, 0.09);
-  --color-line-strong: rgba(206, 226, 248, 0.24);
+  --color-line: rgba(255, 255, 255, 0.1);
+  --color-line-soft: rgba(255, 255, 255, 0.07);
+  --color-line-strong: rgba(255, 255, 255, 0.16);
 
-  --scrim: rgba(4, 9, 16, 0.62);
+  --scrim: rgba(0, 0, 0, 0.66);
 }
 
 [data-theme='dark'] [data-tone='neutral'] {
-  --tone: #8fa1b5;
-  --tone-ink: #c3d1e0;
-  --tone-soft: rgba(143, 161, 181, 0.16);
-  --tone-line: rgba(143, 161, 181, 0.26);
+  --tone: #71717a;
+  --tone-ink: #d4d4d8;
+  --tone-soft: rgba(113, 113, 122, 0.18);
+  --tone-line: rgba(113, 113, 122, 0.3);
 }
 [data-theme='dark'] [data-tone='brand'] {
-  --tone: #7ba4e6;
-  --tone-ink: #b9d2f7;
-  --tone-soft: rgba(123, 164, 230, 0.2);
-  --tone-line: rgba(123, 164, 230, 0.34);
+  --tone: #f97316;
+  --tone-ink: #fdba74;
+  --tone-soft: rgba(249, 115, 22, 0.16);
+  --tone-line: rgba(249, 115, 22, 0.4);
 }
 [data-theme='dark'] [data-tone='accent'] {
-  --tone: #a99ff0;
-  --tone-ink: #d0c9ff;
-  --tone-soft: rgba(169, 159, 240, 0.2);
-  --tone-line: rgba(169, 159, 240, 0.34);
+  --tone: #a3e635;
+  --tone-ink: #bef264;
+  --tone-soft: rgba(163, 230, 53, 0.14);
+  --tone-line: rgba(163, 230, 53, 0.36);
 }
 [data-theme='dark'] [data-tone='success'] {
-  --tone: #55c7a3;
-  --tone-ink: #a4e6d0;
-  --tone-soft: rgba(85, 199, 163, 0.18);
-  --tone-line: rgba(85, 199, 163, 0.32);
+  --tone: #4ade80;
+  --tone-ink: #86efac;
+  --tone-soft: rgba(74, 222, 128, 0.14);
+  --tone-line: rgba(74, 222, 128, 0.34);
 }
 [data-theme='dark'] [data-tone='warning'] {
-  --tone: #e8bc7c;
-  --tone-ink: #f6dcae;
-  --tone-soft: rgba(232, 188, 124, 0.18);
-  --tone-line: rgba(232, 188, 124, 0.32);
+  --tone: #fbbf24;
+  --tone-ink: #fde68a;
+  --tone-soft: rgba(251, 191, 36, 0.14);
+  --tone-line: rgba(251, 191, 36, 0.34);
 }
 [data-theme='dark'] [data-tone='danger'] {
-  --tone: #e88993;
-  --tone-ink: #ffc0c6;
-  --tone-soft: rgba(232, 137, 147, 0.18);
-  --tone-line: rgba(232, 137, 147, 0.32);
+  --tone: #f87171;
+  --tone-ink: #fca5a5;
+  --tone-soft: rgba(248, 113, 113, 0.14);
+  --tone-line: rgba(248, 113, 113, 0.36);
 }
 [data-theme='dark'] [data-tone='info'] {
-  --tone: #6bc0d4;
-  --tone-ink: #b0e2ee;
-  --tone-soft: rgba(107, 192, 212, 0.18);
-  --tone-line: rgba(107, 192, 212, 0.32);
+  --tone: #60a5fa;
+  --tone-ink: #93c5fd;
+  --tone-soft: rgba(96, 165, 250, 0.15);
+  --tone-line: rgba(96, 165, 250, 0.34);
 }
 [data-theme='dark'] [data-tone='sky'] {
-  --tone: #74bce8;
-  --tone-ink: #bfe0f8;
-  --tone-soft: rgba(116, 188, 232, 0.19);
-  --tone-line: rgba(116, 188, 232, 0.33);
+  --tone: #60a5fa;
+  --tone-ink: #93c5fd;
+  --tone-soft: rgba(96, 165, 250, 0.16);
+  --tone-line: rgba(96, 165, 250, 0.36);
 }
 [data-theme='dark'] [data-tone='sage'] {
-  --tone: #8ccaa2;
-  --tone-ink: #c4e9d2;
-  --tone-soft: rgba(140, 202, 162, 0.18);
-  --tone-line: rgba(140, 202, 162, 0.32);
+  --tone: #84cc16;
+  --tone-ink: #bef264;
+  --tone-soft: rgba(132, 204, 22, 0.15);
+  --tone-line: rgba(132, 204, 22, 0.36);
 }
 [data-theme='dark'] [data-tone='clay'] {
-  --tone: #e8b489;
-  --tone-ink: #f7d9bd;
-  --tone-soft: rgba(232, 180, 137, 0.18);
-  --tone-line: rgba(232, 180, 137, 0.32);
+  --tone: #d97a3d;
+  --tone-ink: #fdba74;
+  --tone-soft: rgba(217, 122, 61, 0.18);
+  --tone-line: rgba(217, 122, 61, 0.42);
 }
 [data-theme='dark'] [data-tone='rose'] {
-  --tone: #eb9bbb;
-  --tone-ink: #f8cfe0;
-  --tone-soft: rgba(235, 155, 187, 0.18);
-  --tone-line: rgba(235, 155, 187, 0.32);
+  --tone: #dc2626;
+  --tone-ink: #fca5a5;
+  --tone-soft: rgba(220, 38, 38, 0.16);
+  --tone-line: rgba(220, 38, 38, 0.4);
 }
 
 /* ============================================================================
@@ -628,14 +635,9 @@
 .shell {
   border-radius: var(--radius-shell);
   background: var(--glass-1);
-  border: 1px solid rgba(255, 255, 255, 0.5);
-  box-shadow: var(--shadow-ambient), var(--shadow-inset);
-  backdrop-filter: blur(var(--glass-blur-1)) saturate(1.4);
-  -webkit-backdrop-filter: blur(var(--glass-blur-1)) saturate(1.4);
+  border: 1px solid var(--color-line-soft);
+  box-shadow: var(--shadow-ambient);
   overflow: hidden;
-}
-[data-theme='dark'] .shell {
-  border-color: rgba(206, 226, 248, 0.1);
 }
 
 /* Phones run the shell edge to edge: no frame to inset, and the ambient
@@ -657,7 +659,6 @@
   background: var(--glass-2);
   border: 1px solid var(--color-line-soft);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-inset);
   /* A flex or grid item defaults to min-width:auto, which refuses to shrink below
      its content — that is what let a wide table push past the shell and get
      clipped instead of scrolling inside its own box. */
@@ -726,21 +727,21 @@
 }
 
 .btn-primary {
-  background: var(--color-brand-strong);
+  background: var(--color-brand);
   border-color: transparent;
-  color: #fff;
-  box-shadow: 0 12px 26px -14px rgba(45, 90, 155, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  color: #0c0a09;
+  box-shadow: none;
 }
 .btn-primary:hover:not(:disabled) {
-  background: #35619f;
+  background: #fb923c;
   border-color: transparent;
 }
 [data-theme='dark'] .btn-primary {
-  background: #4d7fc4;
-  color: #08111d;
+  background: var(--color-brand);
+  color: #0c0a09;
 }
 [data-theme='dark'] .btn-primary:hover:not(:disabled) {
-  background: #628fd0;
+  background: #fb923c;
 }
 
 .btn-accent {
@@ -1161,18 +1162,19 @@
 }
 .nav-item.is-active {
   background: var(--selected);
-  border-color: var(--color-line-soft);
+  border-color: var(--tone-line, transparent);
   color: var(--color-brand-ink);
-  box-shadow: 0 8px 20px -14px rgba(20, 40, 68, 0.55), var(--shadow-inset);
 }
 [data-theme='dark'] .nav-item.is-active {
-  color: #c3ddfa;
+  background: rgba(249, 115, 22, 0.16);
+  border-color: rgba(249, 115, 22, 0.34);
+  color: #fb923c;
 }
 .nav-item.is-active svg {
   color: var(--color-brand-strong);
 }
 [data-theme='dark'] .nav-item.is-active svg {
-  color: #8fb6ee;
+  color: #fb923c;
 }
 .nav-item svg {
   flex: none;

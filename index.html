@@ -8,7 +8,7 @@
       // Applied before first paint so a dark-mode reload never flashes white.
       try {
         var t = localStorage.getItem('chronocampus.theme')
-        if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark')
+        if (t !== 'light') document.documentElement.setAttribute('data-theme', 'dark')
       } catch (e) {}
     </script>
     <meta

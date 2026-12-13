@@ -138,8 +138,10 @@ export function AppProvider({ children }) {
      empty and the clock falls back to the configured weekdays. */
   const [holidays, setHolidays] = useState([])
   const [toasts, setToasts] = useState([])
+  /* The reference design is drawn dark; the inline script in index.html sets the
+     attribute before first paint, and this only mirrors it. */
   const [theme, setTheme] = useState(() =>
-    typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light',
+    typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') !== 'dark' ? 'light' : 'dark',
   )
   const toastId = useRef(0)
 
