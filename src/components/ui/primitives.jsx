@@ -88,7 +88,7 @@ export function useClickAway(onAway, active = true) {
 
 export function Panel({ as: Tag = 'section', tone, className, children, style, ...rest }) {
   return (
-    <Tag className={cx('glass rounded-[22px]', className)} data-tone={tone} style={style} {...rest}>
+    <Tag className={cx('panel', className)} data-tone={tone} style={style} {...rest}>
       {children}
     </Tag>
   )
@@ -453,7 +453,7 @@ export function Modal({ open, onClose, title, sub, icon: Icon, children, footer,
         aria-modal="true"
         aria-label={typeof title === 'string' ? title : 'Dialog'}
         tabIndex={-1}
-        className={cx('modal rounded-b-none sm:rounded-[24px] max-h-[92vh] flex flex-col', width)}
+        className={cx('modal rounded-b-none sm:rounded-[12px] max-h-[92vh] flex flex-col', width)}
       >
         <header className="flex items-start gap-3 px-4 pt-4 pb-4 border-b border-[color:var(--color-line-soft)] shrink-0">
           {Icon ? (

@@ -338,7 +338,11 @@ section('0 · The stylesheet promises a frame that cannot scroll')
   const mainRule = cssText.match(/\.app-main\s*{([^}]*)}/)?.[1] || ''
   check('a fling at the end of a page cannot drag the frame with it', /overscroll-behavior:\s*contain/.test(mainRule))
   check('the scroller keeps a stable gutter, so pages do not jump sideways', /scrollbar-gutter:\s*stable/.test(mainRule))
-  check('the framed glass shell is only dropped on phones, not on tablets', /@media \(max-width: 767px\) \{\s*\.shell \{/.test(cssText))
+  /* The reference is flush: no inset panel, no corner radius, and the phone band
+     still caps the shell's height so the content column is the only scroller. */
+  const shellRule = cssText.match(/\.shell\s*{([^}]*)}/)?.[1] || ''
+  check('the shell sits flush against the viewport, with no frame of its own', /border:\s*0/.test(shellRule) && /border-radius:\s*0/.test(shellRule), shellRule.trim().slice(0, 90))
+  check('the phone band still caps the shell, and only the phone band does', /@media \(max-width: 767px\) \{\s*\.shell \{/.test(cssText))
   check('no tablet band is left stripping the shell', !/@media \(max-width: 1023px\) \{\s*\.shell \{/.test(cssText))
   check('the drawer is never wider than the narrowest phone', /--drawer-w:\s*min\(300px,\s*86vw\)/.test(cssText))
   const barRule = cssText.match(/\.bottombar\s*{([^}]*)}/)?.[1] || ''

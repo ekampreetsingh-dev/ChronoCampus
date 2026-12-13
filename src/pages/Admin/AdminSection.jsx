@@ -371,7 +371,7 @@ export function AdminOverview() {
       {booting ? (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           {Array.from({ length: 8 }).map((_, i) => (
-            <Skeleton key={i} className="h-[112px] rounded-[18px]" />
+            <Skeleton key={i} className="h-[112px] rounded-[10px]" />
           ))}
         </div>
       ) : (
@@ -1305,7 +1305,7 @@ export function AdminReports() {
       </Card>
 
       {job ? (
-        <div className="overflow-x-auto scroll rounded-[18px] border border-[color:var(--color-line-soft)] bg-[color:var(--glass-2)]">
+        <div className="overflow-x-auto scroll rounded-[10px] border border-[color:var(--color-line-soft)] bg-[color:var(--glass-2)]">
           <NoticeBoardSheet {...job} />
         </div>
       ) : (

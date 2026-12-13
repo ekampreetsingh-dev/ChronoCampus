@@ -36,7 +36,7 @@ export function NoticeBoardSheet({
   const assigned = rows.length * DAYS.length
 
   return (
-    <div className="print-sheet bg-shell text-ink w-full min-w-[680px] max-w-[1120px] mx-auto rounded-[10px] px-4 py-3">
+    <div className="print-sheet w-full min-w-[680px] max-w-[1120px] mx-auto rounded-[10px] px-4 py-3">
       <header className="print-head flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b-2 border-[color:var(--color-line-strong)] pb-2 mb-2">
         <div className="min-w-0">
           <h2 className="display text-lg font-extrabold leading-none tracking-tight">{school}</h2>

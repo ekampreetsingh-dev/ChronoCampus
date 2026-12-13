@@ -366,8 +366,8 @@ export default function Login() {
                     <span className="dot" data-tone="warning" aria-hidden /> Demo environment · sample school
                   </p>
                   <p className="text-xs t2 leading-relaxed">
-                    Add <code className="num text-ink">VITE_SUPABASE_URL</code> and{' '}
-                    <code className="num text-ink">VITE_SUPABASE_ANON_KEY</code> to <code className="num text-ink">.env</code>{' '}
+                    Add <code className="num t1">VITE_SUPABASE_URL</code> and{' '}
+                    <code className="num t1">VITE_SUPABASE_ANON_KEY</code> to <code className="num t1">.env</code>{' '}
                     and restart to work against your live database. Email/password sign-in is hidden until then.
                   </p>
                   <div className="grid grid-cols-3 gap-2 mt-3.5">

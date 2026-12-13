@@ -90,8 +90,8 @@ function Sidebar({ role, collapsed, onToggle, onNavigate, mobile }) {
     <aside
       className={
         mobile
-          ? 'flex flex-col h-full w-full bg-[color:var(--glass-3)] backdrop-blur-2xl'
-          : `shrink-0 flex flex-col border-r border-[color:var(--color-line-soft)] bg-[color:var(--well)] transition-[width] duration-300 ease-[cubic-bezier(.22,1,.36,1)] ${
+          ? 'flex flex-col h-full w-full bg-black'
+          : `shrink-0 flex flex-col border-r border-[color:var(--color-line)] bg-black transition-[width] duration-300 ease-[cubic-bezier(.22,1,.36,1)] ${
               collapsed ? 'w-[74px]' : 'w-[254px]'
             }`
       }
@@ -317,7 +317,7 @@ export default function AppShell({ role, children, actions }) {
           one scrollbar — <main>'s. A min-height here instead grew the shell with
           the content and took the rail off screen on any page longer than the
           window. */}
-      <div className="app-frame relative z-10 md:p-2 lg:p-3 2xl:p-4">
+      <div className="app-frame relative z-10">
         <div className="shell flex h-full overflow-hidden">
           {/* Tablet and up: the sidebar is a flex child of a box that does not
               scroll, which is what keeps it stationary — a full-height column,
