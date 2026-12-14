@@ -2924,6 +2924,8 @@
   gap: 18px;
   min-width: 0;
 }
+.admin-dashboard-topbar > *,
+.admin-dashboard-top-actions > * { min-width: 0; }
 .admin-dashboard-search {
   flex: 1 1 420px;
   max-width: 560px;
@@ -3211,18 +3213,38 @@
   .admin-sidebar-footer > * + * { margin-top: 6px; }
   .admin-school-brand {
     display: flex;
+    width: 100%;
     flex-direction: column;
     align-items: center;
-    gap: 4px;
-    padding: 9px 10px;
+    justify-content: center;
+    gap: 5px;
+    padding: 11px 10px 10px;
     border: 1px solid var(--color-line);
     border-radius: var(--radius-lg);
     background: color-mix(in srgb, var(--glass-2) 68%, transparent);
     box-shadow: var(--edge-glass), var(--shadow-ambient);
     text-align: center;
   }
-  .admin-school-brand > span { color: var(--text-3); font-size: 10px; }
-  .admin-school-brand .brand { justify-content: center; }
+  .admin-school-brand-link { width: 100%; padding: 0; }
+  .admin-school-brand-link > img,
+  .admin-school-brand-link > svg { display: block; margin-inline: auto; }
+  .admin-school-brand-link .brand-school-name {
+    max-width: 100%;
+    font-size: 12px;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  .admin-school-motto {
+    display: block;
+    width: 100%;
+    max-width: 24ch;
+    margin: 0 auto;
+    color: var(--text-3);
+    font-size: 10px;
+    line-height: 1.4;
+    text-align: center;
+    text-wrap: balance;
+  }
 }
 /* Cards carry the reference's softly lit glass edge. These are static washes,
    not animated or backdrop-filtered layers, so scrolling stays inexpensive. */
@@ -3255,6 +3277,20 @@
   background: none;
 }
 @media (max-width: 639px) {
+  .admin-dashboard-topbar {
+    align-items: stretch;
+    gap: 10px;
+  }
+  .admin-dashboard-search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .admin-dashboard-top-actions {
+    width: 100%;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  .admin-session-button { min-height: 46px; }
   .admin-dashboard::before {
     inset: -20px -16px;
   }
