@@ -13,11 +13,11 @@ export const SUBJECT_TONE = {
   'Computer Science': 'accent',
   'General Science': 'info',
   English: 'sky',
-  Hindi: 'clay',
-  Sanskrit: 'clay',
-  History: 'clay',
+  Hindi: 'violet',
+  Sanskrit: 'violet',
+  History: 'violet',
   Geography: 'sage',
-  'Social Science': 'clay',
+  'Social Science': 'violet',
   'Political Science': 'sky',
   Economics: 'brand',
   Accountancy: 'accent',
@@ -26,7 +26,7 @@ export const SUBJECT_TONE = {
   'Art & Craft': 'rose',
   Music: 'rose',
   Painting: 'rose',
-  'Home Science': 'clay',
+  'Home Science': 'violet',
   'Environmental Studies': 'sage',
   'Language Compulsory': 'sky',
   'Fine Arts': 'rose',
@@ -47,7 +47,7 @@ export const LAB_FOR = {
   Biology: 'Biology Lab',
 }
 
-const FALLBACK_TONES = ['brand', 'sky', 'sage', 'clay', 'accent', 'rose', 'info']
+const FALLBACK_TONES = ['brand', 'sky', 'sage', 'violet', 'accent', 'rose', 'info']
 
 /** Stable per-subject tone: same subject always lands on the same colour. */
 export function subjectTone(subject) {

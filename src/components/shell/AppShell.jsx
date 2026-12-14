@@ -4,14 +4,13 @@ import {
   Bell,
   ChevronLeft,
   LogOut,
-  Moon,
   MoreHorizontal,
   MoveRight,
+  Download,
   PanelLeftClose,
   PanelLeftOpen,
   Search,
   Settings,
-  Sun,
   User,
   X,
 } from 'lucide-react'
@@ -19,9 +18,13 @@ import { useApp } from '../../context/AppContext'
 import { NAV, findCrumb } from '../../config/navigation'
 import { db } from '../../lib/supabase'
 import Brand from '../Brand'
+import { AnimatePresence, motion, useDragControls } from 'framer-motion'
 import CommandPalette from './CommandPalette'
-import NotificationPanel, { useNotifications } from './NotificationPanel'
+import { SHEET_DISMISS, SHEET_DRAG, SHEET_UP, DURATION, EASE_SOFT, SCRIM, SPRING_SNAPPY, t as tween } from '../../lib/motion'
+import { useNotifications } from './NotificationPanel'
+import { useInstallPrompt } from '../../lib/pwa'
 import { Avatar, Button, Dropdown, IconButton, MenuItem, Tooltip } from '../ui/primitives'
+import { AmbientGlow } from '../ui/motion'
 
 const RAIL_KEY = 'chronocampus.rail'
 const ShellCtx = createContext(null)
@@ -31,7 +34,14 @@ const isApple = () => /Mac|iPhone|iPad|iPod/i.test(navigator.platform || '')
 
 /* ------------------------------------------------------------------ sidebar */
 
-function NavList({ items, collapsed, role, onNavigate }) {
+function NavList({ items, collapsed, role, onNavigate, badgeFor, scope = 'rail' }) {
+  /* One indicator for the whole list. It is a single absolutely-positioned pill
+     that Framer moves between items with `layoutId`, so choosing a destination
+     slides the highlight instead of fading one out and another in — and it moves
+     with a transform, which costs no layout. The rail and the phone drawer get
+     their own indicator: two lists are on screen at once on a phone, and a pill
+     travelling between them would cross the drawer's edge. */
+  const indicatorId = `nav-active-${role}-${scope}`
   return (
     <nav aria-label={`${role} navigation`} className="flex-1 min-h-0 overflow-y-auto scroll px-3 pt-1 pb-3">
       {items.map((group) => (
@@ -48,21 +58,41 @@ function NavList({ items, collapsed, role, onNavigate }) {
                   key={it.to}
                   to={it.to}
                   end={it.end}
-                  className={({ isActive }) => `nav-item ${isActive ? 'is-active' : ''} ${collapsed ? 'justify-center px-0' : ''}`}
+                  className={({ isActive }) => `nav-item ${isActive ? 'is-active' : ''} ${collapsed ? 'justify-center px-0 w-full' : ''}`}
                   /* In the drawer a tap has to close it even when it lands on the
                      page already open, which is the one case a route change cannot
                      cover. On the desktop rail there is nothing to close. */
                   onClick={onNavigate}
                 >
-                  <it.icon size={18} aria-hidden />
-                  {collapsed ? null : <span className="truncate">{it.label}</span>}
-                  {collapsed ? null : it.badge ? <span className="badge ml-auto">{it.badge}</span> : null}
+                  {({ isActive }) => (
+                    <>
+                      {isActive ? (
+                        /* In the drawer the pill is a plain element. A phone drawer
+                           closes the moment a destination is chosen, so a slide
+                           would never be seen — and an element animating its layout
+                           inside a subtree that is itself animating out is a
+                           second animation for the reader to wait for and nothing
+                           for them to look at. The rail, which never leaves, keeps
+                           the shared pill. */
+                        scope === 'drawer' ? (
+                          <span className="nav-active" aria-hidden />
+                        ) : (
+                          <motion.span layoutId={indicatorId} className="nav-active" transition={SPRING_SNAPPY} aria-hidden />
+                        )
+                      ) : null}
+                      <it.icon size={18} aria-hidden />
+                      {collapsed ? null : <span className="truncate">{it.label}</span>}
+                      {collapsed ? null : it.badge || (badgeFor && it.to.endsWith('/notifications')) ? (
+                        <span className="badge ml-auto">{it.badge || badgeFor.notifications}</span>
+                      ) : null}
+                    </>
+                  )}
                 </NavLink>
               )
               return (
                 <li key={it.to}>
                   {collapsed ? (
-                    <Tooltip content={it.label} side="right">
+                    <Tooltip content={it.label} side="right" className="flex w-full">
                       {link}
                     </Tooltip>
                   ) : (
@@ -81,13 +111,25 @@ function NavList({ items, collapsed, role, onNavigate }) {
 function Sidebar({ role, collapsed, onToggle, onNavigate, mobile }) {
   const { profile, demoOn, signOut } = useApp()
   const items = NAV[role] || []
+  const go = useNavigate()
+  /* The rail is the only place notifications live now, so it owns the count. */
+  const { unread } = useNotifications(role)
+  /* The install prompt is held here, in the rail's account menu, because the rail
+     is the one surface every role and every width shares. */
+  const { canInstall, install, iosHint } = useInstallPrompt()
+  /* An administrator has no profile page of their own — the directory is the
+     record, and the menu offers nothing it cannot open. */
+  const hasProfile = items.some((g) => (g.items || []).some((it) => it.to === `/${role}/profile`))
 
   return (
     <aside
       className={
         mobile
-          ? 'flex flex-col h-full w-full bg-[color:var(--glass-3)] backdrop-blur-2xl'
-          : `shrink-0 flex flex-col border-r border-[color:var(--color-line-soft)] bg-[color:var(--well)] transition-[width] duration-300 ease-[cubic-bezier(.22,1,.36,1)] ${
+          ? /* Inside a sheet the sidebar is transparent: the sheet is the
+               material, and a second opaque panel inside it would be a panel
+               floating on a panel. */
+            'flex flex-col h-full w-full min-h-0'
+          : `nav-rail shrink-0 flex flex-col border-r border-[color:var(--color-line)] transition-[width] duration-300 ease-[var(--ease-glass)] ${
               collapsed ? 'w-[74px]' : 'w-[254px]'
             }`
       }
@@ -121,7 +163,14 @@ function Sidebar({ role, collapsed, onToggle, onNavigate, mobile }) {
         </div>
       ) : null}
 
-      <NavList items={items} collapsed={collapsed && !mobile} role={role} onNavigate={mobile ? onNavigate : undefined} />
+      <NavList
+        items={items}
+        collapsed={collapsed && !mobile}
+        role={role}
+        onNavigate={mobile ? onNavigate : undefined}
+        badgeFor={unread ? { notifications: unread } : undefined}
+        scope={mobile ? 'drawer' : collapsed ? 'rail-collapsed' : 'rail'}
+      />
 
       <div className="shrink-0 border-t border-[color:var(--color-line-soft)] p-3 space-y-2">
         {demoOn && !(collapsed && !mobile) ? (
@@ -130,141 +179,88 @@ function Sidebar({ role, collapsed, onToggle, onNavigate, mobile }) {
           </span>
         ) : null}
         <div className={`flex items-center gap-2.5 min-w-0 ${collapsed && !mobile ? 'justify-center' : ''}`}>
-          <Avatar name={profile?.full_name || 'Guest'} size="sm" tone="brand" />
-          {collapsed && !mobile ? null : (
-            <span className="min-w-0 flex-1">
-              <span className="block text-xs font-bold t1 truncate">{profile?.full_name || 'Not signed in'}</span>
-              <span className="block text-2xs t3 capitalize truncate">{profile?.role || 'guest'}</span>
-            </span>
-          )}
+          {/* The account block opens a menu rather than being a dead label with a
+              sign-out bolted beside it: it is the one place the shell can say who
+              is signed in and offer the two destinations that belong to them and
+              not to the navigation. Sign out stays a control of its own on the
+              rail — in a build people hand to each other, burying the way out
+              two clicks down is a cost, not a refinement. */}
+          <Dropdown
+            align="start"
+            width="w-60"
+            label="Account menu"
+            trigger={({ open, toggle }) => (
+              <button
+                type="button"
+                className="account-btn"
+                aria-haspopup="menu"
+                aria-expanded={open}
+                aria-label="Account menu"
+                onClick={toggle}
+              >
+                <Avatar name={profile?.full_name || 'Guest'} size="sm" tone="brand" />
+                {collapsed && !mobile ? null : (
+                  <span className="min-w-0 flex-1 text-left">
+                    <span className="block text-xs font-bold t1 truncate">{profile?.full_name || 'Not signed in'}</span>
+                    <span className="block text-2xs t3 capitalize truncate">{profile?.role || 'guest'}</span>
+                  </span>
+                )}
+              </button>
+            )}
+          >
+            {({ close }) => (
+              <>
+                <p className="field-label px-1 pt-0.5 pb-1.5">{profile?.email || 'Signed in'}</p>
+                <MenuItem
+                  icon={Bell}
+                  onClick={() => {
+                    close()
+                    go(`/${role}/notifications`)
+                    onNavigate?.()
+                  }}
+                >
+                  Notifications{unread ? ` · ${unread} unread` : ''}
+                </MenuItem>
+                {hasProfile ? (
+                  <MenuItem
+                    icon={User}
+                    onClick={() => {
+                      close()
+                      go(`/${role}/profile`)
+                      onNavigate?.()
+                    }}
+                  >
+                    Your profile
+                  </MenuItem>
+                ) : null}
+                {/* Chromium offers this app from the address bar, the three-dot
+                    menu and a right-click on the page; this is the fourth door,
+                    the one the app holds open itself. It exists only while the
+                    browser is offering an install — a button that cannot work is
+                    worse than none. */}
+                {canInstall ? (
+                  <MenuItem
+                    icon={Download}
+                    onClick={() => {
+                      close()
+                      install()
+                    }}
+                  >
+                    Install app
+                  </MenuItem>
+                ) : null}
+                {iosHint ? (
+                  <p className="field-label px-1 pt-1.5">On this device: Share, then Add to Home Screen.</p>
+                ) : null}
+              </>
+            )}
+          </Dropdown>
           {collapsed && !mobile ? null : (
             <IconButton label="Sign out" icon={LogOut} size="sm" onClick={signOut} />
           )}
         </div>
       </div>
     </aside>
-  )
-}
-
-/* ------------------------------------------------------------------ topbar */
-
-function Topbar({ role, onOpenPalette }) {
-  const { pathname } = useLocation()
-  const { profile, theme, toggleTheme, demoOn, signOut } = useApp()
-  const navigate = useNavigate()
-  const [notices, setNotices] = useState(false)
-  /* One feed for the badge and one for the panel would leave the count showing
-     notices the panel had just marked read, so the panel reports back. */
-  const { unread, reload } = useNotifications(role)
-  const crumb = useMemo(() => findCrumb(role, pathname), [role, pathname])
-
-  return (
-    <header className="topbar-glass sticky top-0 z-40 shrink-0 h-[62px] flex items-center gap-2 sm:gap-3 px-3 sm:px-5 border-b border-[color:var(--color-line-soft)] bg-[color:var(--glass-1)] backdrop-blur-xl">
-      {/* No menu button: from `md` up the rail is on screen, and below it the bar
-          carries More. One affordance per band, never two that both mean "menu". */}
-      <div className="min-w-0 flex-1">
-        <p className="eyebrow truncate leading-none mb-1">{crumb?.group || role}</p>
-        <h1 className="display text-md font-extrabold leading-none truncate">{crumb?.label || 'ChronoCampus'}</h1>
-      </div>
-
-      <button
-        type="button"
-        onClick={onOpenPalette}
-        className="hidden md:flex items-center gap-2 h-9 pl-3 pr-2 rounded-xl border border-[color:var(--color-line)] bg-[color:var(--well)] text-sm t3 hover:bg-[color:var(--well-hover)] hover:t2 transition-colors min-w-[200px]"
-      >
-        <Search size={15} aria-hidden />
-        <span className="flex-1 text-left">Search the school…</span>
-        <span className="meta px-1.5 py-0.5 rounded-md border border-[color:var(--color-line)] bg-[color:var(--glass-2)]">
-          {isApple() ? '⌘K' : 'Ctrl K'}
-        </span>
-      </button>
-      <IconButton label="Search" icon={Search} className="md:hidden" onClick={onOpenPalette} />
-
-      <div className="relative">
-        <IconButton
-          label={`Notifications${unread ? `, ${unread} unread` : ''}`}
-          icon={Bell}
-          active={notices}
-          onClick={() => setNotices((o) => !o)}
-        />
-        {unread ? (
-          <span className="badge badge-count absolute -top-1 -right-1 pointer-events-none" aria-hidden>
-            {unread > 9 ? '9+' : unread}
-          </span>
-        ) : null}
-        {notices ? <NotificationPanel role={role} onClose={() => setNotices(false)} onCountChange={reload} /> : null}
-      </div>
-
-      <IconButton
-        label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-        icon={theme === 'dark' ? Sun : Moon}
-        onClick={toggleTheme}
-      />
-
-      <Dropdown
-        align="end"
-        width="w-56"
-        trigger={({ open, toggle }) => (
-          <button
-            type="button"
-            aria-haspopup="menu"
-            aria-expanded={open}
-            aria-label="Account menu"
-            onClick={toggle}
-            className="flex items-center gap-0 h-10 p-1 xl:gap-2 xl:pr-2 rounded-xl border border-[color:var(--color-line-soft)] bg-[color:var(--well)] hover:bg-[color:var(--well-hover)] transition-colors"
-          >
-            <Avatar name={profile?.full_name || 'Guest'} size="sm" tone="accent" />
-            <span className="hidden xl:block text-xs font-bold t1 max-w-[110px] truncate">
-              {profile?.full_name || 'Account'}
-            </span>
-            <ChevronLeft size={14} className="t3 hidden xl:block rotate-[-90deg]" aria-hidden />
-          </button>
-        )}
-      >
-        {({ close }) => (
-          <>
-            <div className="px-3 pt-2 pb-2 border-b border-[color:var(--color-line-soft)] mb-1">
-              <p className="text-sm font-bold t1 truncate">{profile?.full_name}</p>
-              <p className="text-2xs t3 truncate">{profile?.email}</p>
-            </div>
-            <MenuItem
-              icon={User}
-              onClick={() => {
-                close()
-                navigate(`/${role}/profile`)
-              }}
-            >
-              My profile
-            </MenuItem>
-            {role === 'admin' ? (
-              <MenuItem
-                icon={Settings}
-                onClick={() => {
-                  close()
-                  navigate('/admin/settings')
-                }}
-              >
-                School settings
-              </MenuItem>
-            ) : null}
-            <MenuItem
-              icon={MoveRight}
-              danger
-              onClick={async () => {
-                close()
-                /* The sidebar signs out through the context; doing it here with a
-                   bare db call left the session in memory, so a back navigation
-                   could still render the portal. One path for both. */
-                await signOut()
-                navigate('/login', { replace: true })
-              }}
-            >
-              Sign out
-            </MenuItem>
-          </>
-        )}
-      </Dropdown>
-    </header>
   )
 }
 
@@ -352,7 +348,11 @@ export default function AppShell({ role, children, actions }) {
   const [palette, setPalette] = useState(false)
   const location = useLocation()
   const shellRef = useRef(null)
-  const drawerRef = useRef(null)
+  const sheetRef = useRef(null)
+  /* The sheet's drag is driven from its handle rather than listened for on the
+     panel, so the controls handed to Framer and the one that starts them are
+     declared together. */
+  const sheetDrag = useDragControls()
 
   const toggleRail = useCallback(() => {
     setCollapsed((c) => {
@@ -401,12 +401,12 @@ export default function AppShell({ role, children, actions }) {
     return () => document.removeEventListener('keydown', onKey)
   }, [mobileMenu])
 
-  /* Focus goes into the drawer and comes back to whatever opened it, so the
+  /* Focus goes into the sheet and comes back to whatever opened it, so the
      control that summoned it is where a keyboard lands when it closes. */
   useEffect(() => {
     if (!mobileMenu) return undefined
     const returnTo = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    drawerRef.current?.focus?.()
+    sheetRef.current?.focus?.()
     return () => returnTo?.focus?.()
   }, [mobileMenu])
 
@@ -429,7 +429,7 @@ export default function AppShell({ role, children, actions }) {
           one scrollbar — <main>'s. A min-height here instead grew the shell with
           the content and took the rail off screen on any page longer than the
           window. */}
-      <div className="app-frame relative z-10 md:p-2 lg:p-3 2xl:p-4">
+      <div className="app-frame relative z-10">
         <div className="shell flex h-full overflow-hidden">
           {/* Tablet and up: the sidebar is a flex child of a box that does not
               scroll, which is what keeps it stationary — a full-height column,
@@ -440,44 +440,79 @@ export default function AppShell({ role, children, actions }) {
           </div>
 
           <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
-            <Topbar role={role} onOpenPalette={() => setPalette(true)} />
-            {actions ? (
-              <div className="shrink-0 px-4 sm:px-5 lg:px-6 pt-3 flex flex-wrap items-center gap-2">{actions}</div>
-            ) : null}
+            {/* The scroller is deliberately *not* keyed on the pathname. Keying it
+                rebuilt the whole `<main>` on every navigation, which threw away
+                its scroll position, remounted every child and restarted every
+                entrance animation — the layout jump a transition exists to
+                remove. `PageTransition` inside it now owns the page's arrival,
+                and it owns the one thing the key used to buy: putting the new
+                page back at the top. */}
             <main
               ref={shellRef}
-              key={location.pathname}
-              className="app-main scroll flex-1 min-w-0 min-h-0 px-4 sm:px-5 lg:px-6 pt-4 pb-[calc(var(--nav-bar-h)+24px)] md:pb-6 overflow-y-auto rise"
+              className="app-main scroll flex-1 min-w-0 min-h-0 px-4 sm:px-5 lg:px-6 pt-4 pb-[calc(var(--nav-bar-h)+24px)] md:pb-6 overflow-y-auto"
             >
+              {/* One pool of brand light, for a pointer that can hover and a
+                  reader who has not asked for less motion. It sits here — inside
+                  the scroller, outside the page — for two reasons. The shell
+                  paints an opaque canvas, so a light mounted beside the frame
+                  would be behind it and never seen; and it has to be a sibling of
+                  the page rather than a child of it, so it survives navigation and
+                  is never remounted, and so it is never inside the transformed
+                  wrapper a fixed position would otherwise be measured against. */}
+              <AmbientGlow />
+
+              {/* Page-level actions (the reference draws them top-right of the
+                  header). Rendered in the flow so the shell stays topbar-free. */}
+              {actions ? <div className="flex flex-wrap justify-end gap-2 mb-3">{actions}</div> : null}
               {children ?? <Outlet />}
             </main>
           </div>
         </div>
       </div>
 
-      {/* Below `md` the same sidebar slides out over a scrim, opened from the
-          bar's More. It is the sidebar, not a second copy of it — and it sits
-          outside the frame on purpose: the frame is a z-10 stacking context, so a
-          dialog rendered inside it would paint *under* the fixed bottom bar
-          (z-45) that summoned it. */}
-      {mobileMenu ? (
-        <div className="fixed inset-0 z-[60] md:hidden">
-          <div className="scrim" onClick={() => setMobileMenu(false)} aria-hidden />
-          <div
-            ref={drawerRef}
-            className="nav-drawer absolute inset-y-0 left-0"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="nav-drawer-title"
-            tabIndex={-1}
-          >
-            <h2 id="nav-drawer-title" className="sr-only">
-              All sections
-            </h2>
-            <Sidebar role={role} mobile onNavigate={() => setMobileMenu(false)} />
-          </div>
-        </div>
-      ) : null}
+      {/* Below `md` the same sidebar rises as a sheet over a frosted scrim,
+          opened from the bar's More. It is the sidebar, not a second copy of it —
+          and it sits outside the frame on purpose: the frame is a z-10 stacking
+          context, so a dialog rendered inside it would paint *under* the fixed
+          bottom bar (z-45) that summoned it. */}
+      <AnimatePresence>
+        {mobileMenu ? (
+          <motion.div key="nav-sheet" className="fixed inset-0 z-[60] md:hidden">
+            <motion.div className="scrim" onClick={() => setMobileMenu(false)} aria-hidden {...SCRIM} />
+            <motion.div
+              ref={sheetRef}
+              className="nav-sheet"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="nav-sheet-title"
+              tabIndex={-1}
+              {...SHEET_UP}
+              {...SHEET_DRAG}
+              dragControls={sheetDrag}
+              onDragEnd={(_, info) => {
+                /* Either a deliberate pull or a flick dismisses; anything less
+                   springs home, so a fumbled grip is not a closed menu. */
+                if (info.offset.y > SHEET_DISMISS.distance || info.velocity.y > SHEET_DISMISS.velocity) {
+                  setMobileMenu(false)
+                }
+              }}
+              /* Out is quicker than in, and it is a tween rather than the spring
+                 it arrived with: a reader who has chosen a destination is
+                 already looking at the page it leads to, and a sheet that is
+                 still settling behind them feels like it is lagging. */
+              exit={{ y: '100%', transition: tween(0.2, EASE_SOFT) }}
+            >
+              {/* The handle owns the drag. Nothing else on the sheet does, so
+                  every destination stays tappable and the list stays scrollable. */}
+              <div className="sheet-grab" onPointerDown={(e) => sheetDrag.start(e)} aria-hidden />
+              <h2 id="nav-sheet-title" className="sr-only">
+                All sections
+              </h2>
+              <Sidebar role={role} mobile onNavigate={() => setMobileMenu(false)} />
+            </motion.div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
 
       <MobileNav role={role} />
 

@@ -294,7 +294,7 @@ export default function BellSchedulesPage() {
   const gaps = draft ? interludesFor(draft.periods) : []
 
   return (
-    <>
+    <div className="flex flex-col gap-4 min-w-0">
       <PageHeader
         eyebrow="Configuration"
         title="Bell timings"
@@ -372,6 +372,7 @@ export default function BellSchedulesPage() {
           {draft ? (
             <div className="card p-4 rise min-w-0">
               <SectionTitle
+                className="mb-3"
                 title={draft.name}
                 sub={`${draft.periods.length} periods · first bell ${to12h(draft.periods[0]?.start || '08:00')} · ${gaps.length} break${
                   gaps.length === 1 ? '' : 's'
@@ -642,6 +643,6 @@ export default function BellSchedulesPage() {
           </Field>
         </div>
       </Modal>
-    </>
+    </div>
   )
 }

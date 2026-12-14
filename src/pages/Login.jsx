@@ -60,8 +60,8 @@ function BoardPreview() {
           <div
             key={d}
             data-tone={d === liveDay ? 'brand' : 'neutral'}
-            className={`num text-2xs font-bold text-center py-1.5 rounded-[9px] border ${
-              d === liveDay ? 'bg-[color:var(--tone)] text-white border-transparent' : 't3 border-[color:var(--color-line-soft)] bg-[color:var(--well)]'
+            className={`num text-2xs font-bold text-center py-1.5 rounded-xs border ${
+              d === liveDay ? 'bg-[color:var(--tone-soft)] text-[color:var(--tone-ink)] border-[color:var(--tone)]' : 't3 border-[color:var(--color-line-soft)] bg-[color:var(--well)]'
             }`}
           >
             {d.slice(0, 3)}
@@ -79,9 +79,9 @@ function BoardPreview() {
                 <div
                   key={day}
                   data-tone={slot ? subjectTone(slot.subject) : 'neutral'}
-                  className={`h-[42px] rounded-[10px] border px-2 py-1 flex flex-col justify-center overflow-hidden min-w-0 ${
+                  className={`h-[42px] rounded-xs border px-2 py-1 flex flex-col justify-center overflow-hidden min-w-0 ${
                     live
-                      ? 'bg-[color:var(--tone)] border-transparent text-white'
+                      ? 'bg-[color:var(--tone-soft)] border-[color:var(--tone)] text-[color:var(--tone-ink)]'
                       : slot
                         ? 'bg-[color:var(--tone-soft)] border-[color:var(--tone-line)]'
                         : 'border-dashed border-[color:var(--color-line-strong)] bg-[color:var(--cell-empty)]'
@@ -89,7 +89,7 @@ function BoardPreview() {
                   title={slot ? `${slot.subject} · ${slot.teacher_name}` : `${day} ${row.label} — free`}
                 >
                   <span className={`text-2xs font-bold truncate ${slot && !live ? 't1' : ''}`}>{slot ? subjectShort(slot.subject) : ''}</span>
-                  <span className="num text-2xs opacity-75 truncate">{slot ? roomShort(slot.room) : ''}</span>
+                  <span className="num text-2xs t2 truncate">{slot ? roomShort(slot.room) : ''}</span>
                 </div>
               )
             })}
@@ -200,9 +200,9 @@ export default function Login() {
 
   return (
     <div className="min-h-dvh flex items-center justify-center p-3 sm:p-4">
-      <div className="shell w-full max-w-[1180px] grid lg:grid-cols-[1.15fr_.85fr] overflow-hidden">
+      <div className="login-shell w-full max-w-[1180px] grid lg:grid-cols-[1.15fr_.85fr] overflow-hidden">
         {/* -------------------------------------------------------------- left */}
-        <section className="hidden lg:flex flex-col justify-between p-8 xl:p-10 border-r border-[color:var(--color-line-soft)]">
+        <section className="login-pitch hidden lg:flex flex-col justify-between p-8 xl:p-10 border-r border-[color:var(--color-line-soft)]">
           <div>
             <Brand />
             <div className="mt-10">
@@ -219,7 +219,7 @@ export default function Login() {
             </div>
           </div>
 
-          <div className="card-flat p-4 mt-8">
+          <div className="card p-4 mt-8">
             <BoardPreview />
           </div>
 
@@ -343,15 +343,16 @@ export default function Login() {
                       autoComplete="email"
                     />
                   </Field>
-                  <Field label="Password" required htmlFor="login-password">
+                  {/* The demo never reads this field, so it does not ask for six
+                      characters of it: a required password that nothing checks is
+                      friction wearing the costume of a security control. */}
+                  <Field label="Password" htmlFor="login-password" hint="Not checked in the demo environment.">
                     <Input
                       id="login-password"
                       type="password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="••••••••"
-                      required
-                      minLength={6}
                       autoComplete="current-password"
                     />
                   </Field>
@@ -366,9 +367,10 @@ export default function Login() {
                     <span className="dot" data-tone="warning" aria-hidden /> Demo environment · sample school
                   </p>
                   <p className="text-xs t2 leading-relaxed">
-                    Add <code className="num text-ink">VITE_SUPABASE_URL</code> and{' '}
-                    <code className="num text-ink">VITE_SUPABASE_ANON_KEY</code> to <code className="num text-ink">.env</code>{' '}
-                    and restart to work against your live database. Email/password sign-in is hidden until then.
+                    Add <code className="num t1">VITE_SUPABASE_URL</code> and{' '}
+                    <code className="num t1">VITE_SUPABASE_ANON_KEY</code> to <code className="num t1">.env</code>{' '}
+                    and restart to work against your live database. Creating an account needs one, so the sign-up
+                    flow appears with them.
                   </p>
                   <div className="grid grid-cols-3 gap-2 mt-3.5">
                     {[

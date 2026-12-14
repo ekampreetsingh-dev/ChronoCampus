@@ -1,25 +1,26 @@
-import { Fragment, useMemo, useState } from 'react'
+import { Fragment, useCallback, useMemo, useState } from 'react'
+import { motion } from 'framer-motion'
 import {
   ArrowRightLeft,
   BookOpenText,
   CalendarDays as CalendarIcon,
   Clock,
-  MapPin,
   Plus,
   Sun,
 } from 'lucide-react'
 import { DAYS, interludesFor, PERIODS, toMinutes } from '../../lib/bellSchedule'
-import { DAY_STATE, SLOT_STATE, dayPlan, durationLabel, periodName, slotWindow, sortChronologically } from '../../lib/schoolClock'
+import { DAY_STATE, SLOT_STATE, SLOT_STATE_META, dayPlan, durationLabel, periodName, slotWindow, sortChronologically } from '../../lib/schoolClock'
 import { formatKey } from '../../lib/schoolTime'
 import { roomShort, subjectShort, subjectTone } from '../../lib/subjects'
-import { Chip, EmptyState, Segmented } from '../ui/primitives'
+import { CardHead, Chip, EmptyState, Segmented, cx } from '../ui/primitives'
+import { DRAG, DRAG_LIFT } from '../../lib/motion'
 
 /**
  * The weekly board. One engine, three readings — by class, by teacher, by room —
  * and one deliberate mobile form: a day strip over a single-column agenda.
  */
 
-function PeriodCard({ slot, day, period, periodDef, mode, liveDay, livePeriod, editable, onClick, showClass }) {
+function PeriodCard({ slot, day, period, periodDef, mode, liveDay, livePeriod, editable, onClick, showClass, drag }) {
   const p = periodDef || PERIODS.find((x) => x.n === Number(period)) || { label: `P${period}`, start: '', end: '' }
   /* A grid row is one bell line, but a senior P4 and a junior P4 are not the same
      forty minutes. A filled cell is therefore timed on its own class's schedule;
@@ -31,8 +32,8 @@ function PeriodCard({ slot, day, period, periodDef, mode, liveDay, livePeriod, e
   if (!slot) {
     if (!editable) {
       return (
-        <div className="period" data-empty="true" aria-label={`${day} ${p.label} — free period`}>
-          <span className="period-title">Free</span>
+        <div className="period" data-empty="true" aria-label={`${day} ${p.label} — open slot, nothing assigned`}>
+          <span className="period-title">Open slot</span>
         </div>
       )
     }
@@ -54,6 +55,11 @@ function PeriodCard({ slot, day, period, periodDef, mode, liveDay, livePeriod, e
 
   const sub = slot.is_substitution
   const tone = subjectTone(slot.subject)
+  /* Whether *this* card is the one being held. The card under the pointer has to
+     stop receiving pointer events, or `elementFromPoint` would keep reporting the
+     dragged card as the thing being dragged over and no cell would ever light up. */
+  const held = drag?.slotId === String(slot.id)
+  const movable = Boolean(drag?.enabled)
   const headline = mode === 'teacher' ? slot.class_section : slot.subject
   const second =
     mode === 'teacher'
@@ -63,14 +69,37 @@ function PeriodCard({ slot, day, period, periodDef, mode, liveDay, livePeriod, e
         : slot.teacher_name
 
   return (
-    <button
+    <motion.button
       type="button"
       data-tone={sub ? 'accent' : tone}
       data-now={live ? 'true' : undefined}
       data-sub={sub ? 'true' : undefined}
+      data-dragging={held ? 'true' : undefined}
+      data-movable={movable ? 'true' : undefined}
       className="period"
       onClick={() => onClick?.({ day, period: p.n, slot })}
       aria-label={`${day}, ${bell.label}: ${slot.subject} with ${second}${sub ? ' (substitute)' : ''}${slot.room ? ` in ${slot.room}` : ''}`}
+      /* A drag is the fastest way to move a period and the worst way to be sure
+         of it, so it never writes anything: it ends in a request, and the page
+         that owns the board decides, explains and confirms. `dragSnapToOrigin`
+         puts the card back where it came from on its own, which is what makes an
+         abandoned or refused drag cost the reader nothing. */
+      drag={movable}
+      {...(movable ? DRAG : {})}
+      whileDrag={movable ? DRAG_LIFT : undefined}
+      onDragStart={() => movable && drag.onGrab({ slot, from: { day, period: p.n } })}
+      onDrag={(event, info) => movable && drag.onHover(info.point)}
+      onDragEnd={() => movable && drag.onRelease()}
+      onKeyDown={(event) => {
+        /* The keyboard equivalent of the same gesture, and it goes down the very
+           same path — request, validate, confirm, write. A drag-only interaction
+           is an interaction only some readers have. */
+        if (!movable || !event.altKey) return
+        const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key]
+        if (!step) return
+        event.preventDefault()
+        drag.onStep({ slot, from: { day, period: p.n }, step })
+      }}
     >
       <span
         className="period-time"
@@ -100,7 +129,7 @@ function PeriodCard({ slot, day, period, periodDef, mode, liveDay, livePeriod, e
           ) : null}
         </span>
       </span>
-    </button>
+    </motion.button>
   )
 }
 
@@ -122,9 +151,9 @@ function Interlude({ after, before, minutes }) {
   )
 }
 
-function DesktopBoard({ slots, byCell, rows, gaps, ...cell }) {
+function DesktopBoard({ slots, byCell, rows, gaps, drag, ...cell }) {
   return (
-    <div className="board">
+    <div className="board" data-dragging={drag?.slotId ? 'true' : undefined}>
       <table className="w-full table-fixed border-separate border-spacing-0">
         <caption className="sr-only">Weekly timetable grid</caption>
         <thead>
@@ -137,7 +166,7 @@ function DesktopBoard({ slots, byCell, rows, gaps, ...cell }) {
               return (
                 <th key={d} scope="col" className="px-1.5 py-2.5">
                   <span className={`day-head inline-flex items-center gap-1.5 ${today ? '' : ''}`} data-today={today}>
-                    <span className="day-pill px-2 py-0.5 rounded-lg">{d.slice(0, 3)}</span>
+                    <span className="day-pill px-2 py-0.5">{d.slice(0, 3)}</span>
                     {today ? <span className="badge" data-tone="brand">now</span> : null}
                   </span>
                 </th>
@@ -151,18 +180,47 @@ function DesktopBoard({ slots, byCell, rows, gaps, ...cell }) {
             const next = rows[ri + 1]
             return (
               <Fragment key={p.n}>
-                <tr>
+                <tr
+                  /* The row the school is in right now. Marked on the row rather
+                     than painted per cell, so the whole line lights and the gutter
+                     is not the only place that says so. A comment in JSX children
+                     position is not a comment — it is a text node in a tbody, and
+                     only the console-noise gate would ever have told us. */
+                  data-now={cell.livePeriod === p.n ? 'true' : undefined}
+                >
                   <th scope="row" className="p-0">
-                    <div className="time-rail h-full flex flex-col items-end justify-center py-1">
-                      <span className={cell.livePeriod === p.n ? 'text-[color:var(--color-brand-ink)]' : ''}>{p.label}</span>
-                      <span className="opacity-70 font-normal">{p.start}</span>
+                    <div className="time-rail h-full flex flex-col items-end justify-center gap-0.5 py-1" data-now={cell.livePeriod === p.n ? 'true' : undefined}>
+                      <span className="inline-flex items-center gap-1.5">
+                        {cell.livePeriod === p.n ? <span className="dot" data-tone="brand" aria-hidden /> : null}
+                        <span>{p.label}</span>
+                        {cell.livePeriod === p.n ? <span className="text-2xs font-bold">(Now)</span> : null}
+                      </span>
+                      <span className="time-start">{p.start}</span>
                     </div>
                   </th>
                   {DAYS.map((d) => {
                     const slot = byCell.get(`${d}|${p.n}`)
+                    /* A cell is a drop target while something is in the air. The
+                       verdict is the page's, not the board's: the board knows
+                       where the pointer is, and the page knows every other class,
+                       every teacher and every room. `data-drop` is what the
+                       stylesheet paints, so a valid destination and a refused one
+                       are different colours and not merely different opinions. */
+                    const over = drag?.slotId && drag.over?.day === d && drag.over?.period === p.n
+                    const state = over ? (drag.verdict?.ok ? 'valid' : 'invalid') : undefined
                     return (
-                      <td key={`${d}-${p.n}`} className="board-cell">
-                        <PeriodCard slot={slot} day={d} period={p.n} periodDef={p} {...cell} />
+                      <td
+                        key={`${d}-${p.n}`}
+                        className="board-cell"
+                        data-cell={`${d}|${p.n}`}
+                        /* Today's column, so a week drawn as a grid still has a
+                           place the reader's eye goes first. */
+                        data-today={cell.liveDay === d ? 'true' : undefined}
+                        data-drop={state}
+                        data-origin={drag?.from?.day === d && drag?.from?.period === p.n ? 'true' : undefined}
+                        title={over && !drag.verdict?.ok ? drag.verdict?.reason : undefined}
+                      >
+                        <PeriodCard slot={slot} day={d} period={p.n} periodDef={p} drag={drag} {...cell} />
                       </td>
                     )
                   })}
@@ -201,7 +259,7 @@ function MobileAgenda({ slots, byCell, rows, gaps, liveDay, ...cell }) {
               <li className="flex gap-3 items-stretch">
                 <div className="w-[54px] shrink-0 pt-2 text-right">
                   <p className="num text-2xs font-bold t1 leading-tight">{p.start}</p>
-                  <p className="meta leading-tight opacity-80">{p.label}</p>
+                  <p className="meta leading-tight">{p.label}</p>
                 </div>
                 <div className="flex-1 min-w-0">
                   <PeriodCard slot={slot} day={day} period={p.n} periodDef={p} liveDay={day} {...cell} />
@@ -237,12 +295,94 @@ export function TimetableBoard({
   readOnly = false,
   showClass = false,
   periods,
+  onMoveRequest,
+  onMoveBlocked,
+  canDrop,
   emptyTitle = 'Nothing on the board yet',
   emptyHint = 'The office has not published periods for this selection.',
 }) {
   const rows = periods?.length ? periods : PERIODS
   const byCell = useMemo(() => new Map(slots.map((s) => [`${s.day}|${Number(s.period)}`, s])), [slots])
   const gaps = useMemo(() => interludesFor(rows), [rows])
+
+  /**
+   * One period in the air.
+   *
+   * The board owns the gesture and nothing else: where the pointer is, which cell
+   * that is, and whether the page will take it. It never writes. `verdict` is
+   * recomputed only when the cell under the pointer changes, because a move is a
+   * question about the whole school and asking it on every pointer event would be
+   * asking it sixty times for one answer.
+   */
+  const [drag, setDrag] = useState(null)
+
+  const cellAt = useCallback((point) => {
+    /* The dragged card cannot be the thing found under itself — the stylesheet
+       turns its pointer events off for as long as it is in the air. */
+    const found = typeof document !== 'undefined' ? document.elementFromPoint(point.x, point.y) : null
+    const td = found?.closest?.('[data-cell]')
+    if (!td) return null
+    const [day, period] = String(td.getAttribute('data-cell')).split('|')
+    return { day, period: Number(period) }
+  }, [])
+
+  const verdictFor = useCallback(
+    (held, to) => {
+      if (!to) return null
+      if (held.from.day === to.day && Number(held.from.period) === Number(to.period)) {
+        return { ok: false, reason: `It is already in ${to.day} period ${to.period}.` }
+      }
+      const occupant = byCell.get(`${to.day}|${Number(to.period)}`)
+      if (occupant) {
+        return { ok: false, reason: `${to.day} period ${to.period} already holds ${occupant.subject}${occupant.class_section && showClass ? ` for ${occupant.class_section}` : ''}.` }
+      }
+      return canDrop?.({ slot: held.slot, to }) || { ok: true }
+    },
+    [byCell, canDrop, showClass],
+  )
+
+  const dragApi = useMemo(() => {
+    if (!editable || readOnly || !onMoveRequest) return { enabled: false }
+    return {
+      enabled: true,
+      slotId: drag ? String(drag.slot.id) : null,
+      from: drag?.from,
+      over: drag?.over,
+      verdict: drag?.verdict,
+      onGrab: ({ slot, from }) => setDrag({ slot, from, over: null, verdict: null }),
+      onHover: (point) =>
+        setDrag((held) => {
+          if (!held) return held
+          const over = cellAt(point)
+          const same = over && held.over && over.day === held.over.day && over.period === held.over.period
+          if (same || (!over && !held.over)) return held
+          return { ...held, over, verdict: verdictFor(held, over) }
+        }),
+      onRelease: () =>
+        setDrag((held) => {
+          if (held?.over) {
+            if (held.verdict?.ok) onMoveRequest({ slot: held.slot, from: held.from, to: held.over })
+            else onMoveBlocked?.({ slot: held.slot, from: held.from, to: held.over, reason: held.verdict?.reason })
+          }
+          return null
+        }),
+      /** Alt + arrow: the same request, one cell at a time, from the keyboard. */
+      onStep: ({ slot, from, step }) => {
+        const di = DAYS.indexOf(from.day)
+        const pi = rows.findIndex((r) => Number(r.n) === Number(from.period))
+        const day = DAYS[di + step[0]]
+        const row = rows[pi + step[1]]
+        if (day === undefined || !row) {
+          onMoveBlocked?.({ slot, from, to: null, reason: 'There is no cell that way — it is the edge of the week.' })
+          return
+        }
+        const to = { day, period: row.n }
+        const verdict = verdictFor({ slot, from }, to)
+        if (verdict?.ok) onMoveRequest({ slot, from, to })
+        else onMoveBlocked?.({ slot, from, to, reason: verdict?.reason })
+      },
+    }
+  }, [editable, readOnly, onMoveRequest, onMoveBlocked, drag, cellAt, verdictFor, rows])
 
   if (!slots.length && !editable) {
     return (
@@ -263,8 +403,18 @@ export function TimetableBoard({
 
   return (
     <>
+      {dragApi.enabled ? (
+        /* One line, where the gesture is available and nowhere else. The phone
+           agenda below has no cells to drop into, and a reader on a touch device
+           gets the editor instead — so neither is told about a drag it cannot
+           make. */
+        <p className="meta mb-2">
+          Drag a period to another cell to move it, or focus one and hold Alt with an arrow key. Nothing is
+          written until the move is confirmed.
+        </p>
+      ) : null}
       <div className="hidden lg:block">
-        <DesktopBoard slots={slots} byCell={byCell} rows={rows} gaps={gaps} {...cell} />
+        <DesktopBoard slots={slots} byCell={byCell} rows={rows} gaps={gaps} drag={dragApi} {...cell} />
       </div>
       <div className="lg:hidden">
         <MobileAgenda slots={slots} byCell={byCell} rows={rows} gaps={gaps} liveDay={liveDay} {...cell} />
@@ -273,7 +423,6 @@ export function TimetableBoard({
   )
 }
 
-const showSection = (s) => s.class_section && String(s.class_section).length <= 24
 
 /**
  * Live Now / Up Next, shared by the teacher and student overviews.
@@ -286,86 +435,195 @@ const showSection = (s) => s.class_section && String(s.class_section).length <= 
  * plan (`lib/schoolClock`), whose states are mutually exclusive, and every time
  * is the one on *this* row's own bell schedule.
  */
-export function LiveRail({ slots = [], now, periods, rows, plan, holidays = [], days = DAYS, compact }) {
-  const bells = plan ? plan.rows : rows?.length ? rows : periods?.length ? periods : PERIODS
-  const day = plan || dayPlan({ now, rows: bells, days, holidays })
-  /* A holiday or a weekly off still has a weekday, and the board still holds
-     rows for it — but nothing runs, so "3 periods today" would be a promise the
-     calendar has already withdrawn. On a closed day the rail lists nothing. */
-  const mine = day.runs ? sortChronologically((slots || []).filter((s) => s.day === day.dayName), { at: day.dateKey }) : []
-  const live = mine.find((s) => slotStateOf(s, day) === SLOT_STATE.LIVE) || null
-  const upcoming = mine.filter((s) => slotStateOf(s, day) === SLOT_STATE.UPCOMING).slice(0, compact ? 2 : 4)
-  const summary = planSummaryOf(day, mine)
+/* A period the office withdrew keeps its own word: it is not "completed", and
+   calling it "upcoming" would send someone to a room where nothing happens. */
+const CANCELLED_STATE = { label: 'Cancelled', pill: 'pill-danger', mod: 'is-cancelled' }
+
+/**
+ * Today's timetable, drawn the way the reference draws it: one row per period,
+ * each with its own time gutter and the state the school clock gives it.
+ *
+ * A cancelled period stays in the list. A row that disappears is a row nobody
+ * can tell was withdrawn, and the office withdrawing a period is exactly the
+ * kind of change a reader has to be able to see.
+ *
+ * `rows` takes an already-shaped day — the student board builds its own rows,
+ * complete with cover and cancellation records. Without it the list is derived
+ * from raw slots against `plan`, which is what a teacher or an administrator
+ * has to hand.
+ */
+export function DayRows({
+  slots = [],
+  rows,
+  plan,
+  title = "Today's timetable",
+  sub,
+  showClass = false,
+  /* A teacher reading their own day does not need their own name on every row;
+     a student or an administrator does need to know who holds the period. */
+  showTeacher = true,
+  right,
+  action,
+  actionTo,
+  emptyTitle,
+  emptyHint,
+}) {
+  const day = plan
+  const list = useMemo(() => {
+    if (Array.isArray(rows)) return rows
+    /* A closed day lists nothing: a holiday or a weekly off still has a weekday,
+       and the board still holds rows for it, but nothing runs. */
+    if (!plan?.runs) return []
+    return sortChronologically((slots || []).filter((s) => s.day === plan.dayName), { at: plan.dateKey }).map((s) => {
+      const w = slotWindow(s)
+      return {
+        id: s.id,
+        slot: s,
+        periodLabel: w.label,
+        time: w.time,
+        durationMinutes: w.durationMinutes,
+        subject: s.subject || '',
+        /* A teacher's own day list arrives pre-marked with `isCover`; a raw
+           board row carries `is_substitution`. Both mean the same thing, and in
+           both cases the name worth printing is the colleague being covered for. */
+        teacher: s.is_substitution || s.isCover
+          ? `covering for ${s.absent_teacher_name || s.teacher_name || 'a colleague'}`
+          : s.teacher_name || '',
+        room: s.room || '',
+        classSection: s.class_section || '',
+        covered: Boolean(s.is_substitution || s.isCover),
+        cancelled: Boolean(s.is_cancelled),
+        state: slotStateOf(s, plan),
+      }
+    })
+  }, [rows, slots, plan])
+
+  /* One honest sentence about the day, in the card's own head: what the clock
+     says right now, and what that costs or leaves. A bell can be running
+     school-wide while this reader has nothing in it, and that is a free period —
+     never a class they do not have. */
+  const liveRow = list.find((r) => !r.cancelled && r.state === SLOT_STATE.LIVE) || null
+  const status = !day
+    ? null
+    : liveRow
+      ? {
+          tone: 'brand',
+          headline: `Live now${day.current ? ` · ${periodName(day.current)}` : ''}`,
+          detail: `${liveRow.subject}${showClass && liveRow.classSection ? ` · ${liveRow.classSection}` : ''} · ${durationLabel(day.minutesLeft)} left`,
+        }
+      : day.state === DAY_STATE.IN_PROGRESS
+        ? {
+            tone: 'neutral',
+            headline: 'Live now · free period',
+            detail: `A bell is running school-wide${day.current ? ` (${periodName(day.current)})` : ''}, and nothing of yours is scheduled inside it.`,
+          }
+        : { tone: 'neutral', ...planSummaryOf(day, list.map((r) => r.slot || r)) }
+
+  const held = list.filter((r) => !r.cancelled)
+  const done = held.filter((r) => r.state === SLOT_STATE.COMPLETED).length
+  const live = held.find((r) => r.state === SLOT_STATE.LIVE) || null
+  const toCome = held.filter((r) => r.state === SLOT_STATE.UPCOMING).length
+  const cancelled = list.length - held.length
+  const line = sub || `${list.length} period${list.length === 1 ? '' : 's'} published${
+    plan?.dayName ? ` for ${plan.dayName}${plan.dateKey ? ` ${formatKey(plan.dateKey)}` : ''}` : ''
+  } · ${done} completed · ${live ? '1 running' : 'nothing running'} · ${toCome} to come${
+    cancelled ? ` · ${cancelled} cancelled by the office` : ''
+  }`
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <div data-tone={live ? subjectTone(live.subject) : undefined} className="card p-4 flex flex-col gap-1.5 min-w-0">
-        <span className="eyebrow" style={live ? { color: 'var(--tone-ink)' } : undefined}>
-          {day.state === DAY_STATE.IN_PROGRESS && !live ? 'Live now · free period' : 'Live now'}
-          {day.current ? ` · ${periodName(day.current)}` : ''}
-        </span>
-
-        {live ? (
-          <>
-            <p className="display text-lg font-extrabold t1 truncate" title={live.subject}>
-              {live.subject}
-            </p>
-            <p className="text-sm t2 truncate">
-              {live.is_substitution ? `${live.substitute_teacher_name} for ${live.teacher_name}` : live.teacher_name}
-            </p>
-            <div className="flex items-center gap-2 flex-wrap mt-1">
-              <Chip tone="neutral" title={`${slotWindow(live).time} · ${durationLabel(slotWindow(live).durationMinutes)}`}>
-                {slotWindow(live).time}
-              </Chip>
-              {day.minutesLeft ? <Chip tone="brand">{durationLabel(day.minutesLeft)} left</Chip> : null}
-              {live.room ? (
-                <Chip tone="info">
-                  <MapPin size={12} aria-hidden /> {roomShort(live.room)}
-                </Chip>
-              ) : null}
-              {showSection(live) ? <Chip tone="brand">{live.class_section}</Chip> : null}
-            </div>
-          </>
-        ) : (
-          <>
-            <p className="display text-lg font-bold t2">{summary.headline}</p>
-            <p className="text-sm t3">{summary.detail}</p>
-          </>
-        )}
-      </div>
-
-      <div className="card p-4 min-w-0">
-        <span className="eyebrow mb-2 block">
-          Up next{mine.length ? ` · ${upcoming.length} still to come of ${mine.length} today` : day.runs ? '' : ` · nothing runs on ${day.dayName}`}
-        </span>
-        {upcoming.length === 0 ? (
-          <p className="text-sm t3">{summary.next}</p>
-        ) : (
-          <ol className="list-none m-0 p-0 space-y-2">
-            {upcoming.map((s) => {
-              const w = slotWindow(s)
-              return (
-                <li key={s.id} className="flex items-center gap-2.5 min-w-0">
-                  <span className="num text-2xs t3 w-[46px] shrink-0" title={`${w.label} · ${w.time} · ${durationLabel(w.durationMinutes)}`}>
-                    {w.start}
-                  </span>
-                  <span className="dot shrink-0" data-tone={subjectTone(s.subject)} />
-                  <span className="text-sm font-semibold t1 truncate" title={s.subject}>
-                    {s.subject}
-                  </span>
-                  {s.is_substitution ? <ArrowRightLeft size={12} className="shrink-0 text-[color:var(--color-accent-ink)]" aria-label="you are covering this period" /> : null}
-                  {/* The class is what the reader is walking to; the room is the
-                      detail, and it is in the title either way. */}
-                  <span className="meta truncate shrink-0">{s.class_section}</span>
-                  <span className="meta truncate ml-auto shrink-0 hidden sm:inline" title={roomShort(s.room) || 'No room assigned'}>
-                    {roomShort(s.room) || '—'}
-                  </span>
-                </li>
-              )
-            })}
-          </ol>
-        )}
-      </div>
+    <div className="card min-w-0">
+      <CardHead
+        title={title}
+        sub={line}
+        icon={CalendarIcon}
+        right={right}
+        action={action}
+        actionTo={actionTo}
+      />
+      {status ? (
+        <div className="px-4 pb-3">
+          <div className="card-flat px-3 py-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0" data-tone={status.tone}>
+            <span className="dot shrink-0" data-tone={status.tone} aria-hidden />
+            <span className="text-2xs font-bold t1 shrink-0">{status.headline}</span>
+            {status.detail ? (
+              <span className="text-2xs t3 min-w-0" title={status.detail}>
+                {status.detail}
+              </span>
+            ) : null}
+            {status.next ? (
+              <span className="text-2xs t3 min-w-0 ml-auto shrink-0">{status.next}</span>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+      {list.length ? (
+        <ul className="list-none m-0 p-0 px-4 pb-4 space-y-1.5">
+          {list.map((r) => {
+            const st = r.cancelled ? CANCELLED_STATE : SLOT_STATE_META[r.state] || SLOT_STATE_META[SLOT_STATE.UPCOMING]
+            const parts = (room) => [
+              r.periodLabel,
+              showClass && r.classSection ? r.classSection : '',
+              room,
+              showTeacher ? r.teacher || 'no teacher assigned' : '',
+            ]
+              .filter(Boolean)
+              .join(' · ')
+            /* The row shortens a room name so the line survives a narrow card;
+               the tooltip keeps the name the office actually wrote. */
+            const meta = parts(r.room ? `Room ${roomShort(r.room)}` : 'no room assigned')
+            const metaFull = parts(r.room ? `Room ${r.room}` : 'no room assigned')
+            return (
+              <li
+                key={r.id}
+                className={cx('day-row', st.mod)}
+                title={`${r.periodLabel} ${r.time} · ${r.subject} · ${metaFull}${
+                  r.cancelled ? ' · cancelled by the office' : r.state === SLOT_STATE.LIVE && plan?.minutesLeft ? ` · ${durationLabel(plan.minutesLeft)} left` : ''
+                }`}
+              >
+                {/* The gutter carries the whole window, not just the bell: two
+                    periods that start alike but run differently must not read
+                    alike. */}
+                <span className="shrink-0 w-[86px] pt-0.5">
+                  <span className="num text-2xs t2 block leading-tight">{r.time}</span>
+                  <span className="meta block leading-tight">{durationLabel(r.durationMinutes)}</span>
+                </span>
+                <span className="dot shrink-0 mt-1.5" data-tone={r.cancelled ? 'danger' : subjectTone(r.subject)} aria-hidden />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold t1 truncate" title={r.subject}>
+                    {r.subject}
+                  </p>
+                  <p className="text-2xs t3 truncate" title={metaFull}>
+                    {meta}
+                  </p>
+                </div>
+                {r.covered ? (
+                  <ArrowRightLeft
+                    size={13}
+                    className="text-[color:var(--color-accent-ink)] shrink-0 mt-1"
+                    aria-label="you are covering this period"
+                  />
+                ) : null}
+                {r.state === SLOT_STATE.LIVE && !r.cancelled && plan?.minutesLeft ? (
+                  <span className="pill pill-brand shrink-0 hidden sm:inline">{durationLabel(plan.minutesLeft)} left</span>
+                ) : null}
+                <span className={cx('pill shrink-0', st.pill)}>{st.label}</span>
+              </li>
+            )
+          })}
+        </ul>
+      ) : (
+        <div className="px-4 pb-4">
+          <EmptyState
+            icon={CalendarIcon}
+            title={emptyTitle || status?.headline || (day?.runs ? `Nothing published for ${day.dayName}` : `Nothing runs on ${day?.dayName || 'this day'}`)}
+            hint={
+              emptyHint ||
+              [status?.detail, status?.next].filter(Boolean).join(' ') ||
+              'The office has published no period for today.'
+            }
+          />
+        </div>
+      )}
     </div>
   )
 }

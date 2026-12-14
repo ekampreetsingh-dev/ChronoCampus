@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
   Activity,
   BarChart3,
   Building2,
   CalendarDays,
   FlaskConical,
+  LayoutGrid,
   Printer,
   ShieldAlert,
   Users2,
@@ -15,6 +17,7 @@ import { roomIsLab, subjectTone } from '../../lib/subjects'
 import { isPrePrimary } from '../../lib/schoolSeed'
 import { NoticeBoardSheet, PrintLayer } from '../../components/NoticeBoardSheet'
 import { DataTable } from '../../components/ui/DataTable'
+import { Reveal, StaggerGrid } from '../../components/ui/motion'
 import {
   AreaLine,
   BarChart,
@@ -27,6 +30,7 @@ import {
 } from '../../components/ui/charts'
 import {
   Alert,
+  Avatar,
   Button,
   Card,
   CardHead,
@@ -66,6 +70,25 @@ const DAY_FILTERS = [
 /** Cells a set of sections could hold on the days in play — its own bells, not the default day. */
 const capacityOf = (sections, dayCount) =>
   sections.reduce((n, s) => n + dayCount * (periodsFor(s.name).length || 0), 0)
+
+/**
+ * A week has `WEEK_SLOTS` bells and every one of them needs somebody standing in
+ * front of a class. A teacher holding most of them has no free period left to give
+ * as cover, so the school is one absence away from an unstaffed bell. Three bands,
+ * one vocabulary, and the bar and the chip always say the same thing because they
+ * are both read off the same number.
+ */
+const LOAD_BANDS = [
+  { key: 'optimal', label: 'Optimal', tone: 'success', from: 0 },
+  { key: 'near', label: 'Near Capacity', tone: 'warning', from: 60 },
+  { key: 'over', label: 'Overloaded', tone: 'danger', from: 85 },
+]
+const loadBand = (pct) => [...LOAD_BANDS].reverse().find((b) => pct >= b.from) || LOAD_BANDS[0]
+const BAND_LINE = {
+  optimal: 'Room to take cover, and slack enough to absorb a late change to the board.',
+  near: 'Little slack left — a single absence would have to be covered from outside this teacher.',
+  over: 'Past the point where this teacher can give cover. Move periods before the next absence.',
+}
 
 function ChartBand({ slots, teachers, sections, rooms, weekSlots }) {
   const [band, setBand] = useState('all')
@@ -168,7 +191,7 @@ function ChartBand({ slots, teachers, sections, rooms, weekSlots }) {
         </div>
       </Panel>
 
-      <div className="grid lg:grid-cols-[1.15fr_1fr] gap-3 items-start">
+      <StaggerGrid className="grid lg:grid-cols-[1.15fr_1fr] gap-3 items-start">
         <ChartCard
           title="Periods scheduled per day"
           sub={`${shown.length} assignments across ${dayList.length} days`}
@@ -210,7 +233,7 @@ function ChartBand({ slots, teachers, sections, rooms, weekSlots }) {
             )}
           </ChartCard>
         </div>
-      </div>
+      </StaggerGrid>
     </div>
   )
 }
@@ -226,9 +249,14 @@ export default function AnalyticsTab({
   loading = false,
   pushToast,
 }) {
+  const navigate = useNavigate()
   const [printClass, setPrintClass] = useState(classSections[0] || '')
   const [preview, setPreview] = useState(false)
   const [job, setJob] = useState(null)
+  /* The teacher whose row the reader opened in the pane beside the table. Nothing
+     is selected until a row is chosen, so the pane explains that instead of
+     quietly showing somebody who was never asked for. */
+  const [picked, setPicked] = useState(null)
 
   const loads = useMemo(() => teacherLoad(slots), [slots])
   const utilisation = useMemo(() => roomUtilisation(slots, WEEK_SLOTS), [slots])
@@ -253,21 +281,50 @@ export default function AnalyticsTab({
     return map
   }, [slots])
 
-  const ranked = useMemo(
-    () =>
-      teachers
-        .map((t) => ({
+  /* One row per teacher, carrying both the figure and the reading of it: the
+     classes they hold, the share of the week that is, and the band that share
+     falls in. Nothing downstream re-derives a percentage, so the bar, the chip and
+     the pane can never disagree. */
+  const ranked = useMemo(() => {
+    const mine = (id) => slots.filter((s) => String(s.teacher_id) === String(id))
+    return teachers
+      .map((t) => {
+        const own = mine(t.id)
+        const count = loads.get(String(t.id)) || 0
+        const days = perDay.get(String(t.id)) || Array(DAYS.length).fill(0)
+        const pct = Math.round((count / WEEK_SLOTS) * 100)
+        const band = loadBand(pct)
+        const classes = [...new Set(own.map((s) => s.class_section).filter(Boolean))].sort((a, b) =>
+          String(a).localeCompare(String(b), undefined, { numeric: true }),
+        )
+        const busiest = days.reduce((best, n, i) => (n > days[best] ? i : best), 0)
+        return {
           id: t.id,
           name: t.full_name,
           subject: t.subject,
-          count: loads.get(String(t.id)) || 0,
-          days: perDay.get(String(t.id)) || Array(DAYS.length).fill(0),
+          teaches: [t.subject, ...(t.extra || [])].filter(Boolean),
+          employeeId: t.employee_id || '',
+          email: t.email || '',
+          count,
+          pct,
+          band: band.key,
+          status: band.label,
+          tone: band.tone,
+          free: Math.max(0, WEEK_SLOTS - count),
+          classes,
+          days,
+          busiest,
+          busiestDay: days.length ? DAYS[busiest] : '',
+          busiestCount: days.length ? days[busiest] : 0,
           covers: slots.filter((s) => String(s.substitute_teacher_id) === String(t.id)).length,
           clashes: clashes.filter((c) => c.kind === 'teacher' && c.who === t.full_name).length,
-        }))
-        .sort((a, b) => b.count - a.count),
-    [teachers, loads, perDay, slots, clashes],
-  )
+        }
+      })
+      .sort((a, b) => b.count - a.count)
+  }, [teachers, loads, perDay, slots, clashes])
+
+  /** Subjects this teacher actually stands in front of, listed ones first. */
+  const taughtSubjects = (r) => [...new Set([...r.teaches, ...slots.filter((s) => String(s.teacher_id) === String(r.id)).map((s) => s.subject).filter(Boolean)])]
 
   const roomRows = useMemo(() => {
     const listed = rooms.length
@@ -349,7 +406,7 @@ export default function AnalyticsTab({
       series: [
         { name: 'Assigned periods', tone: 'brand', values: DAYS.map((d) => slots.filter((s) => s.day === d).length) },
         { name: 'Classes in use', tone: 'sage', values: DAYS.map((d) => new Set(slots.filter((s) => s.day === d).map((s) => s.class_section)).size) },
-        { name: 'Teachers on duty', tone: 'clay', values: DAYS.map((d) => new Set(slots.filter((s) => s.day === d && s.teacher_id).map((s) => String(s.teacher_id))).size) },
+        { name: 'Teachers on duty', tone: 'violet', values: DAYS.map((d) => new Set(slots.filter((s) => s.day === d && s.teacher_id).map((s) => String(s.teacher_id))).size) },
       ],
     }),
     [slots],
@@ -380,49 +437,94 @@ export default function AnalyticsTab({
   }
 
   const teacherColumns = [
-    { key: 'name', header: 'Teacher', sortable: true, strong: true },
-    { key: 'subject', header: 'Principal subject', sortable: true },
-    { key: 'count', header: 'Periods', sortable: true, align: 'right', render: (r) => <span className="num tabular-nums">{r.count}</span> },
     {
-      key: 'share',
-      header: 'Share of week',
+      key: 'name',
+      header: 'Teacher',
       sortable: true,
-      sortValue: (r) => r.count,
-      align: 'right',
-      render: (r) => `${Math.round((r.count / WEEK_SLOTS) * 100)}%`,
-    },
-    {
-      key: 'days',
-      header: 'Mon → Sat',
-      align: 'center',
+      strong: true,
       render: (r) => (
-        <span
-          className="inline-flex items-center gap-1.5 justify-center"
-          role="img"
-          aria-label={DAYS.map((d, i) => `${d.slice(0, 3)} ${r.days[i]}`).join(', ')}
-        >
-          {r.days.map((n, i) => (
-            <span
-              key={`${r.id}-d-${i}`}
-              data-tone={n === 0 ? 'neutral' : n >= 6 ? 'warning' : 'brand'}
-              title={`${DAYS[i]}: ${n} period${n === 1 ? '' : 's'}`}
-              className="dot"
-              style={{ opacity: n === 0 ? 0.35 : 1 }}
-            />
-          ))}
+        <span className="flex items-center gap-2.5 min-w-0">
+          <Avatar name={r.name} size="sm" />
+          <span className="min-w-0">
+            <span className="block text-xs font-bold t1 truncate" title={r.name}>
+              {r.name}
+            </span>
+            {/* The reference calls this the department; this school files its staff
+                by the subject they hold, and that is the honest label for it. */}
+            <span className="block num text-2xs t3 truncate" title={[r.subject, r.employeeId].filter(Boolean).join(' · ')}>
+              {r.subject}
+              {r.employeeId ? ` · ${r.employeeId}` : ''}
+            </span>
+          </span>
         </span>
       ),
     },
-    { key: 'covers', header: 'Covers', sortable: true, align: 'right', render: (r) => <span className="num tabular-nums">{r.covers}</span> },
+    {
+      key: 'teaches',
+      header: 'Teaches',
+      render: (r) => {
+        const list = taughtSubjects(r)
+        return (
+          <span className="block text-2xs t2 truncate" title={list.join(', ')}>
+            {list.join(', ')}
+          </span>
+        )
+      },
+    },
+    {
+      key: 'classes',
+      header: 'Sections',
+      align: 'right',
+      sortable: true,
+      sortValue: (r) => r.classes.length,
+      render: (r) => (
+        <span className="num tabular-nums" title={r.classes.join(', ') || 'No class assigned'}>
+          {r.classes.length}
+        </span>
+      ),
+    },
+    {
+      key: 'count',
+      header: 'Periods',
+      sortable: true,
+      align: 'right',
+      render: (r) => <span className="num tabular-nums">{r.count}</span>,
+    },
+    {
+      key: 'load',
+      header: 'Load',
+      sortable: true,
+      sortValue: (r) => r.pct,
+      width: '210px',
+      render: (r) => (
+        <ProgressBar
+          value={r.count}
+          max={WEEK_SLOTS}
+          tone={r.tone}
+          showPct={false}
+          height={6}
+          label={`${r.pct}% of the week`}
+          sub={`${r.free} bell${r.free === 1 ? '' : 's'} still free`}
+        />
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      sortable: true,
+      sortValue: (r) => LOAD_BANDS.findIndex((b) => b.key === r.band),
+      render: (r) => <Chip tone={r.tone}>{r.status}</Chip>,
+    },
     {
       key: 'clashes',
       header: 'Clashes',
       sortable: true,
       align: 'right',
-      render: (r) =>
-        r.clashes ? <Chip tone="danger">{r.clashes}</Chip> : <span className="t3">—</span>,
+      render: (r) => (r.clashes ? <Chip tone="danger">{r.clashes}</Chip> : <span className="t3">—</span>),
     },
   ]
+
+  const selected = picked ? ranked.find((r) => String(r.id) === String(picked)) || null : null
 
   const roomColumns = [
     { key: 'room', header: 'Room', sortable: true, strong: true },
@@ -448,19 +550,8 @@ export default function AnalyticsTab({
     },
   ]
 
-  if (loading && !slots.length) {
-    return (
-      <>
-        <SectionTitle title="Workload & utilisation" sub="Reading every saved period before counting anything." />
-        <Card className="p-4">
-          <SkeletonBoard />
-        </Card>
-      </>
-    )
-  }
-
   return (
-    <>
+    <div className="flex flex-col gap-4 min-w-0">
       <SectionTitle
         eyebrow={`${classSections.length} active sections · ${teachers.length} staff · ${rooms.length} rooms`}
         title="Workload & utilisation"
@@ -477,7 +568,7 @@ export default function AnalyticsTab({
         }
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 mb-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Stat
           label="Periods scheduled"
           value={slots.length}
@@ -507,7 +598,7 @@ export default function AnalyticsTab({
         />
       </div>
 
-      <div className="grid lg:grid-cols-3 gap-3 items-start mb-3">
+      <div className="grid lg:grid-cols-3 gap-3 items-start">
         <Card className="p-4">
           <CardHead icon={Building2} title="Coverage vs capacity" sub="Each class measured against its own bell schedule." className="px-0 pt-0 pb-2" />
           <div className="grid gap-3">
@@ -552,7 +643,7 @@ export default function AnalyticsTab({
         weekSlots={WEEK_SLOTS}
       />
 
-      <div className="grid lg:grid-cols-[1.1fr_1fr] gap-3 items-start mt-3">
+      <Reveal className="grid lg:grid-cols-[1.1fr_1fr] gap-3 items-start">
         <ChartCard title="Subject demand" sub="periods on the board against the staff who can teach them">
           <HBarList
             data={subjectRows.slice(0, 12).map((s) => ({
@@ -586,34 +677,142 @@ export default function AnalyticsTab({
             max={maxLoad}
           />
         </ChartCard>
+      </Reveal>
+
+      {/* The workload table and the teacher it explains, side by side: a figure in a
+          row is a claim, and the pane beside it is the evidence. On a phone the pane
+          follows the table rather than squeezing beside it. */}
+      <div className="grid xl:grid-cols-[minmax(0,1.7fr)_minmax(310px,0.85fr)] gap-3 items-start">
+        <div className="min-w-0">
+          <DataTable
+            columns={teacherColumns}
+            rows={ranked}
+            getRowId={(r) => String(r.id)}
+            selectedId={picked}
+            onRowClick={(r) => setPicked(String(r.id) === String(picked) ? null : String(r.id))}
+            searchKeys={(r, q) => `${r.name} ${taughtSubjects(r).join(' ')} ${r.classes.join(' ')}`.toLowerCase().includes(q)}
+            searchPlaceholder="Search teachers"
+            toolbar={
+              <span className="meta min-w-0">
+                {selected ? 'one dot per day, Mon → Sat · amber = six or more periods that day' : 'choose a row to see that teacher’s week'} · the bar is the share of a{' '}
+                {WEEK_SLOTS}-bell week
+              </span>
+            }
+            pageSize={12}
+            initialSort={{ key: 'count', dir: 'desc' }}
+            empty={
+              <EmptyState
+                icon={Users2}
+                title="No staff to measure"
+                hint="The teacher directory is empty, so there is no workload to report."
+              />
+            }
+          />
+        </div>
+
+        <div className="min-w-0 xl:sticky xl:top-3">
+          <Card data-tone={selected ? selected.tone : 'neutral'} className="p-4 min-w-0">
+            {selected ? (
+              <>
+                <div className="flex items-start gap-3 min-w-0">
+                  <Avatar name={selected.name} size="lg" />
+                  <div className="min-w-0 flex-1">
+                    <h3 className="display text-md font-bold t1 truncate" title={selected.name}>
+                      {selected.name}
+                    </h3>
+                    <p className="meta mt-0.5 truncate" title={[selected.subject, selected.employeeId].filter(Boolean).join(' · ')}>
+                      {selected.subject}
+                      {selected.employeeId ? ` · ${selected.employeeId}` : ''}
+                    </p>
+                  </div>
+                  <Chip tone={selected.tone} className="shrink-0">
+                    {selected.status}
+                  </Chip>
+                </div>
+
+                <ProgressBar
+                  className="mt-3.5"
+                  value={selected.count}
+                  max={WEEK_SLOTS}
+                  tone={selected.tone}
+                  label={`${selected.count} of ${WEEK_SLOTS} bells`}
+                  sub={`${selected.free} bell${selected.free === 1 ? '' : 's'} of the week still free to give as cover`}
+                />
+                <p className="meta mt-2 leading-relaxed">{BAND_LINE[selected.band]}</p>
+
+                {/* Where the week actually sits, not just how much of it there is.
+                    The same bars the day chart uses, so a heaviest day reads the
+                    same colour here as it does on the board. */}
+                <div className="mt-3.5">
+                  <p className="field-label mb-2">Periods by day</p>
+                  <BarChart
+                    data={DAYS.map((d, i) => {
+                      const n = selected.days[i]
+                      return {
+                        label: DAY_SHORT(d),
+                        value: n,
+                        tone: n === 0 ? 'neutral' : n >= 6 ? 'warning' : 'brand',
+                        hint: `${d}: ${n} period${n === 1 ? '' : 's'}`,
+                      }
+                    })}
+                    label={`${selected.name} periods by day`}
+                    unit="periods"
+                    height={104}
+                  />
+                  <p className="text-2xs t3 mt-1.5 leading-relaxed">
+                    amber = six or more periods that day, the point where a teacher has no free period left to give as cover
+                  </p>
+                </div>
+
+                <div className="mt-3.5 grid grid-cols-2 gap-x-5 gap-y-3">
+                  <div className="min-w-0">
+                    <p className="field-label mb-1">Sections held</p>
+                    <p className="text-sm font-semibold t1 m-0 truncate" title={selected.classes.join(', ') || 'None assigned'}>
+                      {selected.classes.length}
+                    </p>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="field-label mb-1">Covers taken</p>
+                    <p className="num text-sm font-semibold t1 m-0">{selected.covers}</p>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="field-label mb-1">Busiest day</p>
+                    <p className="text-sm font-semibold t1 m-0 truncate" title={`${selected.busiestDay}: ${selected.busiestCount} periods`}>
+                      {selected.busiestCount ? `${selected.busiestDay} · ${selected.busiestCount}` : '—'}
+                    </p>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="field-label mb-1">Double bookings</p>
+                    <p className="text-sm font-semibold m-0" data-tone={selected.clashes ? 'danger' : undefined}>
+                      {selected.clashes ? `${selected.clashes} on the board` : 'none'}
+                    </p>
+                  </div>
+                </div>
+
+                <Button
+                  className="mt-4 w-full justify-center"
+                  variant="primary"
+                  icon={LayoutGrid}
+                  onClick={() => navigate(`/admin/timetable?mode=teacher&value=${encodeURIComponent(String(selected.id))}`)}
+                >
+                  Rebalance periods in timetable
+                </Button>
+                <p className="text-2xs t3 mt-2 leading-relaxed">
+                  Opens the master board on this teacher’s own week, where a period can be dragged to a bell they are free at.
+                </p>
+              </>
+            ) : (
+              <EmptyState
+                icon={Users2}
+                title="No teacher chosen"
+                hint="Pick a row to see their week, their sections and how much slack is left to give as cover."
+              />
+            )}
+          </Card>
+        </div>
       </div>
 
-      <div className="mt-3">
-        <DataTable
-          columns={teacherColumns}
-          rows={ranked}
-          getRowId={(r) => String(r.id)}
-          searchKeys={(r, q) => `${r.name} ${r.subject}`.toLowerCase().includes(q)}
-          searchPlaceholder="Search teachers"
-          toolbar={
-            <span className="meta min-w-0">
-              one dot per day, Mon → Sat · amber = six or more periods that day, the point where a teacher has no free period
-              left to give as cover
-            </span>
-          }
-          pageSize={12}
-          initialSort={{ key: 'count', dir: 'desc' }}
-          empty={
-            <EmptyState
-              icon={Users2}
-              title="No staff to measure"
-              hint="The teacher directory is empty, so there is no workload to report."
-            />
-          }
-        />
-      </div>
-
-      <div className="mt-3">
+      <div>
         <DataTable
           columns={roomColumns}
           rows={roomRows}
@@ -632,7 +831,7 @@ export default function AnalyticsTab({
       </div>
 
       {clashes.length ? (
-        <Alert className="mt-3" tone="danger" title={`${clashes.length} double booking${clashes.length === 1 ? '' : 's'} inherited by the board`} icon={ShieldAlert}>
+        <Alert tone="danger" title={`${clashes.length} double booking${clashes.length === 1 ? '' : 's'} inherited by the board`} icon={ShieldAlert}>
           <ul className="grid list-none m-0 p-0 gap-1 sm:grid-cols-2 lg:grid-cols-3 mt-1">
             {clashes.slice(0, 9).map((c, i) => (
               <li key={`${c.kind}-${c.day}-${c.period}-${i}`} className="flex items-start gap-2 text-xs min-w-0">
@@ -648,7 +847,7 @@ export default function AnalyticsTab({
         </Alert>
       ) : null}
 
-      <Card className="p-4 mt-3">
+      <Card className="p-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
             <p className="eyebrow mb-1">Notice-board print</p>
@@ -697,13 +896,13 @@ export default function AnalyticsTab({
         }
       >
         {job ? (
-          <div className="overflow-x-auto rounded-[12px] border border-[color:var(--color-line)]">
+          <div className="overflow-x-auto rounded-sm border border-[color:var(--color-line)]">
             <NoticeBoardSheet {...job} />
           </div>
         ) : null}
       </Modal>
 
       <PrintLayer job={job} />
-    </>
+    </div>
   )
 }

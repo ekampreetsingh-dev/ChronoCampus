@@ -448,6 +448,7 @@ export function DirectoryPage({ kind }) {
       <div className="grid lg:grid-cols-[minmax(0,1fr)_380px] gap-3 items-start">
         <div className="min-w-0">
           <SectionTitle
+            className="mb-3"
             title="Directory records"
             sub="Deactivating keeps the person's academic history intact — it only closes the door. Deleting is permanent and is refused where it would cost the school a record."
             right={<Chip tone="neutral">{plural(rows.length, 'row', 'rows')}</Chip>}
@@ -1004,7 +1005,7 @@ export function SectionsPage() {
             className="chip cursor-pointer"
           >
             All classes
-            <span className="num tabular-nums opacity-70">{sections.length}</span>
+            <span className="num tabular-nums">{sections.length}</span>
           </button>
           {CLASS_CHOICES.map((g) => {
             const n = sections.filter((s) => String(s.grade) === String(g)).length
@@ -1020,7 +1021,7 @@ export function SectionsPage() {
                 className="chip num cursor-pointer tabular-nums"
               >
                 {g}
-                <span className="opacity-70">{n}</span>
+                <span>{n}</span>
               </button>
             )
           })}
@@ -1036,6 +1037,7 @@ export function SectionsPage() {
               return (
                 <section key={g}>
                   <SectionTitle
+                    className="mb-3"
                     title={isPrePrimary(g) ? g : `Class ${g}`}
                     sub={`Sections ${rows.map((s) => s.section).join(', ')}${streams.length ? ` · ${streams.join(' / ')}` : ''} · ${
                       bellFacts(rows[0].name).label
@@ -1149,7 +1151,7 @@ export function SectionsPage() {
                     className={cx('chip justify-center cursor-pointer', taken && 'opacity-55')}
                   >
                     {l}
-                    {taken ? <span className="opacity-70">· has</span> : null}
+                    {taken ? <span>· has</span> : null}
                   </button>
                 )
               })}
@@ -1786,6 +1788,7 @@ export function CodesPage() {
       ) : null}
 
       <SectionTitle
+        className="mb-3"
         title="Issued codes"
         sub="The hint is all that is stored — the plaintext was shown once, at generation."
         right={<Chip tone="neutral">{plural(codes.length, 'code', 'codes')}</Chip>}

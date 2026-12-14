@@ -1,6 +1,30 @@
 import { useMemo } from 'react'
 import { useId } from 'react'
+import { motion } from 'framer-motion'
 import { Card } from './primitives'
+import { CountUp } from './motion'
+import { DURATION, EASE, t as tween } from '../../lib/motion'
+
+/**
+ * How a chart arrives.
+ *
+ * A bar grows from its own baseline and a line draws itself from its first point,
+ * because those are the two directions the data is read in: bottom to top for a
+ * magnitude, left to right for a trend. Both are transforms — `scaleY` on a bar
+ * whose height is already its true value, `pathLength` on a polyline whose points
+ * are already its true shape — so a chart that has finished drawing is pixel
+ * identical to one that was never animated, and drawing it costs no layout.
+ *
+ * Nothing here loops. A chart draws once, when it is mounted, and a reader who
+ * changes the range it covers sees it redraw because the component remounts with
+ * the new data, not because a timer is running underneath it.
+ */
+const DRAW = (i = 0) => ({
+  initial: { pathLength: 0, opacity: 0 },
+  animate: { pathLength: 1, opacity: 1 },
+  transition: { duration: DURATION.slow + 0.18, ease: EASE, delay: Math.min(i, 6) * 60 },
+})
+
 
 /* ------------------------------------------------------------------ helpers */
 
@@ -45,11 +69,20 @@ export function ProgressBar({ value = 0, max = 100, tone = 'brand', label, sub, 
       {label ? (
         <div className="flex items-baseline justify-between gap-3 mb-1.5">
           <span className="text-xs font-semibold t2 truncate">{label}</span>
-          {showPct ? <span className="num text-2xs t3 tabular-nums">{Math.round(pct)}%</span> : null}
+          {/* The one number in the app that counts. It counts because the value
+              changed, and not because the screen re-rendered: the effect is keyed
+              on the target, so a dashboard ticking every second leaves it alone.
+              A reader who asked for less motion gets the final figure at once —
+              the percentage is the information, and information is never held
+              behind an animation. */}
+          {showPct ? <CountUp className="num text-2xs t3 tabular-nums" value={pct} suffix="%" /> : null}
         </div>
       ) : null}
       <div className="bar-track" style={{ height }} role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label={label || sub || 'Progress'}>
-        <div className="bar-fill" style={{ width: `${pct}%` }} />
+        {/* The width is set by CSS from `--pct` and never animated: what animates is
+            a scaleX on a full-width fill, so a value that changes slides instead of
+            relaying out the track around it. */}
+        <motion.div className="bar-fill" style={{ '--pct': `${pct}%`, transformOrigin: 'left' }} initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={tween(DURATION.slow, EASE)} />
       </div>
       {sub ? <p className="meta mt-1.5">{sub}</p> : null}
     </div>
@@ -61,7 +94,7 @@ export function Ring({ value = 0, max = 100, tone = 'brand', size = 84, label, s
   return (
     <div data-tone={tone} className="flex items-center gap-3">
       <span className="ring" style={{ '--pct': pct, width: size, height: size }}>
-        <span className="grid place-content-center w-full h-full rounded-full bg-[color:var(--glass-2)]">
+        <span className="grid place-content-center w-full h-full rounded-full bg-[color:var(--glass-1)]">
           <span className="num text-md font-extrabold t1 leading-none">{Math.round(pct)}%</span>
         </span>
       </span>
@@ -96,8 +129,8 @@ export function Sparkline({ points = [], width = 104, height = 30, tone = 'brand
           <stop offset="100%" stopColor="var(--tone)" stopOpacity="0" />
         </linearGradient>
       </defs>
-      <polygon points={`0,${height} ${line} ${width},${height}`} fill={`url(#spark-${gid})`} />
-      <polyline points={line} fill="none" stroke="var(--tone)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      <motion.polygon points={`0,${height} ${line} ${width},${height}`} fill={`url(#spark-${gid})`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={tween(DURATION.slow, EASE)} />
+      <motion.polyline points={line} fill="none" stroke="var(--tone)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" {...DRAW()} />
       <circle cx={coords[coords.length - 1].x} cy={coords[coords.length - 1].y} r="2.4" fill="var(--tone)" />
     </svg>
   )
@@ -122,7 +155,7 @@ export function BarChart({ data = [], height = 220, valueFormat = (v) => v, labe
   if (!rows.length) {
     return (
       <figure className={`m-0 ${className || ''}`}>
-        <div className="grid place-content-center text-center rounded-[12px] bg-[color:var(--well)]" style={{ height }}>
+        <div className="grid place-content-center text-center rounded-sm bg-[color:var(--well)]" style={{ height }}>
           <p className="text-sm t3 px-4">{emptyHint || 'Nothing to plot yet.'}</p>
         </div>
         <figcaption className="sr-only">{label}</figcaption>
@@ -143,19 +176,21 @@ export function BarChart({ data = [], height = 220, valueFormat = (v) => v, labe
         <div className="flex-1 min-w-0 flex items-end gap-1.5 sm:gap-2 border-b border-[color:var(--color-line)] pb-0">
           {rows.map((r, i) => (
             <div key={`${r.label}-${i}`} className="flex-1 min-w-0 h-full flex flex-col justify-end items-center gap-1.5">
-              <div
+              <motion.div
                 data-tone={r.tone || 'brand'}
-                className="w-full rounded-t-full transition-[height] duration-500 ease-[cubic-bezier(.22,1,.36,1)]"
+                className="w-full rounded-t-full chart-bar"
                 style={{
                   height: `${(r.value / (max || 1)) * 100}%`,
                   minHeight: r.value > 0 ? 6 : 2,
-                  background: 'linear-gradient(180deg, var(--tone), color-mix(in oklab, var(--tone) 62%, white))',
                   opacity: r.value > 0 ? 1 : 0.35,
                 }}
+                initial={{ scaleY: 0 }}
+                animate={{ scaleY: 1 }}
+                transition={tween(DURATION.slow, EASE)}
                 title={tip(r)}
               >
                 <span className="sr-only">{tip(r)}</span>
-              </div>
+              </motion.div>
             </div>
           ))}
         </div>
@@ -255,7 +290,13 @@ export function HBarList({ data = [], valueFormat = (v) => v, max, className, to
             </span>
           </div>
           <div className="bar-track" style={{ height: 6 }}>
-            <div className="bar-fill" style={{ width: `${clampPct((r.value / (top || 1)) * 100)}%` }} />
+            <motion.div
+              className="bar-fill"
+              style={{ '--pct': `${clampPct((r.value / (top || 1)) * 100)}%`, transformOrigin: 'left' }}
+              initial={{ scaleX: 0 }}
+              animate={{ scaleX: 1 }}
+              transition={tween(DURATION.slow, EASE)}
+            />
           </div>
         </li>
       ))}
@@ -309,8 +350,14 @@ export function AreaLine({ series = [], xLabels = [], height = 200, yFormat = (v
           const line = path(pts)
           return (
             <g key={s.name || si} data-tone={s.tone || 'brand'}>
-              <polygon points={`${pad.l},${pad.t + innerH} ${line} ${x(s.values.length - 1)},${pad.t + innerH}`} fill={`url(#area-${gid}-${si})`} />
-              <polyline points={line} fill="none" stroke="var(--tone)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+              <motion.polygon
+                points={`${pad.l},${pad.t + innerH} ${line} ${x(s.values.length - 1)},${pad.t + innerH}`}
+                fill={`url(#area-${gid}-${si})`}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: DURATION.slow, ease: EASE, delay: si * 60 }}
+              />
+              <motion.polyline points={line} fill="none" stroke="var(--tone)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" {...DRAW(si)} />
               {pts.map((p, i) => (
                 <circle key={i} cx={p.x} cy={p.y} r="2.6" fill="var(--tone)">
                   <title>{s.hints?.[i] || `${s.name} · ${xLabels[i] || ''}: ${yFormat(s.values[i])}`}</title>
@@ -351,10 +398,16 @@ export function HeatCell({ value = 0, max = 1, tone = 'brand', label, className 
   return (
     <div
       data-tone={tone}
-      className={`grid place-content-center rounded-[9px] text-2xs font-bold tabular-nums ${className || ''}`}
+      className={`grid place-content-center rounded-xs text-2xs font-bold tabular-nums ${className || ''}`}
       style={{
-        background: `color-mix(in oklab, var(--tone) ${8 + pct * 0.55}%, var(--glass-2))`,
-        color: pct > 62 ? '#fff' : 'var(--tone-ink)',
+        /* The mix stops at 44% of the tone. Past that a hot cell becomes a
+           saturated fill, and there is no text colour that reads on every tone
+           in the palette at once — white fails on amber at 2.1:1 and near-black
+           fails on blue at 3.4:1. A cell that stays a tint keeps one ink that
+           works everywhere, and the hottest cell is still unmistakably the
+           hottest. */
+        background: `color-mix(in oklab, var(--tone) ${8 + pct * 0.36}%, var(--glass-1))`,
+        color: 'var(--tone-ink)',
         minHeight: 34,
       }}
       title={label || `${value}`}

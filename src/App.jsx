@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { MotionConfig } from 'framer-motion'
 import { Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import { useApp } from './context/AppContext'
 import ProtectedRoute from './components/ProtectedRoute'
@@ -25,6 +26,7 @@ import { ActivityLogsPage } from './pages/Admin/ActivityLogsPage'
 import { CalendarPage } from './pages/Admin/CalendarPage'
 import AdminGroupsPage from './pages/Admin/GroupsPage'
 import MyGroups from './pages/Groups/MyGroups'
+import NotificationsPage from './pages/NotificationsPage'
 import GroupPage from './pages/Groups/GroupPage'
 import { TeacherHomework, TeacherLayout, TeacherOverview, TeacherProfile, TeacherSubstitutions, TeacherTimetable } from './pages/TeacherPortal'
 import {
@@ -65,7 +67,12 @@ function AuthCallback() {
 export default function App() {
   const { toasts, dismissToast } = useApp()
   return (
-    <>
+    /* One reduced-motion decision for the whole app. Framer Motion then drops
+       every transform animation and keeps the opacity fades, so a reader who
+       asked their system for less movement gets the same feedback about what
+       changed and none of the travel; the stylesheet's own clamp covers the
+       transitions that are not Framer's. */
+    <MotionConfig reducedMotion="user">
       <Routes>
         <Route path="/" element={<Index />} />
         <Route path="/login" element={<Login />} />
@@ -80,6 +87,7 @@ export default function App() {
           }
         >
           <Route index element={<AdminOverview />} />
+          <Route path="notifications" element={<NotificationsPage role="admin" />} />
           <Route path="timetable" element={<AdminTimetable />} />
           <Route path="substitutes" element={<AdminSubstitutes />} />
           <Route path="workload" element={<AdminWorkload />} />
@@ -108,6 +116,7 @@ export default function App() {
           }
         >
           <Route index element={<TeacherOverview />} />
+          <Route path="notifications" element={<NotificationsPage role="teacher" />} />
           <Route path="timetable" element={<TeacherTimetable />} />
           <Route path="homework" element={<TeacherHomework />} />
           <Route path="substitutions" element={<TeacherSubstitutions />} />
@@ -125,6 +134,7 @@ export default function App() {
           }
         >
           <Route index element={<StudentOverview />} />
+          <Route path="notifications" element={<NotificationsPage role="student" />} />
           <Route path="timetable" element={<StudentTimetable />} />
           <Route path="homework" element={<StudentHomework />} />
           <Route path="academic" element={<StudentAcademic />} />
@@ -136,6 +146,6 @@ export default function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       <Toaster toasts={toasts} onDismiss={dismissToast} />
-    </>
+    </MotionConfig>
   )
 }

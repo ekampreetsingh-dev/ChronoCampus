@@ -1,310 +1,267 @@
 @import 'tailwindcss';
 
 /* ============================================================================
-   ChronoCampus — Liquid Glass design foundation
-   One token set, one tone vocabulary, three glass elevations.
+   ChronoCampus — the design system, written once.
+
+   One canvas, one panel, one hairline, one action colour. Everything here is
+   flat: the reference draws an operations console in near-black with monospace
+   type, tinted pills and a single orange for "do this". No blur, no gradients,
+   no second theme — there is nothing to switch to and nothing left over from a
+   look this file no longer draws.
+
+   The class names are the contract the pages and the render harnesses speak, so
+   they are kept exactly; every value behind them is the reference's.
    ========================================================================== */
 
 @theme {
-  /* ---- brand palette ---------------------------------------------------- */
-  --color-ice: #eaf3f8;
-  --color-lavender: #eef0fa;
-  --color-mist: #f5f8fc;
-  --color-shell: #ffffff;
+  /* ---- the palette ------------------------------------------------------- */
+  /* Black, one orange, and a neon set that earns its place on black rather than
+     shouting over it. The orange is the only colour in the app that asks for a
+     click; every other hue is a subject or a status. "Neon" is a brightness, not
+     an attitude — nothing here sits at the acid end of the spectrum, because a
+     parent reading a notice at nine in the evening and a principal reading the
+     same page at eight in the morning are both supposed to find it restful.
 
-  --color-ink: #172331;
-  --color-soft: #3d4c5e;
-  --color-muted: #5b6a7c;
-  --color-faint: #7d8b9c;
+     Each colour keeps two values: the fill, bright enough to glow against
+     near-black, and the ink, the same hue pale enough to be *read* at 11px. The
+     ink is what carries text; the fill is what carries bars, dots, rings and
+     edges. */
+  --color-brand: #ff6a1a;
+  --color-brand-strong: #ff8c47;
+  --color-brand-ink: #ffb380;
+  --color-accent: #a3e635;
+  --color-accent-strong: #bef264;
+  --color-accent-ink: #d9f99d;
+  --color-success-ink: #6ee7b7;
+  --color-warning-ink: #fcd34d;
+  --color-danger: #f43f5e;
+  --color-danger-ink: #fda4af;
 
-  --color-brand: #668fd6;
-  --color-brand-strong: #3d6cb0;
-  --color-brand-ink: #2e5590;
-  --color-accent: #9b91e5;
-  --color-accent-strong: #5a4fc4;
-  --color-accent-ink: #4a41a8;
+  /* ---- hairlines --------------------------------------------------------- */
+  /* On black a hairline is the only thing that separates two panels, so it is
+     white at a low alpha rather than a colour: it lifts whatever it edges
+     without introducing a second hue into a page that already has eleven. */
+  --color-line: rgba(255, 255, 255, 0.1);
+  --color-line-soft: rgba(255, 255, 255, 0.062);
+  --color-line-strong: rgba(255, 255, 255, 0.18);
 
-  --color-success: #3fae8b;
-  --color-success-ink: #146b55;
-  --color-warning: #d9a55f;
-  --color-warning-ink: #7a5514;
-  --color-danger: #d9717c;
-  --color-danger-ink: #a62f3c;
-  --color-info: #4fa3b8;
-  --color-info-ink: #145f72;
+  /* ---- typography -------------------------------------------------------- */
+  /* Two voices, and each does the one job it is good at. Inter carries prose —
+     a parent reading a notice or a teacher reading a register is reading
+     sentences, and a monospace sentence at 12px is work. JetBrains Mono keeps
+     every figure, code and timestamp, where a column of digits has to line up
+     and a zero has to be a zero. Headings take the sans at a heavy weight and
+     tight tracking, which is the modern register; the small caps labels stay
+     monospace so an eyebrow still reads as chrome and not as content. */
+  --font-display: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* ---- lines ------------------------------------------------------------ */
-  --color-line: rgba(23, 35, 49, 0.11);
-  --color-line-soft: rgba(23, 35, 49, 0.07);
-  --color-line-strong: rgba(23, 35, 49, 0.18);
+  /* A 11.5px floor, half a pixel above where a light theme can sit. Light ink on
+     a dark field bleeds outward — the same stroke that reads as hairline-grey on
+     paper reads as slightly bolder and slightly softer on black — so the small
+     steps are set a touch larger and a touch looser to keep a figure legible
+     without anyone having to lean in. */
+  --text-2xs: 11.5px;
+  --text-2xs--line-height: 1.45;
+  --text-xs: 12.5px;
+  --text-xs--line-height: 1.5;
+  --text-sm: 13.5px;
+  --text-sm--line-height: 1.55;
+  --text-md: 15.5px;
+  --text-md--line-height: 1.45;
+  --text-lg: 17.5px;
+  --text-lg--line-height: 1.32;
+  --text-xl: 21px;
+  --text-xl--line-height: 1.22;
+  --text-2xl: 25px;
+  --text-2xl--line-height: 1.16;
+  --text-3xl: 31px;
+  --text-3xl--line-height: 1.1;
 
-  /* ---- typography: Manrope headings, Inter body, 12px floor -------------- */
-  --font-display: 'Manrope', 'Inter', ui-sans-serif, system-ui, sans-serif;
-  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  /* ---- corners ----------------------------------------------------------- */
+  /* Two shapes, and which one an element gets says what it is for. Anything you
+     press is a pill — a button, a field, a chip, a segmented control, the
+     search field, a tab — because a pill is the one corner that reads as
+     "handle this" at every size down to 26px tall. Anything you read is a
+     rounded card, and the corner grows with the surface so a full-screen sheet
+     does not look like a button that got away. */
+  --radius-xs: 8px;
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-xl: 26px;
+  --radius-pill: 999px;
 
-  --text-2xs: 0.75rem; /* 12px — the floor. Nothing renders smaller. */
-  --text-2xs--line-height: 1.35;
-  --text-xs: 0.8125rem;
-  --text-xs--line-height: 1.45;
-  --text-sm: 0.875rem;
-  --text-sm--line-height: 1.5;
-  --text-base: 0.9375rem;
-  --text-base--line-height: 1.6;
-  --text-md: 1rem;
-  --text-md--line-height: 1.55;
-  --text-lg: 1.125rem;
-  --text-lg--line-height: 1.4;
-  --text-xl: 1.3125rem;
-  --text-xl--line-height: 1.3;
-  --text-2xl: 1.625rem;
-  --text-2xl--line-height: 1.2;
-  --text-3xl: 2rem;
-  --text-3xl--line-height: 1.15;
-
-  /* ---- radii ------------------------------------------------------------ */
-  --radius-xs: 10px;
-  --radius-sm: 14px;
-  --radius-md: 18px;
-  --radius-lg: 24px;
-  --radius-xl: 30px;
-  --radius-shell: 34px;
-
-  /* ---- motion ----------------------------------------------------------- */
+  /* ---- motion ------------------------------------------------------------ */
+  /* The one curve a CSS transition uses, and it is `EASE` in `src/lib/motion.js`.
+     Its softer companion is declared only there, where motion is authored. */
   --ease-glass: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-out-soft: cubic-bezier(0.16, 0.84, 0.44, 1);
+
+  /* ---- depth ------------------------------------------------------------- */
+  /* A shadow on black is almost invisible, so depth is carried three ways at
+     once: the hairline that edges a surface, a shadow that still separates two
+     panels of the same fill, and — on the one colour that means "act" — a glow.
+     The glow is the neon: a soft bloom of the brand's own hue under the thing
+     that is lit, which is how a sign reads as a sign rather than as a shape. */
+  --shadow-ambient: 0 1px 2px rgba(0, 0, 0, 0.55);
+  --shadow-raise: 0 2px 8px rgba(0, 0, 0, 0.5), 0 20px 44px -22px rgba(0, 0, 0, 0.9);
+  --shadow-pop: 0 6px 18px rgba(0, 0, 0, 0.55), 0 36px 80px -28px rgba(0, 0, 0, 0.95);
+  /* The lip of light along the top inside edge of a sheet of glass. This is the
+     detail that makes a translucent panel read as a *surface* with thickness
+     rather than as a rectangle somebody made slightly see-through. */
+  --edge-glass: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --glow-brand: 0 0 0 1px rgba(255, 106, 26, 0.45), 0 8px 28px -8px rgba(255, 106, 26, 0.55);
 }
 
-/* ============================================================================
-   Surface + elevation tokens (runtime, theme-switchable)
+/* ==========================================================================
+   Runtime tokens.
+   These are consumed through var() — by the stylesheet and by a handful of
+   inline styles in the pages — so they live on :root rather than in @theme,
+   which would turn each of them into a utility nobody asked for.
+
+   One palette. This app used to carry two: a light page and a dark rail, with
+   every token declared twice and a `data-surface="ink"` attribute to say which
+   one an element was wearing. It is dark now, all of it, so the second palette
+   is gone rather than left behind — the rail is not a different theme, it is the
+   deepest step of the same one plus a blur.
    ========================================================================== */
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 
-  /* ambient background */
-  --bg-base: linear-gradient(158deg, #e9f2f9 0%, #eef0fa 42%, #e6eef8 68%, #edf4f9 100%);
-  --bg-bloom-1: radial-gradient(48% 52% at 8% 6%, rgba(102, 143, 214, 0.34), transparent 68%);
-  --bg-bloom-2: radial-gradient(44% 48% at 96% 12%, rgba(155, 145, 229, 0.3), transparent 66%);
-  --bg-bloom-3: radial-gradient(56% 60% at 78% 96%, rgba(63, 174, 139, 0.16), transparent 70%);
-  --bg-grid: rgba(23, 35, 49, 0.045);
-  --bg-grid-size: 46px;
+  /* Surfaces, five steps up from the canvas. A panel is not painted with a
+     colour so much as lifted: each step is a little less black, a little more
+     edged, and the three that float are translucent so the blur behind them has
+     something to do. */
+  --bg-base: #08090d;
+  --glass-1: #14171e;
+  --glass-2: #1b1f28;
+  --well: #0b0d12;
+  --well-hover: #11141a;
+  --hovered: rgba(255, 255, 255, 0.055);
+  --selected: rgba(255, 106, 26, 0.16);
+  --scrim: rgba(3, 4, 7, 0.62);
 
-  /* three glass elevations — blur lives only on these */
-  --glass-1: rgba(255, 255, 255, 0.56);
-  --glass-2: rgba(255, 255, 255, 0.74);
-  --glass-3: rgba(255, 255, 255, 0.9);
-  --glass-blur-1: 20px;
-  --glass-blur-2: 26px;
-  --glass-blur-3: 34px;
-  --well: rgba(255, 255, 255, 0.5);
-  --well-hover: rgba(255, 255, 255, 0.72);
-  --hovered: rgba(23, 35, 49, 0.05);
-  --selected: rgba(255, 255, 255, 0.86);
-  --sheen: rgba(255, 255, 255, 0.72);
+  /* The glass. Each floating layer names its own veil — how much of the world
+     behind it stays legible — and how far that world is blurred. iOS gets its
+     look from the pairing: a blur on its own is fog, a translucent fill on its
+     own is a grey rectangle, and together they are a material. The saturate is
+     what keeps a neon bloom behind the rail from turning to mud inside it. */
+  --veil-rail: rgba(9, 11, 16, 0.72);
+  --veil-bar: rgba(11, 13, 19, 0.66);
+  --veil-pop: rgba(20, 23, 31, 0.78);
+  --veil-sheet: rgba(15, 18, 24, 0.8);
+  --blur-chrome: 22px;
+  --blur-overlay: 30px;
+  --saturate: 1.6;
 
-  --shadow-ambient: 0 30px 70px -34px rgba(20, 40, 68, 0.38), 0 2px 10px -4px rgba(20, 40, 68, 0.14);
-  --shadow-raise: 0 20px 44px -26px rgba(20, 40, 68, 0.4);
-  --shadow-pop: 0 40px 84px -30px rgba(16, 34, 60, 0.5), 0 6px 18px -8px rgba(16, 34, 60, 0.2);
-  --shadow-inset: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  /* Text: three steps and one accent, soft white rather than pure white. Pure
+     #fff on near-black is the harshest pairing a screen can make and it is what
+     makes a dark theme feel like a console; two points off the top costs
+     nothing measurable — the first step is still above 15:1 — and takes the
+     glare out of a page somebody reads for an hour. */
+  --text-1: #f2f4f8;
+  --text-2: #b7bfcb;
+  --text-3: #8a93a2;
+  --text-accent: #ff9a52;
+  /* The ink that sits on the brand's own fill. It is near-black, and that is the
+     honest choice on a neon: white on this orange is 2.6:1, so a white label on
+     a bright button is a button you cannot read. */
+  --on-brand: #1a0a04;
 
-  /* board */
-  --board: rgba(255, 255, 255, 0.46);
-  --board-head: rgba(255, 255, 255, 0.6);
-  --cell-empty: rgba(23, 35, 49, 0.05);
+  /* The timetable board and its empty cell. */
+  --board: #0b0d12;
+  --board-head: #10131a;
+  --cell-empty: rgba(255, 255, 255, 0.02);
 
-  /* text */
-  --text-1: #172331;
-  --text-2: #3d4c5e;
-  --text-3: #5b6a7c;
-  /* the accent used for text on the page background, theme-flipped */
-  --text-accent: #3d6cb0;
+  /* Chrome the shell measures itself against. */
+  --nav-bar-h: 62px;
+  --sheet-max: min(84dvh, 620px);
+  --tap-min: 44px;
 
-  /* tone vocabulary — the only tone mechanism in the app */
-  --tone: #668fd6;
-  --tone-ink: #2e5590;
-  --tone-soft: rgba(102, 143, 214, 0.14);
-  --tone-line: rgba(102, 143, 214, 0.32);
+  /* A tone is inherited: any element can set data-tone and its descendants read
+     the same four values, which is how one row, chip, cell and rail stay in
+     agreement about what a subject or a status means.
 
-  --scrim: rgba(18, 29, 44, 0.42);
+     There is deliberately no "text on a saturated tone" token for the eleven of
+     them, because a tone shows up far more often as a tint than as a fill: a
+     subject's card, a status chip, a heat cell, an avatar. So a tone supplies a
+     tint (`--tone-soft`), an ink that reads on that tint and on the panel
+     (`--tone-ink`), and an edge (`--tone-line`). The one place a tone is filled
+     solid is the brand's own button and the pill for the destination you are
+     on, and each of those sets its ink itself, where the pair can be measured. */
+  --tone: #7c8698;
+  --tone-ink: #c4ccd8;
+  --tone-soft: rgba(255, 255, 255, 0.055);
+  --tone-line: rgba(255, 255, 255, 0.14);
 }
 
 [data-tone='neutral'] {
-  --tone: #7d8b9c;
-  --tone-ink: #4d5b6b;
-  --tone-soft: rgba(125, 139, 156, 0.16);
-  --tone-line: rgba(125, 139, 156, 0.3);
+  --tone: #7c8698;
+  --tone-ink: #c4ccd8;
+  --tone-soft: rgba(148, 163, 184, 0.13);
+  --tone-line: rgba(148, 163, 184, 0.3);
 }
 [data-tone='brand'] {
-  --tone: #668fd6;
-  --tone-ink: #2e5590;
-  --tone-soft: rgba(102, 143, 214, 0.15);
-  --tone-line: rgba(102, 143, 214, 0.32);
+  --tone: #ff6a1a;
+  --tone-ink: #ffb380;
+  --tone-soft: rgba(255, 106, 26, 0.16);
+  --tone-line: rgba(255, 106, 26, 0.42);
 }
 [data-tone='accent'] {
-  --tone: #9b91e5;
-  --tone-ink: #4a41a8;
-  --tone-soft: rgba(155, 145, 229, 0.16);
-  --tone-line: rgba(155, 145, 229, 0.32);
+  --tone: #a3e635;
+  --tone-ink: #d9f99d;
+  --tone-soft: rgba(163, 230, 53, 0.14);
+  --tone-line: rgba(163, 230, 53, 0.38);
 }
 [data-tone='success'] {
-  --tone: #3fae8b;
-  --tone-ink: #146b55;
-  --tone-soft: rgba(63, 174, 139, 0.16);
-  --tone-line: rgba(63, 174, 139, 0.32);
+  --tone: #34d399;
+  --tone-ink: #a7f3d0;
+  --tone-soft: rgba(52, 211, 153, 0.14);
+  --tone-line: rgba(52, 211, 153, 0.38);
 }
 [data-tone='warning'] {
-  --tone: #d9a55f;
-  --tone-ink: #7a5514;
-  --tone-soft: rgba(217, 165, 95, 0.19);
-  --tone-line: rgba(217, 165, 95, 0.36);
+  --tone: #fbbf24;
+  --tone-ink: #fde68a;
+  --tone-soft: rgba(251, 191, 36, 0.14);
+  --tone-line: rgba(251, 191, 36, 0.38);
 }
 [data-tone='danger'] {
-  --tone: #d9717c;
-  --tone-ink: #a62f3c;
-  --tone-soft: rgba(217, 113, 124, 0.16);
-  --tone-line: rgba(217, 113, 124, 0.32);
+  --tone: #f43f5e;
+  --tone-ink: #fda4af;
+  --tone-soft: rgba(244, 63, 94, 0.15);
+  --tone-line: rgba(244, 63, 94, 0.4);
 }
 [data-tone='info'] {
-  --tone: #4fa3b8;
-  --tone-ink: #145f72;
-  --tone-soft: rgba(79, 163, 184, 0.16);
-  --tone-line: rgba(79, 163, 184, 0.32);
+  --tone: #60a5fa;
+  --tone-ink: #bfdbfe;
+  --tone-soft: rgba(96, 165, 250, 0.14);
+  --tone-line: rgba(96, 165, 250, 0.38);
 }
-
-/* decorative pastel family — used only to colour-code subjects and rooms,
-   never for status. Semantic tones above stay reserved. */
 [data-tone='sky'] {
-  --tone: #5aa8dc;
-  --tone-ink: #1d5f87;
-  --tone-soft: rgba(90, 168, 220, 0.17);
-  --tone-line: rgba(90, 168, 220, 0.32);
+  --tone: #22d3ee;
+  --tone-ink: #a5f3fc;
+  --tone-soft: rgba(34, 211, 238, 0.14);
+  --tone-line: rgba(34, 211, 238, 0.38);
 }
 [data-tone='sage'] {
-  --tone: #6fae86;
-  --tone-ink: #2c6743;
-  --tone-soft: rgba(111, 174, 134, 0.18);
-  --tone-line: rgba(111, 174, 134, 0.32);
+  --tone: #2dd4bf;
+  --tone-ink: #99f6e4;
+  --tone-soft: rgba(45, 212, 191, 0.14);
+  --tone-line: rgba(45, 212, 191, 0.38);
 }
-[data-tone='clay'] {
-  --tone: #d99a6c;
-  --tone-ink: #8a5124;
-  --tone-soft: rgba(217, 154, 108, 0.18);
-  --tone-line: rgba(217, 154, 108, 0.33);
+[data-tone='violet'] {
+  --tone: #a78bfa;
+  --tone-ink: #ddd6fe;
+  --tone-soft: rgba(167, 139, 250, 0.15);
+  --tone-line: rgba(167, 139, 250, 0.4);
 }
 [data-tone='rose'] {
-  --tone: #d97fa4;
-  --tone-ink: #93345f;
-  --tone-soft: rgba(217, 127, 164, 0.16);
-  --tone-line: rgba(217, 127, 164, 0.32);
-}
-
-/* ------------------------------- dark ------------------------------------- */
-
-[data-theme='dark'] {
-  color-scheme: dark;
-
-  --bg-base: linear-gradient(158deg, #0d1520 0%, #111a29 44%, #0c1420 72%, #101a28 100%);
-  --bg-bloom-1: radial-gradient(48% 52% at 8% 6%, rgba(102, 143, 214, 0.3), transparent 70%);
-  --bg-bloom-2: radial-gradient(44% 48% at 96% 12%, rgba(155, 145, 229, 0.24), transparent 68%);
-  --bg-bloom-3: radial-gradient(56% 60% at 78% 96%, rgba(63, 174, 139, 0.14), transparent 70%);
-  --bg-grid: rgba(190, 214, 240, 0.06);
-
-  --glass-1: rgba(24, 36, 52, 0.62);
-  --glass-2: rgba(28, 42, 60, 0.78);
-  --glass-3: rgba(26, 39, 56, 0.94);
-  --well: rgba(12, 20, 31, 0.5);
-  --well-hover: rgba(12, 20, 31, 0.7);
-  --hovered: rgba(206, 226, 248, 0.08);
-  --selected: rgba(206, 226, 248, 0.13);
-  --sheen: rgba(255, 255, 255, 0.1);
-
-  --shadow-ambient: 0 30px 70px -34px rgba(0, 0, 0, 0.7), 0 2px 10px -4px rgba(0, 0, 0, 0.4);
-  --shadow-raise: 0 20px 44px -26px rgba(0, 0, 0, 0.72);
-  --shadow-pop: 0 40px 84px -30px rgba(0, 0, 0, 0.78), 0 6px 18px -8px rgba(0, 0, 0, 0.45);
-  --shadow-inset: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-
-  --board: rgba(12, 20, 31, 0.42);
-  --board-head: rgba(12, 20, 31, 0.6);
-  --cell-empty: rgba(206, 226, 248, 0.07);
-
-  --text-1: #e9f1f9;
-  --text-2: #c3d1e0;
-  --text-3: #9dafc2;
-  --text-accent: #93bdf0;
-
-  --color-line: rgba(206, 226, 248, 0.14);
-  --color-line-soft: rgba(206, 226, 248, 0.09);
-  --color-line-strong: rgba(206, 226, 248, 0.24);
-
-  --scrim: rgba(4, 9, 16, 0.62);
-}
-
-[data-theme='dark'] [data-tone='neutral'] {
-  --tone: #8fa1b5;
-  --tone-ink: #c3d1e0;
-  --tone-soft: rgba(143, 161, 181, 0.16);
-  --tone-line: rgba(143, 161, 181, 0.26);
-}
-[data-theme='dark'] [data-tone='brand'] {
-  --tone: #7ba4e6;
-  --tone-ink: #b9d2f7;
-  --tone-soft: rgba(123, 164, 230, 0.2);
-  --tone-line: rgba(123, 164, 230, 0.34);
-}
-[data-theme='dark'] [data-tone='accent'] {
-  --tone: #a99ff0;
-  --tone-ink: #d0c9ff;
-  --tone-soft: rgba(169, 159, 240, 0.2);
-  --tone-line: rgba(169, 159, 240, 0.34);
-}
-[data-theme='dark'] [data-tone='success'] {
-  --tone: #55c7a3;
-  --tone-ink: #a4e6d0;
-  --tone-soft: rgba(85, 199, 163, 0.18);
-  --tone-line: rgba(85, 199, 163, 0.32);
-}
-[data-theme='dark'] [data-tone='warning'] {
-  --tone: #e8bc7c;
-  --tone-ink: #f6dcae;
-  --tone-soft: rgba(232, 188, 124, 0.18);
-  --tone-line: rgba(232, 188, 124, 0.32);
-}
-[data-theme='dark'] [data-tone='danger'] {
-  --tone: #e88993;
-  --tone-ink: #ffc0c6;
-  --tone-soft: rgba(232, 137, 147, 0.18);
-  --tone-line: rgba(232, 137, 147, 0.32);
-}
-[data-theme='dark'] [data-tone='info'] {
-  --tone: #6bc0d4;
-  --tone-ink: #b0e2ee;
-  --tone-soft: rgba(107, 192, 212, 0.18);
-  --tone-line: rgba(107, 192, 212, 0.32);
-}
-[data-theme='dark'] [data-tone='sky'] {
-  --tone: #74bce8;
-  --tone-ink: #bfe0f8;
-  --tone-soft: rgba(116, 188, 232, 0.19);
-  --tone-line: rgba(116, 188, 232, 0.33);
-}
-[data-theme='dark'] [data-tone='sage'] {
-  --tone: #8ccaa2;
-  --tone-ink: #c4e9d2;
-  --tone-soft: rgba(140, 202, 162, 0.18);
-  --tone-line: rgba(140, 202, 162, 0.32);
-}
-[data-theme='dark'] [data-tone='clay'] {
-  --tone: #e8b489;
-  --tone-ink: #f7d9bd;
-  --tone-soft: rgba(232, 180, 137, 0.18);
-  --tone-line: rgba(232, 180, 137, 0.32);
-}
-[data-theme='dark'] [data-tone='rose'] {
-  --tone: #eb9bbb;
-  --tone-ink: #f8cfe0;
-  --tone-soft: rgba(235, 155, 187, 0.18);
-  --tone-line: rgba(235, 155, 187, 0.32);
+  --tone: #f472b6;
+  --tone-ink: #fbcfe8;
+  --tone-soft: rgba(244, 114, 182, 0.15);
+  --tone-line: rgba(244, 114, 182, 0.4);
 }
 
 /* ============================================================================
@@ -312,7 +269,9 @@
    ========================================================================== */
 
 @layer base {
-  * {
+  *,
+  *::before,
+  *::after {
     border-color: var(--color-line);
   }
 
@@ -320,45 +279,38 @@
     -webkit-text-size-adjust: 100%;
   }
 
-  body {
-    margin: 0;
-    /* The shell is exactly one dynamic viewport tall, so the document itself has
-       nothing to scroll: `dvh` follows a mobile browser's collapsing toolbar,
-       which is what used to leave a few pixels of phantom document scroll under
-       the frame. The `vh` line above it is the fallback for a browser that has
-       never heard of `dvh`. */
-    min-height: 100vh;
-    min-height: 100dvh;
-    font-family: var(--font-sans);
-    font-size: var(--text-base);
-    line-height: 1.6;
-    color: var(--text-1);
-    background: var(--bg-base) fixed;
-    -webkit-font-smoothing: antialiased;
-    text-rendering: optimizeLegibility;
-    overflow-x: hidden;
-  }
-
-  /* ambient blooms + grid, painted once behind everything */
+  /* Two soft blooms behind the whole app, painted once and never animated. On a
+     flat near-black canvas a translucent panel has nothing to refract and reads
+     as a grey rectangle somebody made slightly see-through; this is what makes
+     the glass a material. They sit at 7% and 9% — atmosphere, not decoration —
+     and they hang off `body` rather than a component so no page has to remember
+     to ask for them. */
   body::before {
     content: '';
     position: fixed;
     inset: 0;
     z-index: 0;
     pointer-events: none;
-    background: var(--bg-bloom-1), var(--bg-bloom-2), var(--bg-bloom-3);
+    background:
+      radial-gradient(70rem 44rem at 6% -8%, color-mix(in srgb, #60a5fa 7%, transparent), transparent 62%),
+      radial-gradient(62rem 42rem at 98% 106%, color-mix(in srgb, var(--color-brand) 9%, transparent), transparent 60%);
   }
 
-  body::after {
-    content: '';
-    position: fixed;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-    background-image: linear-gradient(var(--bg-grid) 1px, transparent 1px),
-      linear-gradient(90deg, var(--bg-grid) 1px, transparent 1px);
-    background-size: var(--bg-grid-size) var(--bg-grid-size);
-    mask-image: radial-gradient(120% 100% at 50% 0%, #000 20%, transparent 78%);
+  body {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    line-height: 1.5;
+    color: var(--text-1);
+    /* The canvas is near-black with one static wash behind it (body::before).
+       Nothing animates back here: a moving backdrop would put every translucent
+       surface in the app through a fresh blur on every frame it is composited. */
+    background: var(--bg-base);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    overflow-x: hidden;
   }
 
   h1,
@@ -367,22 +319,21 @@
   h4 {
     font-family: var(--font-display);
     font-weight: 700;
-    letter-spacing: -0.018em;
+    letter-spacing: -0.015em;
     color: var(--text-1);
     margin: 0;
   }
-
   h1 {
-    font-size: var(--text-2xl);
-    line-height: var(--text-2xl--line-height);
+    font-size: var(--text-xl);
+    line-height: 1.2;
   }
   h2 {
     font-size: var(--text-lg);
-    line-height: var(--text-lg--line-height);
+    line-height: 1.3;
   }
   h3 {
     font-size: var(--text-md);
-    line-height: var(--text-md--line-height);
+    line-height: 1.35;
   }
 
   p {
@@ -390,18 +341,17 @@
   }
 
   a {
-    color: var(--color-brand-strong);
+    color: inherit;
     text-decoration: none;
   }
-  [data-theme='dark'] a {
-    color: #a8c8f2;
+  a:hover {
+    color: var(--text-accent);
   }
 
   button {
     font: inherit;
     color: inherit;
   }
-
   input,
   textarea,
   select {
@@ -410,23 +360,23 @@
   }
 
   ::selection {
-    background: rgba(102, 143, 214, 0.28);
+    background: color-mix(in srgb, var(--color-brand) 22%, transparent);
+    color: #121417;
   }
-
+  /* One focus ring for the whole app, and it is the action colour: a keyboard
+     reader can always see where they are. */
   :focus-visible {
-    outline: 2px solid var(--color-brand-strong);
+    outline: 2px solid var(--color-brand);
     outline-offset: 2px;
-    border-radius: 8px;
-  }
-  [data-theme='dark'] :focus-visible {
-    outline-color: #8fb6ee;
+    border-radius: var(--radius-xs);
   }
 
-  /* thin, quiet scrollbars */
+  /* Scrollbars stay thin and dark, so a scrolling column reads as content and
+     not as chrome. A second, visible scrollbar is the failure this prevents. */
   .scroll,
   * {
     scrollbar-width: thin;
-    scrollbar-color: rgba(23, 35, 49, 0.22) transparent;
+    scrollbar-color: #cfd4da transparent;
   }
   .scroll::-webkit-scrollbar,
   ::-webkit-scrollbar {
@@ -435,1454 +385,44 @@
   }
   .scroll::-webkit-scrollbar-thumb,
   ::-webkit-scrollbar-thumb {
-    background: rgba(23, 35, 49, 0.2);
-    border-radius: 99px;
+    background: #d3d8df;
+    border-radius: var(--radius-pill);
     border: 2px solid transparent;
     background-clip: content-box;
   }
-  [data-theme='dark'] ::-webkit-scrollbar-thumb {
-    background: rgba(206, 226, 248, 0.22);
+  ::-webkit-scrollbar-thumb:hover {
+    background: #b6bcc4;
     background-clip: content-box;
   }
-
-  @media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
-      animation-duration: 0.001ms !important;
-      animation-iteration-count: 1 !important;
-      transition-duration: 0.001ms !important;
-      scroll-behavior: auto !important;
-    }
-  }
-
-  /* motion is opt-in: the ambient flourishes only run when data-motion=full */
-  .motion-only {
-    display: none;
-  }
-  [data-motion='full'] .motion-only {
-    display: block;
-  }
-}
-
-/* ============================================================================
-   Type utilities — declared with @utility so Tailwind variants work on them
-   ========================================================================== */
-
-@utility display {
-  font-family: var(--font-display);
-  letter-spacing: -0.02em;
-}
-@utility eyebrow {
-  font-family: var(--font-display);
-  font-size: var(--text-2xs);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text-3);
-}
-@utility lede {
-  font-size: var(--text-sm);
-  line-height: 1.55;
-  color: var(--text-3);
-  max-width: 68ch;
-}
-@utility meta {
-  font-size: var(--text-2xs);
-  font-weight: 500;
-  color: var(--text-3);
-  letter-spacing: 0.01em;
-}
-@utility num {
-  font-family: var(--font-display);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-}
-@utility t1 {
-  color: var(--text-1);
-}
-@utility t2 {
-  color: var(--text-2);
-}
-@utility t3 {
-  color: var(--text-3);
-}
-
-/* ============================================================================
-   Responsive contract — one place, four bands. Tailwind v4 defaults are used so
-   the classes in JSX and these tokens agree:
-
-     base          < 768px   mobile   bottom bar + More, which slides the sidebar
-                                      out as a drawer; no rail, no second menu button
-     md  768–1023px          tablet   the same sidebar, fixed and collapsed to a
-                                      rail by default, expandable; no bottom bar
-     lg  1024–1279px         desktop  persistent sidebar (collapsible to a rail)
-     xl  ≥ 1280px            wide     sidebar expanded by default, wider gutters
-
-   One navigation affordance is visible per band — `scripts/viewport-audit.mjs`
-   counts them and calls a second one DUPNAV — so a band never gains a rail
-   without losing the control that stood in for it.
-
-   Anything that must move between bands is driven by these variables, never by a
-   magic number repeated in a component.
-   ========================================================================== */
-
-:root {
-  --nav-bar-h: 64px; /* fixed bottom navigation, mobile only */
-  --drawer-w: min(300px, 86vw);
-  --tap-min: 44px; /* WCAG 2.5.5 target size */
-}
-
-/* Narrow phones get a shorter bar so the drawer and the content keep their room. */
-@media (max-width: 374px) {
-  :root {
-    --nav-bar-h: 58px;
-  }
-}
-
-/* Low-powered phones: keep the glass readable and cheap. Blur is the expensive
-   part of backdrop-filter, so the large surfaces drop it below 768px and rely on
-   their opaque fallback fill instead. */
-@media (max-width: 767px) {
-  .shell,
-  .topbar-glass {
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
-  .glass,
-  .glass-2,
-  .glass-3 {
-    backdrop-filter: blur(10px) saturate(1.3);
-    -webkit-backdrop-filter: blur(10px) saturate(1.3);
-  }
-}
-
-/* ============================================================================
-   Glass elevations
-   Declared inside @layer components so any Tailwind utility written on the same
-   element (md:hidden, py-0, w-full…) still wins without needing !important.
-   ========================================================================== */
-
-@layer components {
-
-/* The application frame: exactly one viewport tall and never scrolling itself.
-   The sidebar is a flex child of a box that cannot move, so it stays put while
-   the page scrolls inside <main> — the only scrolling region in the app. `dvh`
-   rather than `vh` so a mobile browser's collapsing toolbar cannot push the
-   bottom bar off screen, and `overflow: hidden` here is what removes the second
-   scrollbar, instead of hiding one page at a time. */
-.app-frame {
-  height: 100dvh;
-  overflow: hidden;
-}
-@supports not (height: 100dvh) {
-  .app-frame {
-    height: 100vh;
-  }
-}
-
-/* The one scroller. `overscroll-behavior: contain` stops a fling at the end of a
-   page from dragging the frame — and the sidebar with it — and a stable gutter
-   keeps the content from jumping sideways when a page grows a scrollbar. */
-.app-main {
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
-}
-
-.glass {
-  background: var(--glass-1);
-  border: 1px solid var(--color-line-soft);
-  box-shadow: var(--shadow-ambient), var(--shadow-inset);
-  backdrop-filter: blur(var(--glass-blur-1)) saturate(1.5);
-  -webkit-backdrop-filter: blur(var(--glass-blur-1)) saturate(1.5);
-}
-.glass-2 {
-  background: var(--glass-2);
-  border: 1px solid var(--color-line-soft);
-  box-shadow: var(--shadow-raise), var(--shadow-inset);
-  backdrop-filter: blur(var(--glass-blur-2)) saturate(1.5);
-  -webkit-backdrop-filter: blur(var(--glass-blur-2)) saturate(1.5);
-}
-.glass-3 {
-  background: var(--glass-3);
-  border: 1px solid var(--color-line-soft);
-  box-shadow: var(--shadow-pop), var(--shadow-inset);
-  backdrop-filter: blur(var(--glass-blur-3)) saturate(1.6);
-  -webkit-backdrop-filter: blur(var(--glass-blur-3)) saturate(1.6);
-}
-
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .glass,
-  .glass-2,
-  .glass-3 {
-    background: var(--color-shell);
-  }
-  [data-theme='dark'] .glass,
-  [data-theme='dark'] .glass-2,
-  [data-theme='dark'] .glass-3 {
-    background: #182434;
-  }
-}
-
-/* the floating shell that holds the whole app */
-.shell {
-  border-radius: var(--radius-shell);
-  background: var(--glass-1);
-  border: 1px solid rgba(255, 255, 255, 0.5);
-  box-shadow: var(--shadow-ambient), var(--shadow-inset);
-  backdrop-filter: blur(var(--glass-blur-1)) saturate(1.4);
-  -webkit-backdrop-filter: blur(var(--glass-blur-1)) saturate(1.4);
-  overflow: hidden;
-}
-[data-theme='dark'] .shell {
-  border-color: rgba(206, 226, 248, 0.1);
-}
-
-/* Phones run the shell edge to edge: no frame to inset, and the ambient
-   background is the page's own. From `md` up the shell is a framed glass panel
-   sitting inside the frame's padding, sidebar included. */
-@media (max-width: 767px) {
-  .shell {
-    border-radius: 0;
-    border: none;
-    box-shadow: none;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
+  ::-webkit-scrollbar-track {
     background: transparent;
   }
 }
 
-/* inner surfaces: no blur — hierarchy comes from fill + line + radius */
-.card {
-  background: var(--glass-2);
-  border: 1px solid var(--color-line-soft);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-inset);
-  /* A flex or grid item defaults to min-width:auto, which refuses to shrink below
-     its content — that is what let a wide table push past the shell and get
-     clipped instead of scrolling inside its own box. */
-  min-width: 0;
-}
-.card-flat {
-  background: var(--well);
-  border: 1px solid var(--color-line-soft);
-  border-radius: var(--radius-sm);
-}
-.card-raise {
-  transition: transform 0.22s var(--ease-glass), box-shadow 0.22s var(--ease-glass),
-    background 0.22s var(--ease-glass);
-}
-.card-raise:hover {
-  background: var(--glass-3);
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-raise), var(--shadow-inset);
-}
-.well {
-  background: var(--well);
-  border: 1px solid var(--color-line-soft);
-  border-radius: var(--radius-sm);
-}
-.divider {
-  height: 1px;
-  background: var(--color-line);
-  border: 0;
-}
-
 /* ============================================================================
-   Buttons
+   Motion
+   One set of presets, one easing curve, and an OS-level off switch. Ambient
+   motion is opt-in: it exists for a pointer device that asked for it and is
+   display:none everywhere else, so nothing decorative ever runs on a battery.
    ========================================================================== */
 
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  height: 40px;
-  padding: 0 16px;
-  border-radius: 12px;
-  border: 1px solid var(--color-line);
-  background: var(--glass-2);
-  color: var(--text-1);
-  font-family: var(--font-display);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: transform 0.16s var(--ease-glass), background 0.16s var(--ease-glass),
-    box-shadow 0.16s var(--ease-glass), border-color 0.16s var(--ease-glass), opacity 0.16s;
-  box-shadow: var(--shadow-inset);
-}
-.btn:hover:not(:disabled) {
-  background: var(--glass-3);
-  border-color: var(--color-line-strong);
-}
-.btn:active:not(:disabled) {
-  transform: translateY(1px) scale(0.99);
-}
-.btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
-.btn-primary {
-  background: var(--color-brand-strong);
-  border-color: transparent;
-  color: #fff;
-  box-shadow: 0 12px 26px -14px rgba(45, 90, 155, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+.motion-only {
+  display: none;
 }
-.btn-primary:hover:not(:disabled) {
-  background: #35619f;
-  border-color: transparent;
-}
-[data-theme='dark'] .btn-primary {
-  background: #4d7fc4;
-  color: #08111d;
-}
-[data-theme='dark'] .btn-primary:hover:not(:disabled) {
-  background: #628fd0;
-}
-
-.btn-accent {
-  background: var(--color-accent-strong);
-  border-color: transparent;
-  color: #fff;
-  box-shadow: 0 12px 26px -14px rgba(74, 65, 168, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.26);
-}
-.btn-accent:hover:not(:disabled) {
-  background: #5046b8;
-  border-color: transparent;
-}
-[data-theme='dark'] .btn-accent {
-  background: #a296f2;
-  color: #0b0a1c;
-}
-
-.btn-tone {
-  background: var(--tone);
-  border-color: transparent;
-  color: #fff;
-  box-shadow: 0 12px 26px -16px rgba(20, 40, 68, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.24);
-}
-.btn-tone:hover:not(:disabled) {
-  filter: brightness(0.95);
-  border-color: transparent;
-}
-
-.btn-quiet {
-  background: var(--tone-soft);
-  border-color: var(--tone-line);
-  color: var(--tone-ink);
-  box-shadow: none;
-}
-.btn-quiet:hover:not(:disabled) {
-  background: color-mix(in oklab, var(--tone) 24%, white);
-  border-color: var(--tone);
-}
-[data-theme='dark'] .btn-quiet:hover:not(:disabled) {
-  background: color-mix(in oklab, var(--tone) 32%, #16202e);
-}
-
-.btn-ghost {
-  background: transparent;
-  border-color: transparent;
-  color: var(--text-2);
-  box-shadow: none;
-}
-.btn-ghost:hover:not(:disabled) {
-  background: var(--hovered);
-  border-color: transparent;
-  color: var(--text-1);
-}
-
-.btn-danger {
-  background: var(--color-danger);
-  border-color: transparent;
-  color: #fff;
-}
-.btn-danger:hover:not(:disabled) {
-  background: #cf636f;
-  border-color: transparent;
-}
-
-.btn-sm {
-  height: 32px;
-  padding: 0 12px;
-  border-radius: 10px;
-  font-size: var(--text-xs);
-  gap: 6px;
-}
-.btn-lg {
-  height: 48px;
-  padding: 0 22px;
-  border-radius: 14px;
-  font-size: var(--text-md);
-}
-.btn-block {
-  width: 100%;
-}
-
-.icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--text-2);
-  cursor: pointer;
-  flex: none;
-  transition: background 0.16s var(--ease-glass), color 0.16s, border-color 0.16s, transform 0.16s;
-}
-.icon-btn:hover {
-  background: var(--hovered);
-  color: var(--text-1);
-  border-color: var(--color-line-soft);
-}
-.icon-btn:active {
-  transform: scale(0.94);
-}
-.icon-btn[aria-pressed='true'],
-.icon-btn.is-on {
-  background: var(--tone-soft);
-  color: var(--tone-ink);
-  border-color: var(--tone-line);
-}
-.icon-btn-sm {
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-}
-
-/* ============================================================================
-   Form controls
-   ========================================================================== */
-
-.input,
-.textarea,
-.select {
-  width: 100%;
-  min-height: 42px;
-  padding: 10px 14px;
-  border-radius: 12px;
-  border: 1px solid var(--color-line);
-  background: var(--well);
-  color: var(--text-1);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  transition: border-color 0.16s, background 0.16s, box-shadow 0.16s;
-}
-.input::placeholder,
-.textarea::placeholder {
-  color: var(--text-3);
-  font-weight: 400;
-}
-.input:hover,
-.textarea:hover,
-.select:hover {
-  background: var(--well-hover);
-  border-color: var(--color-line-strong);
-}
-.input:focus,
-.textarea:focus,
-.select:focus {
-  outline: none;
-  background: var(--glass-3);
-  border-color: var(--color-brand);
-  box-shadow: 0 0 0 3px rgba(102, 143, 214, 0.22);
-}
-.textarea {
-  min-height: 92px;
-  resize: vertical;
-  line-height: 1.55;
-}
-.select {
-  appearance: none;
-  padding-right: 38px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235b6a7c' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 13px center;
-  cursor: pointer;
-}
-[data-theme='dark'] .select {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239dafc2' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-}
-.input:disabled,
-.select:disabled,
-.textarea:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-.input[aria-invalid='true'],
-.select[aria-invalid='true'],
-.textarea[aria-invalid='true'] {
-  border-color: var(--color-danger);
-  box-shadow: 0 0 0 3px rgba(217, 113, 124, 0.2);
-}
-
-.field-label {
+[data-motion='full'] .motion-only {
   display: block;
-  font-family: var(--font-display);
-  font-size: var(--text-2xs);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text-3);
-  margin-bottom: 7px;
 }
-.field-hint {
-  font-size: var(--text-xs);
-  color: var(--text-3);
-  margin-top: 6px;
-}
-.field-error {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-danger-ink);
-  margin-top: 6px;
-}
-[data-theme='dark'] .field-error {
-  color: #ffb3bb;
-}
-
-.check {
-  appearance: none;
-  width: 19px;
-  height: 19px;
-  border-radius: 6px;
-  border: 1.5px solid var(--color-line-strong);
-  background: var(--well);
-  cursor: pointer;
-  flex: none;
-  display: grid;
-  place-content: center;
-  transition: background 0.15s, border-color 0.15s;
-}
-.check:checked {
-  background: var(--color-brand-strong);
-  border-color: var(--color-brand-strong);
-}
-.check:checked::after {
-  content: '';
-  width: 10px;
-  height: 10px;
-  background: #fff;
-  clip-path: polygon(14% 46%, 0 60%, 40% 100%, 100% 22%, 84% 8%, 38% 70%);
-}
-[data-theme='dark'] .check:checked {
-  background: #8fb6ee;
-  border-color: #8fb6ee;
-}
-[data-theme='dark'] .check:checked::after {
-  background: #0b1420;
-}
-.check:focus-visible {
-  outline: 2px solid var(--color-brand-strong);
-  outline-offset: 2px;
-}
-
-.switch {
-  position: relative;
-  width: 44px;
-  height: 26px;
-  border-radius: 99px;
-  border: 1px solid var(--color-line);
-  background: var(--well);
-  cursor: pointer;
-  flex: none;
-  transition: background 0.2s var(--ease-glass), border-color 0.2s;
-}
-.switch::after {
-  content: '';
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 20px;
-  height: 20px;
-  border-radius: 99px;
-  background: #fff;
-  box-shadow: 0 2px 6px -1px rgba(16, 34, 60, 0.4);
-  transition: transform 0.22s var(--ease-glass);
-}
-.switch[aria-checked='true'] {
-  background: var(--color-brand-strong);
-  border-color: var(--color-brand-strong);
-}
-.switch[aria-checked='true']::after {
-  transform: translateX(18px);
-}
-[data-theme='dark'] .switch[aria-checked='true'] {
-  background: #7ba4e6;
-  border-color: #7ba4e6;
-}
-[data-theme='dark'] .switch::after {
-  background: #16202e;
-}
-
-/* ============================================================================
-   Chips, badges, avatars
-   ========================================================================== */
-
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 9px;
-  background: var(--tone-soft);
-  border: 1px solid var(--tone-line);
-  color: var(--tone-ink);
-  font-family: var(--font-display);
-  font-size: var(--text-2xs);
-  font-weight: 700;
-  letter-spacing: 0.005em;
-  white-space: nowrap;
-  max-width: 100%;
-}
-.chip-dot::before {
-  content: '';
-  width: 7px;
-  height: 7px;
-  border-radius: 99px;
-  background: var(--tone);
-  flex: none;
-}
-.chip-lg {
-  padding: 6px 12px;
-  font-size: var(--text-xs);
-  border-radius: 11px;
-}
-
-.badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: 99px;
-  background: var(--tone);
-  color: #fff;
-  font-family: var(--font-display);
-  font-size: var(--text-2xs);
-  font-weight: 800;
-  line-height: 1;
-}
-[data-theme='dark'] .badge {
-  color: #0b1420;
-}
-.badge-count {
-  background: var(--color-danger);
-  color: #fff;
-}
-
-.avatar {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 13px;
-  background: var(--tone-soft);
-  border: 1px solid var(--tone-line);
-  color: var(--tone-ink);
-  font-family: var(--font-display);
-  font-size: var(--text-xs);
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  flex: none;
-  overflow: hidden;
-  text-transform: uppercase;
-}
-.avatar-sm {
-  width: 30px;
-  height: 30px;
-  border-radius: 10px;
-  font-size: var(--text-2xs);
-}
-.avatar-lg {
-  width: 54px;
-  height: 54px;
-  border-radius: 18px;
-  font-size: var(--text-md);
-}
-.avatar-photo {
-  background-size: cover;
-  background-position: center;
-  color: transparent;
-}
-
-.dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 99px;
-  background: var(--tone);
-  flex: none;
-}
-
-/* ============================================================================
-   Navigation
-   ========================================================================== */
-
-.nav-group-label {
-  font-family: var(--font-display);
-  font-size: var(--text-2xs);
-  font-weight: 800;
-  letter-spacing: 0.11em;
-  text-transform: uppercase;
-  color: var(--text-3);
-  padding: 0 12px;
-  margin-bottom: 8px;
-}
-
-.nav-item {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  padding: 9px 12px;
-  border-radius: 12px;
-  border: 1px solid transparent;
-  color: var(--text-2);
-  font-family: var(--font-display);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  transition: background 0.16s var(--ease-glass), color 0.16s, border-color 0.16s, transform 0.16s;
-  position: relative;
-}
-.nav-item:hover {
-  background: var(--hovered);
-  color: var(--text-1);
-}
-.nav-item:active {
-  transform: scale(0.99);
-}
-.nav-item.is-active {
-  background: var(--selected);
-  border-color: var(--color-line-soft);
-  color: var(--color-brand-ink);
-  box-shadow: 0 8px 20px -14px rgba(20, 40, 68, 0.55), var(--shadow-inset);
-}
-[data-theme='dark'] .nav-item.is-active {
-  color: #c3ddfa;
-}
-.nav-item.is-active svg {
-  color: var(--color-brand-strong);
-}
-[data-theme='dark'] .nav-item.is-active svg {
-  color: #8fb6ee;
-}
-.nav-item svg {
-  flex: none;
-  stroke-width: 2.1;
-}
-
-.seg {
-  display: inline-flex;
-  gap: 3px;
-  padding: 4px;
-  border-radius: 13px;
-  background: var(--well);
-  border: 1px solid var(--color-line-soft);
-  /* A row of filters must never be wider than the screen. It scrolls inside its
-     own box instead of pushing the page into horizontal overflow. */
-  max-width: 100%;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scroll-snap-type: x proximity;
-  scrollbar-width: none;
-}
-.seg::-webkit-scrollbar {
-  display: none;
-}
-.seg-item {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  padding: 6px 13px;
-  border-radius: 9px;
-  border: none;
-  background: transparent;
-  color: var(--text-3);
-  font-family: var(--font-display);
-  font-size: var(--text-xs);
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
-  flex: none;
-  scroll-snap-align: start;
-  transition: background 0.16s var(--ease-glass), color 0.16s, box-shadow 0.16s;
-}
-.seg-item:hover {
-  color: var(--text-1);
-}
-.seg-item[aria-selected='true'],
-.seg-item.is-active {
-  background: var(--glass-3);
-  color: var(--color-brand-ink);
-  box-shadow: 0 6px 16px -10px rgba(20, 40, 68, 0.5);
-}
-[data-theme='dark'] .seg-item[aria-selected='true'],
-[data-theme='dark'] .seg-item.is-active {
-  color: #c3ddfa;
-}
-
-/* Coarse pointers get the full 44px target even where the chip itself is small.
-   The visual stays compact; only the hit area grows, via padding plus min-size. */
-@media (pointer: coarse) {
-  .seg-item {
-    min-height: var(--tap-min);
-    padding: 10px 15px;
-  }
-  .icon-btn {
-    min-width: var(--tap-min);
-    min-height: var(--tap-min);
-  }
-  .icon-btn-sm {
-    min-width: var(--tap-min);
-    min-height: var(--tap-min);
-  }
-  .menu-item {
-    min-height: var(--tap-min);
-  }
-  .tab {
-    min-height: var(--tap-min);
-    padding-top: 13px;
-    padding-bottom: 13px;
-  }
-  /* Small action buttons and reaction chips are the two places the compact size
-     was still costing people a mistap. */
-  .btn-sm {
-    min-height: var(--tap-min);
-    padding-left: 14px;
-    padding-right: 14px;
-  }
-  .react {
-    min-height: var(--tap-min);
-    padding-left: 13px;
-    padding-right: 13px;
-  }
-  /* Breadcrumb and back links are text-height by design; give them a real
-     tappable strip instead of a 16px line of glyphs. */
-  .tapline {
-    min-height: 40px;
-    display: inline-flex;
-    align-items: center;
-    padding-block: 4px;
-  }
-  nav[aria-label="Breadcrumb"] a,
-  nav[aria-label="Breadcrumb"] span {
-    min-height: 40px;
-    display: inline-flex;
-    align-items: center;
-    padding: 4px 6px;
-  }
-}
-
-.tabs {
-  display: flex;
-  gap: 4px;
-  border-bottom: 1px solid var(--color-line);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.tabs::-webkit-scrollbar {
-  display: none;
-}
-.tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 11px 14px;
-  border: none;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  color: var(--text-3);
-  font-family: var(--font-display);
-  font-size: var(--text-sm);
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: color 0.16s, border-color 0.16s, background 0.16s;
-}
-.tab:hover {
-  color: var(--text-1);
-}
-.tab.is-active {
-  color: var(--color-brand-ink);
-  border-bottom-color: var(--color-brand-strong);
-}
-[data-theme='dark'] .tab.is-active {
-  color: #c3ddfa;
-  border-bottom-color: #7ba4e6;
-}
-
-/* ------------------------------------------------- mobile navigation surfaces */
-
-/* Fixed bottom bar. Height comes from --nav-bar-h so the content padding and the
-   bar itself can never drift apart, and the safe-area inset is added on top. */
-.bottombar {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  z-index: 45;
-  display: flex;
-  align-items: stretch;
-  gap: 2px;
-  padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
-  height: calc(var(--nav-bar-h) + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--color-line);
-  background: var(--glass-3);
-  backdrop-filter: blur(18px) saturate(1.5);
-  -webkit-backdrop-filter: blur(18px) saturate(1.5);
-}
-
-.bottombar-item {
-  flex: 1 1 0;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  padding: 4px 2px;
-  border: 0;
-  border-radius: 12px;
-  background: transparent;
-  color: var(--text-3);
-  font-family: var(--font-display);
-  font-size: var(--text-2xs);
-  font-weight: 700;
-  cursor: pointer;
-  transition: background 0.16s var(--ease-glass), color 0.16s;
-}
-.bottombar-item:hover {
-  color: var(--text-1);
-}
-.bottombar-item.is-active {
-  background: var(--selected);
-  color: var(--color-brand-ink);
-  box-shadow: 0 8px 20px -14px rgba(20, 40, 68, 0.55);
-}
-[data-theme='dark'] .bottombar-item.is-active {
-  color: #c3ddfa;
-}
-.bottombar-item svg {
-  flex: none;
-  stroke-width: 2.1;
-}
-.bottombar-label {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* The sidebar itself on a phone, slid out over a scrim from the bar's More.
-   Distinct from .drawer, which is the right-side detail panel used by the
-   portals. */
-.nav-drawer {
-  position: relative;
-  z-index: 61;
-  height: 100%;
-  width: var(--drawer-w);
-  display: flex;
-  flex-direction: column;
-  background: var(--glass-3);
-  border-right: 1px solid rgba(255, 255, 255, 0.5);
-  box-shadow: var(--shadow-pop);
-  backdrop-filter: blur(var(--glass-blur-3)) saturate(1.6);
-  -webkit-backdrop-filter: blur(var(--glass-blur-3)) saturate(1.6);
-  animation: drawer-in 0.28s var(--ease-glass);
-}
-[data-theme='dark'] .nav-drawer {
-  border-right-color: rgba(206, 226, 248, 0.12);
-}
-
-/* ============================================================================
-   Tables
-   ========================================================================== */
-
-.tbl-wrap {
-  overflow: auto;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-line-soft);
-  background: var(--glass-2);
-}
-.tbl {
-  width: 100%;
-  /* Columns keep their own width and the wrapper scrolls, rather than the table
-     crushing text to fit a phone. */
-  min-width: 640px;
-  border-collapse: separate;
-  border-spacing: 0;
-  font-size: var(--text-sm);
-}
-.tbl thead th {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  background: var(--glass-3);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  text-align: left;
-  padding: 11px 14px;
-  font-family: var(--font-display);
-  font-size: var(--text-2xs);
-  font-weight: 800;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--text-3);
-  border-bottom: 1px solid var(--color-line);
-  white-space: nowrap;
-}
-.tbl thead th[data-sortable] {
-  cursor: pointer;
-  user-select: none;
-}
-.tbl thead th[data-sortable]:hover {
-  color: var(--text-1);
-}
-.tbl tbody td {
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--color-line-soft);
-  color: var(--text-2);
-  vertical-align: middle;
-}
-.tbl tbody tr:last-child td {
-  border-bottom: none;
-}
-.tbl tbody tr {
-  transition: background 0.14s;
-}
-.tbl tbody tr:hover {
-  background: var(--hovered);
-}
-.tbl tbody tr[data-clickable] {
-  cursor: pointer;
-}
-.tbl td[data-strong] {
-  color: var(--text-1);
-  font-weight: 600;
-}
-
-/* ============================================================================
-   Overlays
-   ========================================================================== */
-
-.scrim {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  background: var(--scrim);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  animation: fade-in 0.18s var(--ease-out-soft);
-}
-
-.modal {
-  position: relative;
-  z-index: 61;
-  width: 100%;
-  border-radius: var(--radius-lg);
-  background: var(--glass-3);
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  box-shadow: var(--shadow-pop), var(--shadow-inset);
-  backdrop-filter: blur(var(--glass-blur-3)) saturate(1.6);
-  -webkit-backdrop-filter: blur(var(--glass-blur-3)) saturate(1.6);
-  animation: pop-in 0.24s var(--ease-glass);
-}
-[data-theme='dark'] .modal {
-  border-color: rgba(206, 226, 248, 0.12);
-}
-
-.drawer {
-  position: relative;
-  z-index: 61;
-  height: 100%;
-  background: var(--glass-3);
-  border-left: 1px solid rgba(255, 255, 255, 0.5);
-  box-shadow: var(--shadow-pop);
-  backdrop-filter: blur(var(--glass-blur-3)) saturate(1.6);
-  -webkit-backdrop-filter: blur(var(--glass-blur-3)) saturate(1.6);
-  animation: slide-in 0.26s var(--ease-glass);
-}
-[data-theme='dark'] .drawer {
-  border-left-color: rgba(206, 226, 248, 0.12);
-}
-
-.pop {
-  border-radius: var(--radius-sm);
-  background: var(--glass-3);
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  box-shadow: var(--shadow-pop), var(--shadow-inset);
-  backdrop-filter: blur(var(--glass-blur-3)) saturate(1.6);
-  -webkit-backdrop-filter: blur(var(--glass-blur-3)) saturate(1.6);
-  animation: pop-in 0.16s var(--ease-glass);
-}
-[data-theme='dark'] .pop {
-  border-color: rgba(206, 226, 248, 0.12);
-}
-
-.menu-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 9px 11px;
-  border: none;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--text-2);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  text-align: left;
-  cursor: pointer;
-  transition: background 0.14s, color 0.14s;
-}
-.menu-item:hover {
-  background: var(--hovered);
-  color: var(--text-1);
-}
-.menu-item[data-danger] {
-  color: var(--color-danger-ink);
-}
-[data-theme='dark'] .menu-item[data-danger] {
-  color: #ffb3bb;
-}
-
-.tip {
-  position: fixed;
-  z-index: 90;
-  padding: 6px 10px;
-  border-radius: 9px;
-  background: var(--color-ink);
-  color: #fff;
-  font-family: var(--font-display);
-  font-size: var(--text-2xs);
-  font-weight: 700;
-  white-space: nowrap;
-  box-shadow: var(--shadow-raise);
-  pointer-events: none;
-  animation: fade-in 0.12s var(--ease-out-soft);
-}
-[data-theme='dark'] .tip {
-  background: #e9f1f9;
-  color: #0d1520;
-}
-
-.toast {
-  display: flex;
-  align-items: flex-start;
-  gap: 11px;
-  width: min(380px, calc(100vw - 28px));
-  padding: 13px 14px;
-  border-radius: var(--radius-sm);
-  background: var(--glass-3);
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  box-shadow: var(--shadow-pop), var(--shadow-inset);
-  backdrop-filter: blur(var(--glass-blur-3));
-  -webkit-backdrop-filter: blur(var(--glass-blur-3));
-  animation: toast-in 0.26s var(--ease-glass);
-}
-[data-theme='dark'] .toast {
-  border-color: rgba(206, 226, 248, 0.14);
-}
-
-/* ============================================================================
-   Timetable board
-   ========================================================================== */
-
-.board {
-  background: var(--board);
-  border: 1px solid var(--color-line-soft);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-}
-.board-head {
-  background: var(--board-head);
-  border-bottom: 1px solid var(--color-line);
-}
-.board-cell {
-  border-right: 1px solid var(--color-line-soft);
-  border-bottom: 1px solid var(--color-line-soft);
-  padding: 6px;
-  min-height: 74px;
-  position: relative;
-}
-.board-cell:last-child {
-  border-right: none;
-}
-
-.period {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  width: 100%;
-  height: 100%;
-  min-height: 62px;
-  padding: 8px 9px 8px 12px;
-  border-radius: 11px;
-  border: 1px solid var(--tone-line);
-  border-left: 3px solid var(--tone);
-  background: var(--tone-soft);
-  color: var(--tone-ink);
-  text-align: left;
-  cursor: pointer;
-  overflow: hidden;
-  transition: transform 0.16s var(--ease-glass), box-shadow 0.16s var(--ease-glass),
-    background 0.16s var(--ease-glass);
-}
-.period:hover {
-  transform: translateY(-2px);
-  background: color-mix(in oklab, var(--tone) 22%, white);
-  box-shadow: 0 12px 24px -16px rgba(20, 40, 68, 0.6);
-}
-[data-theme='dark'] .period:hover {
-  background: color-mix(in oklab, var(--tone) 30%, #101a28);
-}
-.period[data-locked] {
-  cursor: default;
-}
-.period[data-locked]:hover {
-  transform: none;
-  box-shadow: none;
-}
-.period[data-now='true'] {
-  background: var(--tone);
-  border-color: var(--tone);
-  color: #fff;
-  box-shadow: 0 14px 30px -16px rgba(20, 40, 68, 0.7);
-}
-[data-theme='dark'] .period[data-now='true'] {
-  color: #08111d;
-}
-.period[data-sub='true'] {
-  border-style: dashed;
-}
-.period[data-empty='true'] {
-  background: transparent;
-  border: 1px dashed var(--color-line-strong);
-  color: var(--text-3);
-  box-shadow: none;
-}
-.period-title {
-  font-family: var(--font-display);
-  font-size: var(--text-xs);
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  line-height: 1.25;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.period-time {
-  font-size: var(--text-2xs);
-  font-weight: 600;
-  opacity: 0.72;
-  letter-spacing: 0.01em;
-}
-.period-sub {
-  font-size: var(--text-2xs);
-  font-weight: 600;
-  opacity: 0.82;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.time-rail {
-  font-family: var(--font-display);
-  font-size: var(--text-2xs);
-  font-weight: 700;
-  color: var(--text-3);
-  text-align: right;
-  padding: 0 10px 0 4px;
-  line-height: 1.25;
-  font-variant-numeric: tabular-nums;
-}
-.day-head {
-  font-family: var(--font-display);
-  font-size: var(--text-sm);
-  font-weight: 800;
-  color: var(--text-2);
-  letter-spacing: -0.01em;
-}
-.day-head[data-today='true'] {
-  color: var(--text-1);
-}
-.day-head[data-today='true'] .day-pill {
-  background: var(--color-brand-strong);
-  color: #fff;
-}
-
-.interlude {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  border-radius: 10px;
-  background: var(--cell-empty);
-  color: var(--text-3);
-  font-family: var(--font-display);
-  font-size: var(--text-2xs);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.now-line {
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: var(--color-danger);
-  z-index: 5;
-  pointer-events: none;
-}
-.now-line::before {
-  content: '';
-  position: absolute;
-  left: -4px;
-  top: -3px;
-  width: 8px;
-  height: 8px;
-  border-radius: 99px;
-  background: var(--color-danger);
-}
-
-/* ============================================================================
-   Feed / community
-   ========================================================================== */
-
-.post {
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-line-soft);
-  background: var(--glass-2);
-  padding: 15px 16px;
-}
-.post[data-pinned='true'] {
-  border-color: var(--tone-line);
-  background: color-mix(in oklab, var(--tone) 8%, var(--glass-2));
-}
-.feed-body {
-  font-size: var(--text-sm);
-  line-height: 1.62;
-  color: var(--text-2);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.react {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 10px;
-  border-radius: 99px;
-  border: 1px solid var(--color-line);
-  background: var(--well);
-  color: var(--text-2);
-  font-size: var(--text-2xs);
-  font-weight: 700;
-  cursor: pointer;
-  transition: background 0.14s, border-color 0.14s, color 0.14s;
-}
-.react:hover {
-  background: var(--well-hover);
-  border-color: var(--color-line-strong);
-}
-.react[aria-pressed='true'] {
-  background: var(--tone-soft);
-  border-color: var(--tone-line);
-  color: var(--tone-ink);
-}
-
-/* ============================================================================
-   Skeletons + feedback
-   ========================================================================== */
-
-.skel {
-  position: relative;
-  overflow: hidden;
-  border-radius: 9px;
-  background: var(--cell-empty);
-}
-.skel::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
-  transform: translateX(-100%);
-  animation: sheen 1.4s var(--ease-out-soft) infinite;
-}
-[data-theme='dark'] .skel::after {
-  background: linear-gradient(90deg, transparent, rgba(206, 226, 248, 0.12), transparent);
-}
-
-.alert {
-  display: flex;
-  gap: 11px;
-  padding: 12px 14px;
-  border-radius: var(--radius-sm);
-  background: var(--tone-soft);
-  border: 1px solid var(--tone-line);
-  color: var(--tone-ink);
-  font-size: var(--text-sm);
-  font-weight: 500;
-}
-[data-theme='dark'] .alert {
-  color: var(--text-1);
-}
-
-.bar-track {
-  height: 7px;
-  border-radius: 99px;
-  background: var(--cell-empty);
-  overflow: hidden;
-}
-.bar-fill {
-  height: 100%;
-  border-radius: 99px;
-  background: linear-gradient(90deg, var(--tone), color-mix(in oklab, var(--tone) 55%, white));
-  transition: width 0.5s var(--ease-glass);
-}
-[data-theme='dark'] .bar-fill {
-  background: linear-gradient(90deg, var(--tone), color-mix(in oklab, var(--tone) 60%, #0d1520));
-}
-
-.ring {
-  display: inline-grid;
-  place-content: center;
-  border-radius: 99px;
-  background: conic-gradient(var(--tone) calc(var(--pct) * 1%), var(--cell-empty) 0);
-}
-
-/* demo-mode marker */
-.demo-flag {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 4px 10px 4px 8px;
-  border-radius: 99px;
-  background: var(--tone-soft);
-  border: 1px solid var(--tone-line);
-  color: var(--tone-ink);
-  font-family: var(--font-display);
-  font-size: var(--text-2xs);
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-/* ============================================================================
-   Keyframes
-   ========================================================================== */
 
 @keyframes fade-in {
   from {
@@ -1892,68 +432,29 @@
     opacity: 1;
   }
 }
-@keyframes pop-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-@keyframes slide-in {
-  from {
-    opacity: 0.4;
-    transform: translateX(26px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-@keyframes drawer-in {
-  from {
-    opacity: 0.6;
-    transform: translateX(-100%);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-@keyframes toast-in {
-  from {
-    opacity: 0;
-    transform: translateY(14px) scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
+/* The modal, the drawer, the toast and the phone navigation are animated by
+   Framer Motion, from the presets in `src/lib/motion.js`, so the keyframes that
+   used to introduce them are gone. A CSS animation on the same element would not
+   merely duplicate that work — a running animation outranks an inline style in
+   the cascade, so it would win, and the exit animation would never be seen.
+   What remains here is what Framer does not own: the tooltip's fade, the
+   skeleton's sheen, the spinner, and the one-shot `rise`.
+
+   Only transform and opacity are animated anywhere in this file: both are
+   compositor work, and neither can move a neighbour and shift the layout. */
 @keyframes rise {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 @keyframes sheen {
   to {
     transform: translateX(100%);
-  }
-}
-@keyframes drift {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(3%, -4%, 0) scale(1.08);
   }
 }
 @keyframes spin {
@@ -1963,20 +464,1823 @@
 }
 
 .rise {
-  animation: rise 0.36s var(--ease-glass) both;
+  animation: rise 0.34s var(--ease-glass) both;
 }
 .spin {
   animation: spin 0.9s linear infinite;
+}
+
+/* ============================================================================
+   Type
+   Four voices, no more: a display line, an uppercase label, a lede, and meta.
+   A figure is always tabular so a column of numbers stays a column.
+   ========================================================================== */
+
+@layer components {
+  .display {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-3);
+  }
+  .lede {
+    font-size: var(--text-sm);
+    line-height: 1.55;
+    color: var(--text-2);
+    max-width: 74ch;
+  }
+  .meta {
+    font-size: var(--text-2xs);
+    font-weight: 500;
+    color: var(--text-3);
+    letter-spacing: 0.01em;
+  }
+  .num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
+  .t1 {
+    color: var(--text-1);
+  }
+  .t2 {
+    color: var(--text-2);
+  }
+  .t3 {
+    color: var(--text-3);
+  }
+
+  /* ==========================================================================
+     Sign in
+     The one page with no shell around it, so it draws its own: a lifted panel
+     split into a pitch column and a form column. The pitch carries the faintest
+     warm wash, which is what separates the two halves without a rule between
+     them, and the board preview inside it sits on paper like every other card.
+     ======================================================================== */
+
+  /* The one floating surface that is not chrome, and the first one anybody sees.
+     It earns its blur by what is behind it: the shell lands on the wash's
+     top-left bloom, so the frost has something to refract and the card reads as a
+     pane over the app's own light rather than as a rectangle painted on a
+     background. Nothing on this page moves, so the backdrop is sampled once and
+     cached — the cost the glass list exists to avoid, a blur re-sampled every
+     frame, does not arise here. */
+  .login-shell {
+    background: var(--veil-pop);
+    backdrop-filter: blur(var(--blur-overlay)) saturate(var(--saturate));
+    -webkit-backdrop-filter: blur(var(--blur-overlay)) saturate(var(--saturate));
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--edge-glass), var(--shadow-pop);
+  }
+  .login-pitch {
+    background: linear-gradient(168deg, color-mix(in srgb, var(--color-brand) 7%, transparent) 0%, color-mix(in srgb, var(--color-brand) 2%, transparent) 46%, transparent 78%);
+  }
+
+  /* ==========================================================================
+     App frame
+     The sidebar is fixed and the content column is the only thing that scrolls,
+     which is what keeps one scrollbar on screen and the nav where the reader
+     left it. The frame clips: a child that overflows scrolls inside itself
+     instead of pushing the shell wider than the viewport.
+     ======================================================================== */
+
+  .app-frame {
+    height: 100dvh;
+    overflow: hidden;
+  }
+  @supports not (height: 100dvh) {
+    .app-frame {
+      height: 100vh;
+    }
+  }
+  .app-main {
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+  }
+  /* The shell is flush with the viewport: the reference draws the app edge to
+     edge, with a pure-black rail and the canvas beside it, not a panel floating
+     on a margin. One hairline separates the rail from the content, and that is
+     the only frame anywhere. */
+  .shell {
+    /* Transparent, so the wash behind the app reaches the rail and the canvas
+       instead of being painted over at the outermost box. */
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    overflow: hidden;
+  }
+
+  /* ==========================================================================
+     Navigation
+
+     The rail is the deepest step of the palette and a material: it is
+     translucent over the wash that sits behind the whole app, so the bloom in
+     the top corner reaches it and the column reads as glass in front of the page
+     rather than as a hole cut in it. That is one blur over a backdrop which
+     never moves — painted once and left alone, unlike a bar with a page
+     scrolling under it.
+
+     It is also lifted above the content column, and it has to be: a blur makes
+     an element a stacking context, so a tooltip on a collapsed rail — which is
+     the one thing in the rail that reaches outside it — would otherwise be
+     painted underneath the page it is labelling.
+     ======================================================================== */
+
+  .nav-rail {
+    position: relative;
+    z-index: 2;
+    background: var(--veil-rail);
+    backdrop-filter: blur(var(--blur-chrome)) saturate(var(--saturate));
+    -webkit-backdrop-filter: blur(var(--blur-chrome)) saturate(var(--saturate));
+  }
+
+  .nav-group-label {
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-3);
+    padding: 0 12px;
+    margin-bottom: 8px;
+  }
+
+  /* One nav item, three states. The active one is a lit orange pill with a bloom
+     under it — a fill the reader can find without reading a label, and the same
+     fill on a phone's bottom bar. */
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 9px 12px;
+    min-height: 38px;
+    border-radius: var(--radius-pill);
+    border: 1px solid transparent;
+    color: var(--text-2);
+    font-family: var(--font-display);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    position: relative;
+    transition: background 0.18s var(--ease-glass), color 0.18s var(--ease-glass);
+  }
+  .nav-item:hover {
+    background: var(--hovered);
+    color: var(--text-1);
+  }
+  .nav-item:active {
+    transform: scale(0.99);
+  }
+  /* The chosen destination keeps its text colour here and gets its background
+     from one element the whole list shares, so moving between sections slides a
+     single pill down the rail instead of fading one highlight out and another
+     in. That pill is positioned, which puts it above the item's inline content
+     in paint order — hence every child being lifted into its own layer. */
+  /* The destination you are on is a lit pill. It is also the one place the app
+     puts text on a saturated fill, and the ink it puts there is near-black:
+     white on this orange is 2.6:1, so a white label on a bright button is a
+     button you cannot read, while the canvas's own black is 6.7:1. A tint would
+     have been quieter, but the whole job of an active state is to be found
+     without reading the labels. */
+  .nav-item.is-active {
+    color: var(--on-brand);
+  }
+  .nav-item.is-active svg {
+    color: var(--on-brand);
+  }
+  .nav-active {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    border-radius: var(--radius-pill);
+    border: 1px solid color-mix(in srgb, var(--color-brand-strong) 55%, transparent);
+    background: var(--color-brand);
+    /* The neon: the one destination that is lit carries a bloom of its own colour
+       under it, so a rail reads as a sign rather than as a list with one row
+       painted. It is a shadow, so it costs a paint and never a layout. */
+    box-shadow: var(--glow-brand);
+    pointer-events: none;
+  }
+  .nav-item > *:not(.nav-active) {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* The account block at the foot of the rail. It reads as the identity it is —
+     an avatar, a name and a role — and behaves as the menu trigger it became, so
+     it takes the same hover a navigation item does and nothing more. */
+  .account-btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 1;
+    padding: 6px 8px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    cursor: pointer;
+    text-align: left;
+    transition: background 0.18s var(--ease-glass), border-color 0.18s var(--ease-glass);
+  }
+  .account-btn:hover {
+    background: var(--hovered);
+    border-color: var(--color-line-soft);
+  }
+  .account-btn[aria-expanded='true'] {
+    background: var(--selected);
+    border-color: color-mix(in srgb, var(--color-brand) 34%, transparent);
+  }
+  .nav-item svg {
+    flex: none;
+    stroke-width: 1.9;
+  }
+
+  /* A count that belongs to the item, not to the page: orange, circular, and it
+     disappears when there is nothing to read. */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 19px;
+    height: 19px;
+    padding: 0 6px;
+    border-radius: var(--radius-pill);
+    /* A badge is a digit at 11.5px on a saturated fill, which is the one place
+       the app has to put text on a tone rather than beside it. On black the
+       honest pairing inverts: the fill stays at full neon and the ink is the
+       canvas's own near-black, which is what a highlighter looks like. */
+    background: var(--tone, var(--color-brand));
+    color: var(--on-brand);
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    font-weight: 800;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .badge-count {
+    background: var(--color-brand);
+    color: var(--on-brand);
+  }
+
+  .demo-flag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 9px;
+    border-radius: var(--radius-sm);
+    background: var(--tone-soft);
+    border: 1px solid var(--tone-line);
+    color: var(--tone-ink);
+    font-family: var(--font-display);
+    font-size: var(--text-2xs);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  /* ==========================================================================
+     Phone chrome: a bottom bar and a sheet that rises from it, never both at
+     once. The bar is glass because the page scrolls underneath it.
+     ======================================================================== */
+
+  /* ==========================================================================
+     Glass
+
+     Four kinds of surface in this app are made of it, and they are the ones that
+     float over something that moves: the phone's bar (the page scrolls under
+     it), the sheet, the scrim, and the overlay family. A blur is a real cost —
+     the compositor reads back the pixels behind the layer on every frame that
+     layer is composited — so it is spent where a reader can see it doing
+     something and nowhere else. A card does not get one: a card sits on a canvas
+     that is not going anywhere, and blurring a flat colour is paying for
+     nothing. `saturate` rides along because a blur on its own drains the colour
+     out of what it refracts, and the point of refracting a neon bloom is the
+     neon.
+     ======================================================================== */
+
+  .bottombar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 45;
+    display: flex;
+    align-items: stretch;
+    gap: 4px;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    height: var(--nav-bar-h);
+    border-top: 1px solid var(--color-line);
+    background: var(--veil-bar);
+    backdrop-filter: blur(var(--blur-chrome)) saturate(var(--saturate));
+    -webkit-backdrop-filter: blur(var(--blur-chrome)) saturate(var(--saturate));
+    box-shadow: var(--edge-glass);
+  }
+  .bottombar-item {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 4px 2px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--text-3);
+    font-family: var(--font-display);
+    font-size: var(--text-2xs);
+    font-weight: 600;
+    cursor: pointer;
+    transition: color 0.18s var(--ease-glass), background 0.18s var(--ease-glass);
+  }
+  .bottombar-item:hover {
+    color: var(--text-1);
+  }
+  /* The same pill as the rail's, on the bar that replaces it: one vocabulary for
+     "you are here", whichever width you are holding. */
+  .bottombar-item.is-active {
+    background: var(--color-brand);
+    border-color: color-mix(in srgb, var(--color-brand-strong) 55%, transparent);
+    color: var(--on-brand);
+    box-shadow: var(--glow-brand);
+  }
+  .bottombar-item svg {
+    flex: none;
+    stroke-width: 1.9;
+  }
+  .bottombar-label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The phone's whole navigation, as a sheet that rises from the bottom edge.
+
+     It used to slide in from the left, which is a desk gesture borrowed for a
+     thumb: the panel arrives from the far side of the screen from the hand that
+     summoned it, it covers the destination it is offering until it has finished
+     travelling, and the only way to dismiss it is to reach back up to a corner.
+     Rising from the bottom is the gesture a phone already teaches — it comes
+     from where the hand is, it leaves the page visible above it, and it can be
+     dragged back down, which is an exit that needs no target at all. */
+  .nav-sheet {
+    position: absolute;
+    z-index: 61;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    max-height: var(--sheet-max);
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    border: 1px solid var(--color-line);
+    border-bottom: 0;
+    background: var(--veil-sheet);
+    backdrop-filter: blur(var(--blur-overlay)) saturate(var(--saturate));
+    -webkit-backdrop-filter: blur(var(--blur-overlay)) saturate(var(--saturate));
+    box-shadow: var(--edge-glass), var(--shadow-pop);
+    padding-bottom: env(safe-area-inset-bottom);
+    /* The gesture owns the vertical axis and nothing else. A sheet that can also
+       be dragged sideways is something the reader can lose in two directions,
+       and it settles in neither. */
+    touch-action: pan-y;
+    /* Promoted once, for the length of the gesture: the sheet is the one element
+       in the app whose transform is driven by a finger rather than by a preset,
+       so it is the one that benefits from already owning a layer.
+
+       That promotion is also what makes the blur above it affordable, and the two
+       have to be read together. A `backdrop-filter` on a moving element is the
+       one genuinely expensive thing in this stylesheet: every frame the sheet
+       covers a different rectangle, so the compositor has to sample and filter
+       the backdrop again rather than replaying a cached layer. Three things keep
+       that inside budget. The region is the sheet's own box, capped at
+       `--sheet-max`, not the viewport. Nothing behind it is moving — the shell
+       locks the page's scroll for as long as the sheet is up, so the backdrop the
+       filter samples is the same texture every frame and only the offset changes.
+       And the sheet does not arrive blurred over moving content: it rises over a
+       page that has already come to rest.
+
+       The alternative considered and rejected was dropping the blur during the
+       gesture and restoring it on settle. It would have been cheaper and it would
+       have been visible: a material that thickens the instant a finger lets go is
+       a flicker at exactly the moment the reader is watching, and the scrim
+       behind the sheet is already frosting the same page, so the gain is a filter
+       pass and the cost is a pop. */
+    will-change: transform;
+  }
+  /* The grab handle: the affordance that says "this is a sheet, and it goes back
+     down". It is the only part of the sheet that is not navigation, and the one
+     place on the sheet that refuses the browser's own
+     pan, because the drag has to be a JS gesture: with `touch-action: pan-y`
+     inherited from the sheet, a vertical pull on the handle would be claimed by
+     the scroller and never reach `dragControls`. The sheet itself keeps panning
+     so the list inside still scrolls — `dragListener: false` means Framer sets
+     no touch-action of its own, so this pair is the whole contract. */
+  .sheet-grab {
+    display: flex;
+    flex: none;
+    justify-content: center;
+    padding: 10px 0 6px;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
+  .sheet-grab:active {
+    cursor: grabbing;
+  }
+  .sheet-grab::after {
+    content: '';
+    width: 38px;
+    height: 4px;
+    border-radius: var(--radius-pill);
+    background: var(--color-line-strong);
+  }
+  /* Capped so the page stays visible above it, which is the whole reason a sheet
+     rises from the bottom instead of covering the screen. The sidebar inside it
+     scrolls rather than stretching the sheet past that cap. */
+  .nav-sheet > aside {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: var(--scrim);
+    /* Frosting the page behind an overlay is what tells the reader the page is
+       still there and is not the thing they are looking at. One blur, over a
+       backdrop that is already still, torn down with the overlay. */
+    backdrop-filter: blur(10px) saturate(1.1);
+    -webkit-backdrop-filter: blur(10px) saturate(1.1);
+  }
+
+  /* ==========================================================================
+     Surfaces
+     A card is one flat panel with one hairline. `card-flat` is the recessed
+     well used for a row inside a card, so a list reads as a list and not as a
+     stack of more cards.
+     ======================================================================== */
+
+  .card {
+    background: var(--glass-1);
+    border: 1px solid var(--color-line-soft);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-ambient);
+    /* A flex or grid item defaults to min-width:auto and refuses to shrink below
+       its content — that is what let a wide table push past the shell and get
+       clipped instead of scrolling inside its own box. */
+    min-width: 0;
+  }
+  .card-flat {
+    background: var(--well);
+    border: 1px solid var(--color-line-soft);
+    border-radius: var(--radius-sm);
+  }
+  /* A card that can be opened answers the pointer the way a physical card would:
+     it comes up a millimetre, its edge brightens a step and its lift deepens. On
+     black a shadow is nearly invisible, so the edge does the work a shadow does
+     on paper — and the movement is what the eye actually catches. */
+  .card-raise {
+    transition: transform 0.2s var(--ease-glass), border-color 0.2s var(--ease-glass),
+      box-shadow 0.2s var(--ease-glass);
+  }
+  .card-raise:hover {
+    border-color: var(--color-line);
+    box-shadow: var(--shadow-raise);
+    transform: translateY(-1px);
+  }
+  .well {
+    background: var(--well);
+    border: 1px solid var(--color-line-soft);
+    border-radius: var(--radius-sm);
+  }
+  .divider {
+    height: 1px;
+    background: var(--color-line);
+    border: 0;
+  }
+  /* A raised, bordered surface for a control strip — the same panel as a card,
+     named for what it does so the markup stays readable. */
+  .panel {
+    background: var(--glass-1);
+    border: 1px solid var(--color-line-soft);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-ambient);
+    min-width: 0;
+  }
+
+  /* One period of today, as a row: a time gutter, the subject, and the state the
+     clock gives it. The running period carries the brand colour on its own edge,
+     so the state never depends on reading a chip or telling two greys apart. */
+  .day-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 10px 12px;
+    min-width: 0;
+    background: var(--well);
+    border: 1px solid transparent;
+    border-left: 2px solid var(--color-line-soft);
+    border-radius: var(--radius-sm);
+    transition: background 0.2s var(--ease-glass), border-color 0.2s var(--ease-glass);
+  }
+  .day-row:hover {
+    background: var(--glass-2);
+  }
+  .day-row.is-live {
+    background: color-mix(in srgb, var(--color-brand) 7.000000000000001%, transparent);
+    border-color: color-mix(in srgb, var(--color-brand) 28.000000000000004%, transparent);
+    border-left-color: var(--color-brand);
+  }
+  .day-row.is-done {
+    opacity: 0.74;
+  }
+  .day-row.is-cancelled {
+    border-left-color: var(--color-danger);
+    opacity: 0.82;
+  }
+
+  /* ==========================================================================
+     Buttons
+     One filled call to action per view; everything else is an outline. A button
+     never changes size on hover — only its fill, its edge and a 1px lift.
+     ======================================================================== */
+
+  /* The quiet button is paper with an edge. On a dark canvas it was a step
+     lighter than the panel it sat on, which is a trick a white card has no
+     equivalent for — so it is white like the card, with a hairline that darkens
+     and a wash underneath on hover, the way a physical button would. */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 38px;
+    padding: 0 17px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--color-line);
+    background: var(--glass-1);
+    box-shadow: var(--shadow-ambient);
+    color: var(--text-1);
+    font-family: var(--font-display);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    letter-spacing: -0.005em;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.18s var(--ease-glass), border-color 0.18s var(--ease-glass),
+      color 0.18s var(--ease-glass), transform 0.12s var(--ease-glass);
+  }
+  .btn:hover:not(:disabled) {
+    background: var(--well);
+    border-color: var(--color-line-strong);
+  }
+  .btn:active:not(:disabled) {
+    box-shadow: none;
+    transform: translateY(1px);
+  }
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  /* The reference's one loud button: orange fill, near-black ink. */
+  .btn-primary {
+    background: var(--color-brand);
+    border-color: var(--color-brand);
+    color: var(--on-brand);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: var(--color-brand-strong);
+    border-color: var(--color-brand-strong);
+    color: var(--on-brand);
+  }
+  .btn-accent {
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+    color: var(--on-brand);
+  }
+  .btn-accent:hover:not(:disabled) {
+    background: var(--color-accent-strong);
+    border-color: var(--color-accent-strong);
+    color: var(--on-brand);
+  }
+  /* A button that belongs to a tone: tinted, never filled, so it can sit inside
+     a card that is already speaking in that tone. */
+  .btn-tone {
+    background: var(--tone-soft);
+    border-color: var(--tone-line);
+    color: var(--tone-ink);
+  }
+  .btn-tone:hover:not(:disabled) {
+    background: var(--tone-soft);
+    border-color: var(--tone);
+  }
+  .btn-quiet {
+    background: transparent;
+    border-color: var(--color-line);
+    color: var(--text-2);
+  }
+  .btn-quiet:hover:not(:disabled) {
+    background: var(--hovered);
+    color: var(--text-1);
+  }
+  .btn-ghost {
+    background: transparent;
+    border-color: transparent;
+    color: var(--text-2);
+  }
+  .btn-ghost:hover:not(:disabled) {
+    background: var(--hovered);
+    border-color: var(--color-line-soft);
+    color: var(--text-1);
+  }
+  .btn-danger {
+    background: color-mix(in srgb, var(--color-danger) 9%, transparent);
+    border-color: color-mix(in srgb, var(--color-danger) 30%, transparent);
+    color: var(--color-danger-ink);
+  }
+  .btn-danger:hover:not(:disabled) {
+    background: var(--color-danger);
+    border-color: var(--color-danger);
+    color: var(--on-brand);
+  }
+  .btn-sm {
+    height: 30px;
+    padding: 0 10px;
+    border-radius: var(--radius-pill);
+    font-size: var(--text-2xs);
+    gap: 6px;
+  }
+  .btn-lg {
+    height: 44px;
+    padding: 0 20px;
+    border-radius: var(--radius-pill);
+    font-size: var(--text-sm);
+  }
+  .btn-block {
+    width: 100%;
+  }
+
+  .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: var(--radius-pill);
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-2);
+    cursor: pointer;
+    flex: none;
+    transition: background 0.18s var(--ease-glass), color 0.18s var(--ease-glass),
+      border-color 0.18s var(--ease-glass);
+  }
+  .icon-btn:hover {
+    background: var(--hovered);
+    color: var(--text-1);
+    border-color: var(--color-line-soft);
+  }
+  .icon-btn:active {
+    transform: scale(0.96);
+  }
+  .icon-btn[aria-pressed='true'],
+  .icon-btn.is-on {
+    background: var(--selected);
+    color: var(--text-accent);
+    border-color: color-mix(in srgb, var(--color-brand) 34%, transparent);
+  }
+  .icon-btn-sm {
+    width: 28px;
+    height: 28px;
+    border-radius: var(--radius-pill);
+  }
+
+  /* ==========================================================================
+     Forms
+     Dark pill fields with a hairline. The focus state is the brand edge and
+     nothing else — no glow, no shadow the size of the field.
+     ======================================================================== */
+
+  .input,
+  .textarea,
+  .select {
+    width: 100%;
+    min-height: 38px;
+    padding: 8px 14px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--color-line);
+    background: var(--well);
+    color: var(--text-1);
+    font-size: var(--text-xs);
+    font-weight: 500;
+    transition: border-color 0.18s var(--ease-glass), background 0.18s var(--ease-glass);
+  }
+  .input::placeholder,
+  .textarea::placeholder {
+    color: var(--text-3);
+    font-weight: 500;
+  }
+  .input:hover,
+  .textarea:hover,
+  .select:hover {
+    background: var(--well-hover);
+    border-color: var(--color-line-strong);
+  }
+  /* A field being typed into lifts out of its well to paper and rings in the
+     action colour, so the caret and the field edge are the same idea. The ring is
+     a shadow rather than an outline: an outline would sit on top of the border and
+     change nothing about the field's size either way. */
+  .input:focus,
+  .textarea:focus,
+  .select:focus {
+    outline: none;
+    background: var(--glass-1);
+    border-color: var(--color-brand);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 16%, transparent);
+  }
+  /* Only a single-line field is a pill. A textarea is a sheet you write on, and
+     a pill corner on an 84px box reads as a mistake rather than a shape. */
+  .input,
+  .select {
+    border-radius: var(--radius-pill);
+  }
+  .textarea {
+    min-height: 84px;
+    resize: vertical;
+    line-height: 1.55;
+  }
+  .select {
+    appearance: none;
+    padding-right: 30px;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'><path d='m6 9 6 6 6-6'/></svg>");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    cursor: pointer;
+  }
+  .input:disabled,
+  .select:disabled,
+  .textarea:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .input[aria-invalid='true'],
+  .select[aria-invalid='true'],
+  .textarea[aria-invalid='true'] {
+    border-color: var(--color-danger);
+  }
+
+  /* The label above a field or a figure. It is chrome, so it stays uppercase and
+     tracked, but it is 12px rather than 11: a label you have to lean toward is a
+     label a parent filling in a form at a kitchen table will not read. */
+  .field-label {
+    display: block;
+    font-family: var(--font-display);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-3);
+    margin-bottom: 6px;
+  }
+  .field-hint {
+    font-size: var(--text-2xs);
+    color: var(--text-3);
+    margin-top: 5px;
+  }
+  .field-error {
+    font-size: var(--text-2xs);
+    font-weight: 700;
+    color: var(--color-danger-ink);
+    margin-top: 5px;
+  }
+
+  .check {
+    appearance: none;
+    width: 17px;
+    height: 17px;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--color-line-strong);
+    background: var(--well);
+    cursor: pointer;
+    flex: none;
+    display: grid;
+    place-content: center;
+    transition: background 0.16s var(--ease-glass), border-color 0.16s var(--ease-glass);
+  }
+  .check:checked {
+    background: var(--color-brand);
+    border-color: var(--color-brand);
+  }
+  .check:checked::after {
+    content: '';
+    width: 9px;
+    height: 9px;
+    background: var(--on-brand);
+    clip-path: polygon(14% 44%, 0 65%, 43% 100%, 100% 16%, 80% 0%, 39% 68%);
+  }
+  .check:focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+
+  .switch {
+    position: relative;
+    width: 38px;
+    height: 22px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--color-line-strong);
+    background: var(--glass-2);
+    cursor: pointer;
+    flex: none;
+    transition: background 0.2s var(--ease-glass), border-color 0.2s var(--ease-glass);
+  }
+  .switch::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: var(--radius-pill);
+    /* A knob is a physical thing: paper, with its own small shadow, sliding in a
+       recessed track. The dark knob this used to be was a dot, and a dot does not
+       look like something you can push. */
+    background: var(--text-1);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+    transition: transform 0.2s var(--ease-glass), background 0.2s var(--ease-glass);
+  }
+  .switch[aria-checked='true'] {
+    background: color-mix(in srgb, var(--color-brand) 16%, transparent);
+    border-color: var(--color-brand);
+  }
+  .switch[aria-checked='true']::after {
+    transform: translateX(16px);
+    background: var(--color-brand);
+  }
+
+  /* ==========================================================================
+     Segmented control and tabs
+     A segmented control is a dark pill with a lighter pill inside it; tabs are
+     text on a rule, and the chosen one carries the orange rule.
+     ======================================================================== */
+
+  .seg {
+    display: flex;
+    gap: 3px;
+    padding: 3px;
+    border-radius: var(--radius-pill);
+    background: var(--well);
+    border: 1px solid var(--color-line-soft);
+    background: var(--well);
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+  .seg::-webkit-scrollbar {
+    display: none;
+  }
+  .seg-item {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 6px 13px;
+    border-radius: var(--radius-pill);
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-3);
+    font-family: var(--font-display);
+    font-size: var(--text-2xs);
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    flex: none;
+    scroll-snap-align: start;
+    transition: background 0.18s var(--ease-glass), color 0.18s var(--ease-glass);
+  }
+  .seg-item:hover {
+    color: var(--text-1);
+  }
+  .seg-item[aria-selected='true'],
+  .seg-item.is-active {
+    color: var(--text-1);
+  }
+  /* As with the rail and the tabs, the lit segment is one element shared by the
+     whole control, so choosing a view slides the pill across instead of swapping
+     which segment is painted. */
+  /* A thumb in a track: the lit segment is paper sitting in a recessed well, with
+     the same lift a card has. Against a dark canvas the pill was one step lighter
+     than its track, and on white that reads as nothing at all. */
+  .seg-pill {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--color-line);
+    background: var(--glass-1);
+    box-shadow: var(--shadow-ambient);
+    pointer-events: none;
+  }
+
+  .tabs {
+    display: flex;
+    gap: 2px;
+    border-bottom: 1px solid var(--color-line);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .tab {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 12px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--text-3);
+    font-family: var(--font-display);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: color 0.18s var(--ease-glass), border-color 0.18s var(--ease-glass);
+  }
+  .tab:hover {
+    color: var(--text-1);
+  }
+  .tab.is-active {
+    color: var(--text-accent);
+  }
+  /* The underline, inset by the tab's own padding so it spans the label and not
+     the whole box. `layout="position"` in the component keeps it from stretching
+     between two tabs of different widths. */
+  .tab-line {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: -1px;
+    height: 2px;
+    /* A 2px line with rounded ends is a pill that happens to be thin, so it is
+       spelled with the token rather than with the number that fakes it. */
+    border-radius: var(--radius-pill);
+    background: var(--color-brand);
+    pointer-events: none;
+  }
+
+  /* A thumb on a phone cannot hit 30px, so every control that can be tapped
+     grows to 44px on a coarse pointer — the same control, not a second one. */
+  @media (pointer: coarse) {
+    .icon-btn {
+      min-width: var(--tap-min);
+      min-height: var(--tap-min);
+    }
+    .icon-btn-sm {
+      min-width: 38px;
+      min-height: 38px;
+    }
+    .menu-item,
+    .react {
+      min-height: var(--tap-min);
+    }
+    .tab {
+      min-height: var(--tap-min);
+      padding-top: 11px;
+      padding-bottom: 11px;
+    }
+    .btn-sm {
+      min-height: 38px;
+      padding-left: 13px;
+      padding-right: 13px;
+    }
+    .tapline {
+      min-height: var(--tap-min);
+      display: flex;
+      align-items: center;
+      padding-block: 6px;
+    }
+    nav[aria-label='Breadcrumb'] a,
+    nav[aria-label='Breadcrumb'] span {
+      min-height: 38px;
+      display: inline-flex;
+      align-items: center;
+    }
+    .seg-item {
+      min-height: 38px;
+      padding-left: 15px;
+      padding-right: 15px;
+    }
+  }
+
+  /* ==========================================================================
+     Chips, pills, avatars, dots
+     A chip is a label; a pill is a verdict. Both are tinted rather than filled,
+     so a page can carry twenty of them without twenty loud blocks.
+     ======================================================================== */
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    border-radius: var(--radius-pill);
+    background: var(--tone-soft);
+    border: 1px solid var(--tone-line);
+    color: var(--tone-ink);
+    font-family: var(--font-display);
+    font-size: var(--text-2xs);
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    max-width: 100%;
+  }
+  .chip-dot::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: var(--radius-pill);
+    background: var(--tone);
+    flex: none;
+  }
+  .chip-lg {
+    padding: 5px 11px;
+    font-size: var(--text-xs);
+    border-radius: var(--radius-pill);
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: var(--radius-pill);
+    font-family: var(--font-display);
+    font-size: var(--text-2xs);
+    font-weight: 700;
+    white-space: nowrap;
+    border: 1px solid transparent;
+  }
+  .pill-success {
+    background: rgba(22, 163, 74, 0.12);
+    color: var(--color-success-ink);
+    border-color: rgba(22, 163, 74, 0.3);
+  }
+  .pill-danger {
+    background: color-mix(in srgb, var(--color-danger) 9%, transparent);
+    color: var(--color-danger-ink);
+    border-color: color-mix(in srgb, var(--color-danger) 30%, transparent);
+  }
+  .pill-neutral {
+    background: var(--hovered);
+    color: var(--text-2);
+    border-color: var(--color-line-soft);
+  }
+  .pill-brand {
+    background: color-mix(in srgb, var(--color-brand) 12%, transparent);
+    color: var(--color-brand-strong);
+    border-color: color-mix(in srgb, var(--color-brand) 34%, transparent);
+  }
+  .pill-accent {
+    background: rgba(101, 163, 13, 0.12);
+    color: var(--color-accent-ink);
+    border-color: rgba(101, 163, 13, 0.3);
+  }
+
+  /* A statistic's icon, wearing the card's tone. A tile rather than a bare glyph
+     because a dashboard of white cards needs something to group them by, and the
+     tone is the vocabulary the rest of the app already speaks. */
+  .stat-icon {
+    display: grid;
+    place-content: center;
+    width: 26px;
+    height: 26px;
+    flex: none;
+    border-radius: var(--radius-xs);
+    background: var(--tone-soft);
+    border: 1px solid var(--tone-line);
+    color: var(--tone-ink);
+  }
+
+  .avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-pill);
+    background: var(--tone-soft);
+    border: 1px solid var(--tone-line);
+    color: var(--tone-ink);
+    font-family: var(--font-display);
+    font-size: var(--text-xs);
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    flex: none;
+    overflow: hidden;
+    text-transform: uppercase;
+  }
+  .avatar-sm {
+    width: 24px;
+    height: 24px;
+    font-size: var(--text-2xs);
+  }
+  .avatar-lg {
+    width: 44px;
+    height: 44px;
+    font-size: var(--text-md);
+  }
+  .avatar-photo {
+    background-size: cover;
+    background-position: center;
+    color: transparent;
+  }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: var(--radius-pill);
+    background: var(--tone, var(--text-3));
+    flex: none;
+  }
+
+  /* ==========================================================================
+     Tables
+     A sticky header on a flat panel, hairlines between rows, and a hover that
+     is a fill — never a shadow, which would repaint the whole table.
+     ======================================================================== */
+
+  .tbl-wrap {
+    overflow: auto;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--color-line-soft);
+    background: var(--glass-1);
+  }
+  .tbl {
+    width: 100%;
+    min-width: 620px;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: var(--text-xs);
+  }
+  .tbl thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--board-head);
+    text-align: left;
+    padding: 9px 12px;
+    font-family: var(--font-display);
+    font-size: var(--text-2xs);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-3);
+    border-bottom: 1px solid var(--color-line);
+    white-space: nowrap;
+  }
+  .tbl thead th[data-sortable] {
+    cursor: pointer;
+    user-select: none;
+  }
+  .tbl thead th[data-sortable]:hover {
+    color: var(--text-1);
+  }
+  .tbl tbody td {
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--color-line-soft);
+    color: var(--text-2);
+    vertical-align: middle;
+  }
+  .tbl tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  .tbl tbody tr {
+    transition: background 0.16s var(--ease-glass);
+  }
+  .tbl tbody tr:hover {
+    background: var(--hovered);
+  }
+  .tbl tbody tr[data-clickable] {
+    cursor: pointer;
+  }
+  /* The row the reader opened in the pane beside the table. Same wash the rail
+     uses for where you are, so one vocabulary means "chosen" everywhere. */
+  .tbl tbody tr[data-selected] td {
+    background: var(--selected);
+    box-shadow: inset 2px 0 0 var(--color-brand);
+  }
+  .tbl td[data-strong] {
+    color: var(--text-1);
+    font-weight: 700;
+  }
+
+  /* ==========================================================================
+     Feedback: alerts, bars, rings, skeletons
+     ======================================================================== */
+
+  .alert {
+    display: flex;
+    gap: 10px;
+    padding: 11px 13px;
+    border-radius: var(--radius-sm);
+    background: var(--tone-soft);
+    border: 1px solid var(--tone-line);
+    color: var(--tone-ink);
+    font-size: var(--text-xs);
+    font-weight: 600;
+  }
+
+  .bar-track {
+    height: 7px;
+    border-radius: var(--radius-pill);
+    background: var(--well);
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    /* The width is the value, set once from `--pct`, and it is deliberately not
+       transitioned: a width animation relays out the track around it. What moves
+       is a scaleX on the full fill, which the component animates, so a value that
+       changes slides and costs the compositor nothing. */
+    width: var(--pct, 0%);
+    border-radius: var(--radius-pill);
+    background: var(--tone, var(--color-brand));
+  }
+
+  /* The pointer's ambient light. A single fixed layer, painted under the
+     content and never interactive, moved entirely by transform — the component
+     that owns it decides whether it exists at all. */
+  .ambient-glow {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 0;
+    width: 520px;
+    height: 520px;
+    margin: -260px 0 0 -260px;
+    border-radius: var(--radius-pill);
+    background: radial-gradient(circle, color-mix(in srgb, var(--color-brand) 13%, transparent) 0%, color-mix(in srgb, var(--color-brand) 5%, transparent) 40%, transparent 70%);
+    pointer-events: none;
+    will-change: transform;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ambient-glow {
+      display: none;
+    }
+  }
+  @media (hover: none), (pointer: coarse) {
+    .ambient-glow {
+      display: none;
+    }
+  }
+  /* The light is ambient, which means behind: the page and everything in it is
+     lifted a layer, so the glow shows in the gutters between panels and never
+     washes over a figure somebody is trying to read. */
+  .app-main > *:not(.ambient-glow) {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* A column in a bar chart. Same rule as a bar: the height is the value and the
+     arrival is a scaleY from the baseline it is measured against. */
+  .chart-bar {
+    transform-origin: bottom;
+    background: linear-gradient(180deg, color-mix(in oklab, var(--tone) 82%, white), var(--tone));
+  }
+
+  .ring {
+    display: grid;
+    place-content: center;
+    border-radius: var(--radius-pill);
+    background: transparent;
+  }
+
+  .skel {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--radius-sm);
+    background: var(--well);
+  }
+  .skel::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
+    transform: translateX(-100%);
+    animation: sheen 1.5s var(--ease-glass) infinite;
+  }
+
+  /* ==========================================================================
+     Community feed
+     ======================================================================== */
+
+  .post {
+    border-radius: var(--radius-md);
+    border: 1px solid var(--color-line-soft);
+    background: var(--glass-1);
+    box-shadow: var(--shadow-ambient);
+    padding: 14px;
+  }
+  .post[data-pinned='true'] {
+    border-color: color-mix(in srgb, var(--color-brand) 36%, transparent);
+    background: color-mix(in srgb, var(--color-brand) 5%, transparent);
+  }
+  .feed-body {
+    font-size: var(--text-sm);
+    line-height: 1.6;
+    color: var(--text-2);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .react {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 10px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--color-line);
+    background: transparent;
+    color: var(--text-2);
+    font-size: var(--text-2xs);
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.18s var(--ease-glass), border-color 0.18s var(--ease-glass);
+  }
+  .react:hover {
+    background: var(--hovered);
+    border-color: var(--color-line-strong);
+  }
+  .react[aria-pressed='true'] {
+    background: var(--selected);
+    border-color: color-mix(in srgb, var(--color-brand) 36%, transparent);
+    color: var(--text-accent);
+  }
+
+  /* ==========================================================================
+     The weekly board
+     A grid of hairlines on a recessed well. A filled cell is tinted in its
+     subject's tone with that tone on its left edge; an empty cell is dashed and
+     says "Open slot" rather than looking like a period with no name.
+     ======================================================================== */
+
+  .board {
+    background: var(--board);
+    border: 1px solid var(--color-line-soft);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+  }
+  .board-head {
+    background: var(--board-head);
+    border-bottom: 1px solid var(--color-line);
+  }
+  .board-cell {
+    border-right: 1px solid var(--color-line-soft);
+    border-bottom: 1px solid var(--color-line-soft);
+    padding: 6px;
+    min-height: 74px;
+    position: relative;
+  }
+  .board-cell:last-child {
+    border-right: none;
+  }
+  /* Where you are, on a grid that is otherwise six identical days: today's column
+     and the period the school is sitting in right now, each a wash of the action
+     colour and nothing else. They meet on the one cell that is both, and the row
+     wins there because the row is the narrower fact. A wash and not a border, so
+     the drop states a drag paints keep the edges to themselves. */
+  .board-cell[data-today='true'] {
+    background: color-mix(in srgb, var(--color-brand) 4.5%, transparent);
+  }
+  .board tbody tr[data-now='true'] .board-cell {
+    background: color-mix(in srgb, var(--color-brand) 7.5%, transparent);
+  }
+
+  .period {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
+    height: 100%;
+    min-height: 62px;
+    padding: 8px 9px 8px 11px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--tone-line);
+    border-left: 3px solid var(--tone);
+    background: var(--tone-soft);
+    color: var(--tone-ink);
+    text-align: left;
+    cursor: pointer;
+    overflow: hidden;
+    transition: transform 0.16s var(--ease-glass), background 0.16s var(--ease-glass),
+      border-color 0.16s var(--ease-glass);
+  }
+  .period:hover {
+    transform: translateY(-1px);
+    background: color-mix(in oklab, var(--tone) 24%, var(--glass-2));
+    border-color: var(--tone);
+  }
+  .period[data-locked] {
+    cursor: default;
+  }
+  .period[data-locked]:hover {
+    transform: none;
+  }
+  /* The cell that is running right now is the one cell on the board with the
+     subject's colour all the way to its edge. It is a tint rather than a fill
+     for the same reason a hot heat cell is: the card carries a subject, a time
+     and a teacher in small type, and no single text colour reads on every tone
+     in the palette at once. The 2px edge and the ring do the shouting. */
+  .period[data-now='true'] {
+    background: var(--tone-soft);
+    border: 2px solid var(--tone);
+    color: var(--tone-ink);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--tone) 16%, transparent);
+  }
+  .period[data-sub='true'] {
+    border-style: dashed;
+  }
+  .period[data-empty='true'] {
+    background: var(--cell-empty);
+    border: 1px dashed var(--color-line-strong);
+    color: var(--text-3);
+  }
+  .period[data-empty='true']:hover {
+    background: var(--hovered);
+    border-color: var(--color-brand);
+    color: var(--text-1);
+  }
+
+  /* ------------------------------------------------------------------------
+     Moving a period
+     A drag is three states the reader has to be able to tell apart without
+     reading anything: the card in the air, the cell that will take it, and the
+     cell that will not. "Invalid" that looks like "hover" is a refusal they
+     only discover on release, which is the one moment they cannot undo.
+     Every property here is one the card already transitions — background,
+     border colour, transform — so a cell lights in the time it takes to see.
+     ------------------------------------------------------------------------ */
+  .period[data-movable='true'] {
+    cursor: grab;
+  }
+  .period[data-movable='true']:active {
+    cursor: grabbing;
+  }
+  /* Out of the pointer's way for as long as it is held, or the cell underneath it
+     can never be found: the card in the air would keep reporting itself as the
+     thing being dragged over. */
+  .period[data-dragging='true'] {
+    pointer-events: none;
+    z-index: 30;
+    border-color: var(--color-brand);
+    box-shadow: var(--shadow-pop);
+  }
+  .board-cell[data-drop='valid'] .period {
+    background: var(--selected);
+    border-color: var(--color-brand);
+    border-style: dashed;
+    color: var(--text-accent);
+  }
+  .board-cell[data-drop='invalid'] .period {
+    background: color-mix(in srgb, var(--color-danger) 8%, transparent);
+    border-color: var(--color-danger);
+    border-style: dashed;
+    color: var(--color-danger-ink);
+  }
+  /* Where it came from, so a long drag across a wide board still has a home to
+     snap back to that the reader can see. */
+  .board-cell[data-origin='true'] .period {
+    outline: 1px dashed var(--color-line-strong);
+    outline-offset: -3px;
+  }
+  .period-title {
+    font-family: var(--font-display);
+    font-size: var(--text-xs);
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* The card's second and third lines are the palette's own second step of ink,
+     not the subject's ink faded down. Fading is how a dark theme says "less
+     important", and it is a trap: pale orange at 78% still reads on near-black,
+     so nothing fails, and the same trick carried into a lighter palette quietly
+     drops an 11px figure to 3:1. A colour says "secondary" and stays readable;
+     the tint behind it still says whose period this is. */
+  .period-time {
+    font-size: var(--text-2xs);
+    font-weight: 600;
+    color: var(--text-2);
+  }
+  .period-sub {
+    font-size: var(--text-2xs);
+    font-weight: 600;
+    color: var(--text-2);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The gutter: bell label and start time, right-aligned, tabular. The bell that
+     is running school-wide is named here in the action colour with its own dot. */
+  .time-rail {
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    font-weight: 700;
+    color: var(--text-2);
+    text-align: right;
+    padding: 0 8px 0 4px;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+  }
+  .time-rail[data-now='true'] {
+    color: var(--text-accent);
+    font-weight: 800;
+  }
+  /* The bell's start time under its label: the third step of ink, at full
+     strength. Faded, it lands under 4.5:1 — below the floor for a figure a
+     teacher reads to know whether they have four minutes or fourteen. */
+  .time-rail .time-start {
+    color: var(--text-3);
+    font-weight: 500;
+    opacity: 1;
+  }
+  .time-rail[data-now='true'] .time-start {
+    color: var(--color-brand-ink);
+  }
+  .day-head {
+    font-family: var(--font-display);
+    font-size: var(--text-2xs);
+    font-weight: 800;
+    color: var(--text-2);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .day-head[data-today='true'] {
+    color: var(--text-accent);
+  }
+  /* The day a board is read by. It is named a pill and it is one, and the radius
+     lives here rather than as a utility on the element: a Tailwind utility
+     outranks a component rule, so `rounded-lg` in the JSX was winning over
+     whatever this file said and the pill was an 8px rectangle. */
+  .day-pill {
+    border-radius: var(--radius-pill);
+  }
+  .day-head[data-today='true'] .day-pill {
+    background: color-mix(in srgb, var(--color-brand) 12%, transparent);
+    color: var(--color-brand-strong);
+  }
+  .interlude {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 10px;
+    border-radius: var(--radius-sm);
+    background: var(--well);
+    color: var(--text-3);
+    font-family: var(--font-display);
+    font-size: var(--text-2xs);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  /* ==========================================================================
+     Overlays
+     A frosted scrim, then one panel that scales and fades in. Nothing behind an
+     overlay scrolls, and the blur here is bounded: one layer per overlay, over a
+     backdrop that is already still, torn down with the overlay itself.
+     ======================================================================== */
+
+  .modal {
+    position: relative;
+    z-index: 62;
+    width: 100%;
+    border-radius: var(--radius-lg);
+    background: var(--veil-pop);
+    backdrop-filter: blur(var(--blur-overlay)) saturate(var(--saturate));
+    -webkit-backdrop-filter: blur(var(--blur-overlay)) saturate(var(--saturate));
+    border: 1px solid var(--color-line);
+    box-shadow: var(--edge-glass), var(--shadow-pop);
+  }
+  .drawer {
+    position: relative;
+    z-index: 62;
+    height: 100%;
+    background: var(--veil-pop);
+    backdrop-filter: blur(var(--blur-overlay)) saturate(var(--saturate));
+    -webkit-backdrop-filter: blur(var(--blur-overlay)) saturate(var(--saturate));
+    border-left: 1px solid var(--color-line);
+    box-shadow: var(--edge-glass), var(--shadow-pop);
+  }
+  /* A floating layer on black is not "one step lighter" — a step up from
+     near-black is still near-black. It is a material: translucent, blurred, and
+     edged with the lip of light along its top inside edge that makes a sheet of
+     glass read as having thickness rather than being a hole in the page. */
+  .pop {
+    border-radius: var(--radius-lg);
+    background: var(--veil-pop);
+    backdrop-filter: blur(var(--blur-overlay)) saturate(var(--saturate));
+    -webkit-backdrop-filter: blur(var(--blur-overlay)) saturate(var(--saturate));
+    border: 1px solid var(--color-line);
+    box-shadow: var(--edge-glass), var(--shadow-pop);
+  }
+  .menu-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-2);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.16s var(--ease-glass), color 0.16s var(--ease-glass);
+  }
+  /* A disabled option is a stylesheet state like a disabled field is, and the
+     field's rule is already here: both dim the whole control and say why the
+     pointer changed. It is not a utility on the element, because a utility is a
+     second place for one state to be spelled. */
+  .menu-item:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .menu-item:hover {
+    background: var(--hovered);
+    color: var(--text-1);
+  }
+  .menu-item[data-danger] {
+    color: var(--color-danger-ink);
+  }
+  .menu-item[data-danger]:hover {
+    background: color-mix(in srgb, var(--color-danger) 9%, transparent);
+  }
+  /* The one inverted surface left. A tooltip floats over whatever is under it,
+     and on an app that is already near-black a dark tooltip is a dark rectangle
+     you find by moving the pointer until something changes. So it is the pale
+     end of the palette, with the canvas colour for its ink: the highest-contrast
+     pair the app owns, on the smallest text it sets. */
+  .tip {
+    position: absolute;
+    z-index: 70;
+    padding: 5px 8px;
+    border-radius: var(--radius-xs);
+    background: var(--text-1);
+    color: var(--bg-base);
+    font-family: var(--font-display);
+    font-size: var(--text-2xs);
+    font-weight: 600;
+    white-space: nowrap;
+    box-shadow: var(--shadow-raise);
+    pointer-events: none;
+    animation: fade-in 0.14s var(--ease-glass) both;
+  }
+  .toast {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    width: min(380px, calc(100vw - 24px));
+    padding: 11px 13px;
+    border-radius: var(--radius-lg);
+    background: var(--veil-pop);
+    backdrop-filter: blur(var(--blur-overlay)) saturate(var(--saturate));
+    -webkit-backdrop-filter: blur(var(--blur-overlay)) saturate(var(--saturate));
+    border: 1px solid var(--color-line);
+    box-shadow: var(--edge-glass), var(--shadow-pop);
+  }
+
+  /* ==========================================================================
+     The header's search field
+     A pill that reads as a field and behaves as the palette's trigger: the
+     hint on the left, the shortcut on the right, and no caret promising an input
+     that is not there.
+     ======================================================================== */
+
+  .search-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 36px;
+    padding: 0 8px 0 11px;
+    min-width: 188px;
+    max-width: 100%;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--color-line);
+    background: var(--glass-1);
+    color: var(--text-3);
+    font-family: var(--font-display);
+    font-size: var(--text-2xs);
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.18s var(--ease-glass), background 0.18s var(--ease-glass),
+      color 0.18s var(--ease-glass);
+  }
+  .search-field:hover {
+    background: var(--glass-2);
+    border-color: var(--color-line-strong);
+    color: var(--text-2);
+  }
+  .search-field-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    text-align: left;
+  }
+  /* A keycap, not a label: recessed into the field, with a hairline under it to
+     give 6px of height something to catch the light on. */
+  .search-field-key {
+    flex: none;
+    padding: 2px 6px;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--color-line);
+    background: var(--well);
+    box-shadow: inset 0 -1px 0 var(--color-line);
+    color: var(--text-3);
+    font-size: var(--text-2xs);
+    font-weight: 700;
+    line-height: 1.4;
+  }
+  @media (pointer: coarse) {
+    .search-field {
+      height: var(--tap-min);
+    }
+  }
+
+  /* ==========================================================================
+     Print
+     What reaches the printer is ink on paper: the shell, the rail and every
+     panel drop away, and the sheet keeps its own colours because a timetable
+     without its subject tints is a grid of identical boxes.
+     ======================================================================== */
+
+  .print-sheet {
+    background: #fff;
+    color: #18181b;
+  }
+
+  /* A phone narrower than 375px has no room for a two-column stat grid, so the
+     tightest layout the app draws is one column with the type scale it has. */
+  @media (max-width: 374px) {
+    .nav-item {
+      padding: 9px 10px;
+      gap: 9px;
+    }
+    .day-row {
+      gap: 9px;
+      padding: 9px 10px;
+    }
+  }
+} /* end @layer components */
+
+/* On a phone the frame is the viewport: the content column runs to the bottom
+   bar, and the shell keeps its height cap so nothing else can scroll. */
+@media (max-width: 767px) {
+  .shell {
+    height: 100dvh;
+    overflow: hidden;
+    border-radius: 0;
+    border: 0;
+  }
+  .app-frame {
+    height: 100dvh;
+    overflow: hidden;
+  }
+  .app-main {
+    overflow-y: auto;
+    max-height: 100dvh;
+  }
 }
 
 @media print {
   body {
     background: #fff;
   }
-  /* The frame exists to keep one viewport's worth of app from scrolling itself.
-     Paper has no viewport: let the page flow to its real height again, or a
-     printed dashboard comes out as whichever slice fitted the screen. The notice
-     board still prints from #print-root, which hides #root entirely. */
   .app-frame,
   .shell {
     height: auto;
@@ -1986,30 +2290,19 @@
     overflow: visible;
     max-height: none;
   }
-  body::before,
-  body::after {
-    display: none;
-  }
   .no-print {
     display: none !important;
   }
   .shell,
-  .glass,
-  .glass-2,
-  .glass-3,
   .card,
   .board {
-    background: #fff !important;
-    box-shadow: none !important;
-    border-color: #d3dae2 !important;
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
+    background: #fff;
+    box-shadow: none;
+    border-color: #d4d4d8;
   }
   .period {
-    color: #12202f !important;
+    color: #18181b;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
 }
-
-} /* end @layer components */

@@ -356,11 +356,17 @@ export function slotState(slot, plan, ctx = {}) {
   return SLOT_STATE.UPCOMING
 }
 
+/**
+ * What a period of today is called once the clock has judged it — and how that
+ * judgement is drawn. One vocabulary for the whole app: the day list, the
+ * timetable rail and every row pill read their label, tint and edge from here,
+ * so a state can never be named one way on one page and another way elsewhere.
+ */
 export const SLOT_STATE_META = {
-  [SLOT_STATE.COMPLETED]: { label: 'Taught', tone: 'neutral' },
-  [SLOT_STATE.LIVE]: { label: 'Now', tone: 'success' },
-  [SLOT_STATE.UPCOMING]: { label: 'Up next', tone: 'brand' },
-  [SLOT_STATE.NOT_TODAY]: { label: 'Another day', tone: 'neutral' },
+  [SLOT_STATE.COMPLETED]: { label: 'Completed', tone: 'success', pill: 'pill-success', mod: 'is-done' },
+  [SLOT_STATE.LIVE]: { label: 'Live Now', tone: 'brand', pill: 'pill-brand', mod: 'is-live' },
+  [SLOT_STATE.UPCOMING]: { label: 'Upcoming', tone: 'neutral', pill: 'pill-neutral', mod: '' },
+  [SLOT_STATE.NOT_TODAY]: { label: 'Another day', tone: 'neutral', pill: 'pill-neutral', mod: '' },
 }
 
 /* ---------------------------------------------------------- occurrences -- */

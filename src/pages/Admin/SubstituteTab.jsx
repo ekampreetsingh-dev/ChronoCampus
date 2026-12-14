@@ -138,7 +138,7 @@ function Row({ slot, slots, teachers, absentIds, reason, onDone, pushToast }) {
         <div className="w-[64px] shrink-0">
           <p className="num text-xs font-extrabold t1 leading-tight">{p.start}</p>
           <p className="meta leading-tight">{p.label}</p>
-          <p className="meta leading-tight opacity-80">{p.end}</p>
+          <p className="meta leading-tight">{p.end}</p>
         </div>
 
         <div className="min-w-0 flex-1">
@@ -330,7 +330,7 @@ export default function SubstituteTab({ slots = [], teachers = [], absences = []
   }
 
   return (
-    <>
+    <div className="flex flex-col gap-4 min-w-0">
       <SectionTitle
         title="Substitute desk"
         sub="Mark a teacher absent and only the staff genuinely free at that bell are offered as cover. Nothing is written until the conflict engine agrees."
@@ -507,7 +507,7 @@ export default function SubstituteTab({ slots = [], teachers = [], absences = []
           </span>
         }
       />
-    </>
+    </div>
   )
 }
 

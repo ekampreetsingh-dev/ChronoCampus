@@ -17,7 +17,7 @@ const KIND_TONE = {
   approval: 'success',
   system: 'neutral',
   absence: 'danger',
-  calendar: 'clay',
+  calendar: 'violet',
 }
 
 const KIND_LABEL = {
@@ -73,7 +73,7 @@ export function useNotifications(role, { enabled = true } = {}) {
  * record the notice carries (its day, period and class) against the school clock
  * — never from the wording of the title.
  */
-function coverTag(n, { now, todayKey }) {
+export function coverTag(n, { now, todayKey }) {
   if (n.kind !== 'substitution') return null
   const day = n.payload?.day
   const period = n.payload?.period
@@ -201,7 +201,7 @@ export default function NotificationPanel({ role, onClose, onCountChange }) {
         {loading ? (
           <div className="space-y-2.5" aria-hidden>
             {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-16 rounded-[14px]" />
+              <Skeleton key={i} className="h-16 rounded-sm" />
             ))}
           </div>
         ) : shown.length === 0 ? (
@@ -223,7 +223,7 @@ export default function NotificationPanel({ role, onClose, onCountChange }) {
                 <li key={n.id}>
                   <div
                     data-tone={KIND_TONE[n.kind] || 'neutral'}
-                    className={`group flex gap-3 rounded-[14px] border p-3 transition-colors ${
+                    className={`group flex gap-3 rounded-sm border p-3 transition-colors ${
                       n.read ? 'border-transparent' : 'border-[color:var(--tone-line)] bg-[color:var(--tone-soft)]'
                     } hover:bg-[color:var(--hovered)]`}
                   >

@@ -211,7 +211,7 @@ export function CalendarPage() {
   ]
 
   return (
-    <>
+    <div className="flex flex-col gap-4 min-w-0">
       <PageHeader
         eyebrow="Academics · calendar"
         title="Academic calendar"
@@ -229,7 +229,7 @@ export function CalendarPage() {
         }
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <NextUpCard label="Next holiday" event={nextHoliday} todayIso={todayIso} emptyHint="No holiday is due" tone="danger" />
         <NextUpCard label="Next exam" event={nextExam} todayIso={todayIso} emptyHint="No exam block scheduled" tone="warning" />
         <div data-tone={activeSession ? 'brand' : 'neutral'} className="card p-3.5 flex flex-col gap-1.5 min-w-0">
@@ -242,7 +242,7 @@ export function CalendarPage() {
         </div>
       </div>
 
-      <div className="card px-4 py-3 mb-4 flex flex-wrap items-center gap-x-3 gap-y-2.5">
+      <div className="card px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-2.5">
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter entries by kind">
           {filterItems.map((it) => {
             const on = filter === it.id
@@ -256,7 +256,7 @@ export function CalendarPage() {
                 onClick={() => setFilter(on ? 'all' : it.id)}
                 className={cx(
                   'chip cursor-pointer transition-colors',
-                  on ? '!bg-[color:var(--tone)] !border-[color:var(--tone)] text-white' : 'hover:border-[color:var(--tone-line)]',
+                  on ? 'shadow-[0_0_0_1.5px_var(--tone)]' : 'hover:border-[color:var(--tone-line)]',
                 )}
               >
                 {it.id !== 'all' && <span className="dot" aria-hidden />}
@@ -327,7 +327,7 @@ export function CalendarPage() {
                         label={`Add an entry on ${fmtDay(iso)}`}
                         icon={Plus}
                         size="sm"
-                        className="!w-6 !h-6 opacity-50 hover:opacity-100"
+                        className="!w-6 !h-6"
                         onClick={() => openAdd(iso)}
                       />
                     </div>
@@ -378,6 +378,7 @@ export function CalendarPage() {
           ) : (
             <section aria-label="All calendar entries" className="card p-4">
               <SectionTitle
+                className="mb-3"
                 title="All entries, in date order"
                 sub="Past entries stay — the calendar is the school’s record, not just its plan."
                 right={<Chip tone="neutral">{filtered.length} shown</Chip>}
@@ -516,7 +517,7 @@ export function CalendarPage() {
           )
         }
       />
-    </>
+    </div>
   )
 }
 

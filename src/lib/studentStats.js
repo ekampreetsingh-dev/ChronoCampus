@@ -329,7 +329,7 @@ export function studentWeek({
       notices: (() => {
         const all = (notices || []).length
         const unread = (notices || []).filter((n) => !n.read).length
-        return `${all} notice${pl(all)} ${all === 1 ? 'is' : 'are'} addressed to you (${homeworkNotices.length} about homework) and ${unread} of ${all === 1 ? 'it' : 'them'} ${unread === 1 ? 'is' : 'are'} unread. The badge in the bar counts the same rows.`
+        return `${all} notice${pl(all)} ${all === 1 ? 'is' : 'are'} addressed to you (${homeworkNotices.length} about homework) and ${unread} of ${all === 1 ? 'it' : 'them'} ${unread === 1 ? 'is' : 'are'} unread. The badge in the rail counts the same rows.`
       })(),
     },
   }

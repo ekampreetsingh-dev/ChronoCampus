@@ -43,7 +43,7 @@ async function bootDom() {
 
   /* Node 22 exposes some of these as getter-only globals, so they are redefined
      rather than assigned — the app's browser-facing code has to see the DOM. */
-  const expose = ['window', 'document', 'navigator', 'location', 'HTMLElement', 'HTMLInputElement', 'HTMLButtonElement', 'Element', 'Node', 'Event', 'CustomEvent', 'MouseEvent', 'KeyboardEvent', 'MessageChannel', 'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame', 'localStorage', 'DOMParser']
+  const expose = ['window', 'document', 'navigator', 'location', 'HTMLElement', 'HTMLInputElement', 'HTMLButtonElement', 'Element', 'Node', 'Event', 'CustomEvent', 'MouseEvent', 'KeyboardEvent', 'MessageChannel', 'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame', 'localStorage', 'DOMParser', 'SVGElement', 'SVGGraphicsElement', 'DocumentFragment', 'Text', 'HTMLAnchorElement', 'HTMLDivElement', 'HTMLSpanElement', 'PointerEvent', 'TouchEvent', 'FocusEvent', 'WheelEvent', 'ResizeObserver', 'IntersectionObserver', 'AbortController', 'AbortSignal']
   for (const key of expose) {
     if (window[key] === undefined) continue
     Object.defineProperty(globalThis, key, { value: window[key], writable: true, configurable: true })
@@ -236,7 +236,10 @@ if (process.env.DUMP) {
 }
 
 check('the principal reaches /admin and the overview renders', has(container, 'Quick actions') && has(container, 'Weekly timetable completion'))
-check('the header names the session, the real weekday and its date', /2026–27 · (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday) \d{2} [A-Z][a-z]{2}/.test(text(container)), text(container).slice(0, 160))
+/* The reference header carries the session as the chip beside the title and the
+   weekday with its date in the meta line under it — two facts, two places. */
+check('the header chip names the active session', /2026–27/.test(text(container.querySelector('header .chip, header [class*="chip"]') || container)), text(container.querySelector('header'))?.slice(0, 120))
+check('the header line names the real weekday and its date', /(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday) \d{2} [A-Z][a-z]{2}/.test(text(container)), text(container).slice(0, 160))
 check('the navigation and the school identity are still there', has(container, 'Master Timetable') && has(container, 'Col. S. S. Gill'))
 
 /* ------------------------------------------------------- 1. demo data ------ */

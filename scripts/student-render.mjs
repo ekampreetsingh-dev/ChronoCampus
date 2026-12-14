@@ -84,7 +84,7 @@ async function bootDom() {
 
   /* Node 22 exposes some of these as getter-only globals, so they are redefined
      rather than assigned — the app's browser-facing code has to see the DOM. */
-  const expose = ['window', 'document', 'navigator', 'location', 'HTMLElement', 'HTMLInputElement', 'HTMLTextAreaElement', 'HTMLButtonElement', 'Element', 'Node', 'Event', 'CustomEvent', 'MouseEvent', 'KeyboardEvent', 'MessageChannel', 'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame', 'localStorage', 'DOMParser']
+  const expose = ['window', 'document', 'navigator', 'location', 'HTMLElement', 'HTMLInputElement', 'HTMLTextAreaElement', 'HTMLButtonElement', 'Element', 'Node', 'Event', 'CustomEvent', 'MouseEvent', 'KeyboardEvent', 'MessageChannel', 'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame', 'localStorage', 'DOMParser', 'SVGElement', 'SVGGraphicsElement', 'DocumentFragment', 'Text', 'HTMLAnchorElement', 'HTMLDivElement', 'HTMLSpanElement', 'PointerEvent', 'TouchEvent', 'FocusEvent', 'WheelEvent', 'ResizeObserver', 'IntersectionObserver', 'AbortController', 'AbortSignal']
   for (const key of expose) {
     if (window[key] === undefined) continue
     Object.defineProperty(globalThis, key, { value: window[key], writable: true, configurable: true })
@@ -349,7 +349,7 @@ const container = window.document.getElementById('root')
 const heroBox = window.document.getElementById('hero')
 const fmt = (n) => Number(n).toLocaleString('en-GB')
 const click = (el) => el?.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }))
-const key = (el, k) => el?.dispatchEvent(new window.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }))
+const key = (el, k, init = {}) => el?.dispatchEvent(new window.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...init }))
 /** React owns the value of a controlled input, so it is set through the native
     setter and announced with an input event. */
 function type(el, value) {
@@ -647,6 +647,45 @@ section('2 · The live period, its progress and one clock for the whole dashboar
   check('the hero shows the class it is reading', facts.name === CLASS_A && (has(container, CLASS_A) || has(container, 'Grade 11')))
 }
 
+/* ------------------------------------- 2b. today's rows on the dashboard --- */
+
+section("2b · Today's timetable on the dashboard, row by row")
+{
+  const e = await expected()
+  const { day } = e
+  const card = cardByTitle(container, "Today's timetable")
+  check('the dashboard lists today period by period', Boolean(card), text(container).slice(0, 120))
+  const rows = [...(card?.querySelectorAll('li.day-row') || [])]
+  /* A row's own text plus every tooltip it carries: the room is shortened on the
+     row and spelled out in its title, and both are part of what it says. */
+  const says = (el) => [text(el), ...[...el.querySelectorAll('[title]')].map((n) => n.getAttribute('title') || '')].join(' ')
+  check(`one row per published period of today (${rows.length} = ${day.scheduled})`, rows.length === day.scheduled, `${rows.length} rows`)
+  check('the rows run in bell order', (() => {
+    const mins = rows.map((r) => {
+      const m = text(r).match(/(\d{2}):(\d{2})–/)
+      return m ? Number(m[1]) * 60 + Number(m[2]) : null
+    })
+    return mins.every((m) => m !== null) && mins.every((m, i) => i === 0 || m >= mins[i - 1])
+  })(), rows.map(text).join(' | ').slice(0, 140))
+  check('every row names its subject, its teacher and its room', day.rows.every((r) => rows.some((x) => {
+    const s = says(x)
+    return s.includes(r.subject) && s.includes(r.teacher) && s.includes(r.room || 'no room assigned')
+  })), day.rows.map((r) => `${r.subject}/${r.room}`).join(', '))
+  check('every row prints the duration its own bell gives it', rows.every((r) => /\d+ ?min|\d+ ?h/.test(text(r))), text(rows[0]))
+  const labels = rows.map(text)
+  check(`the ${day.completed.length} ended period(s) read Completed`, labels.filter((l) => l.includes('Completed')).length === day.completed.length, `${labels.filter((l) => l.includes('Completed')).length} marked`)
+  check(`the ${day.liveCount} running period reads Live Now`, labels.filter((l) => l.includes('Live Now')).length === day.liveCount, `${labels.filter((l) => l.includes('Live Now')).length} marked`)
+  check(`the ${day.upcoming.length} later period(s) read Upcoming`, labels.filter((l) => l.includes('Upcoming')).length === day.upcoming.length, `${labels.filter((l) => l.includes('Upcoming')).length} marked`)
+  check('the three states add up to the day', day.completed.length + day.liveCount + day.upcoming.length === day.scheduled)
+  check('the running row wears the live edge and the ended ones dim', (card?.querySelectorAll('li.day-row.is-live').length || 0) === day.liveCount && (card?.querySelectorAll('li.day-row.is-done').length || 0) === day.completed.length, `${card?.querySelectorAll('li.day-row.is-live').length || 0} live, ${card?.querySelectorAll('li.day-row.is-done').length || 0} done`)
+  check('the card head counts the same three states it lists', has(card, `${day.completed.length} completed · ${day.liveCount} running · ${day.upcoming.length} to come`), text(card)?.slice(0, 160))
+  check('a period the office cancelled stays listed, and says so', day.cancelled.length === 0 || labels.filter((l) => l.includes('Cancelled')).length === day.cancelled.length, `${day.cancelled.length} cancelled`)
+  /* The board belongs to the office: this card may look at the timetable and
+     nothing else. A student who could edit it from here would not be a student. */
+  check('the card offers no control that edits the board', [...(card?.querySelectorAll('button') || [])].length === 0 && [...(card?.querySelectorAll('a') || [])].every((a) => a.getAttribute('href') === '/student/timetable'), [...(card?.querySelectorAll('button, a') || [])].map((a) => a.getAttribute('href') || text(a)).join(','))
+  check('the strip above the rows names the running period as the clock does', Boolean(day.live) === has(card, `Live now · ${day.live?.periodLabel || '—'}`), text(card?.querySelector('.card-flat'))?.slice(0, 120))
+}
+
 /* ------------------------------------------------- 3. today's timetable ---- */
 
 section('3 · Today’s timetable: the board, its times and the period drawer')
@@ -676,6 +715,24 @@ section('3 · Today’s timetable: the board, its times and the period drawer')
     )
     check('the marked cell holds the subject the hero named', has(liveCell, subjectShort(day.live.subject)), text(liveCell))
   }
+  /* The board's own furniture: an unassigned cell says so in words instead of
+     looking like a filled one, the bell that is running is named in the gutter
+     beside its time, and today is the column that carries the marker. */
+  const openSlots = [...container.querySelectorAll('.period[data-empty="true"]')]
+  check(
+    'an unassigned cell reads as an open slot, never as a period',
+    openSlots.every((c) => /open slot/i.test(text(c)) && (c.getAttribute('aria-label') || '').includes('open slot')),
+    openSlots.slice(0, 3).map((c) => text(c) || c.getAttribute('aria-label')).join(' | ') || 'none on this board',
+  )
+  const gutters = [...container.querySelectorAll('.time-rail')]
+  const nowGutters = gutters.filter((g) => g.getAttribute('data-now') === 'true')
+  check('exactly one gutter row is marked as running, and only while a bell runs', nowGutters.length === (plan.current ? 1 : 0), `${nowGutters.length} marked of ${gutters.length}`)
+  if (plan.current && nowGutters[0]) {
+    check('the running bell is named in the gutter with its dot', has(nowGutters[0], '(Now)') && Boolean(nowGutters[0].querySelector('.dot')), text(nowGutters[0]))
+    check('the gutter marked as running is the bell the clock says is running', text(nowGutters[0]).includes(periodName(plan.current)), `${text(nowGutters[0])} vs ${periodName(plan.current)}`)
+  }
+  const todayHeads = [...container.querySelectorAll('.board-head [data-today="true"]')]
+  check("today's column is the one marked, and it is this day", todayHeads.length === 1 && has(todayHeads[0], plan.dayName.slice(0, 3)), todayHeads.map(text).join(' | '))
   /* Every filled cell is timed on this class's own bell schedule. */
   let timed = 0
   for (const row of week.rows.slice(0, 12)) {
@@ -925,67 +982,53 @@ section('7 · Notifications, badge counts and every student destination')
   const notForMe = (st0.notifications || []).filter((n) => !forMe.includes(n))
   const unread = forMe.filter((n) => !n.read_at).length
 
-  const bell = byLabel(container, 'Notifications')
-  check('the bell exists and carries the unread count', Boolean(bell) && /, \d+ unread/.test(bell.getAttribute('aria-label')), bell?.getAttribute('aria-label'))
-  check(`the badge counts the ${unread} notice${unread === 1 ? '' : 's'} really addressed to this student`, bell?.getAttribute('aria-label').includes(`${unread} unread`), bell?.getAttribute('aria-label'))
-  const panelNow = () => overlays().find((d) => d.getAttribute('aria-label') === 'Notifications') || null
-  const openPanel = async () => {
-    if (!panelNow()) click(byLabel(container, 'Notifications'))
-    return waitFor(panelNow, { timeout: 6000, label: 'the notification panel' }).catch(() => null)
+  /* The reference has no topbar bell: notifications live on a rail entry with a
+     badge and on their own page. Both read the same hook, so badge and rows
+     cannot disagree. */
+  const railLink = [...container.querySelectorAll('a')].find((a) => (a.getAttribute('href') || '').endsWith('/notifications'))
+  check('the rail carries a Notifications destination', Boolean(railLink), railLink?.getAttribute('href'))
+  const railBadge = railLink?.querySelector('.badge')
+  check(`the rail badge counts the ${unread} notice${unread === 1 ? '' : 's'} really addressed to this student`, railBadge && text(railBadge) === String(unread), text(railBadge))
+
+  await go('Notifications', 'Inbox')
+  check(`the page lists the ${forMe.length} notice${forMe.length === 1 ? '' : 's'} addressed to this student`, forMe.every((n) => has(container, n.title)), forMe.map((n) => n.title).join(' | '))
+  for (const n of notForMe.slice(0, 4)) check(`"${n.title.slice(0, 26)}" is not addressed to this student and is absent`, !has(container, n.title), n.title)
+  check('each notice carries a timestamp', [...container.querySelectorAll('[title]')].some((el) => /\d{1,2}:\d{2}/.test(el.getAttribute('title') || '')))
+  const homeworkNotice = forMe.find((n) => n.link === '/student/homework')
+  if (homeworkNotice) {
+    const open = [...container.querySelectorAll('button')].find((b) => text(b).includes(homeworkNotice.title))
+    check('a homework notice can be opened', Boolean(open) && has(open, 'Open record'), text(open)?.slice(0, 80))
+    click(open)
+    const landed = await waitFor(() => has(container, 'published'), { timeout: 8000, label: 'the homework page' }).then(() => true).catch(() => false)
+    check('opening the notice lands on the page it links to', landed, text(container).slice(0, 110))
+    await go('Notifications', 'Inbox')
+    const markIt = byText(container, 'li', homeworkNotice.title)?.querySelectorAll('button')[0]
+    check('a notice can be marked read from its row', Boolean(markIt), text(markIt))
+    click(markIt)
+    await sleep(600)
+    const stRead = await pitchStore.ready()
+    check('marking it read is written to the store', Boolean((stRead.notifications || []).find((n) => n.id === homeworkNotice.id)?.read_at))
+    check('the rail badge follows the store', !([...container.querySelectorAll('a')].find((a) => (a.getAttribute('href') || '').endsWith('/notifications'))?.querySelector('.badge')), 'badge still shown')
+    await db.markNotification(homeworkNotice.id, false)
+    await refreeze('10:30', '2026-12-10', { marker: 'Periods this week' })
+    await go('Notifications', 'Inbox')
+  } else {
+    check('a homework notice links to the homework page', false, 'no homework notice addressed to this class')
   }
-  const panel = await openPanel()
-  check('the panel opens', Boolean(panel))
-  if (panel) {
-    check(`the panel lists the ${forMe.length} notice${forMe.length === 1 ? '' : 's'} addressed to this student`, has(panel, `${forMe.length} addressed to you · ${unread} unread`), text(panel).match(/\d+ addressed to you · \d+ unread/)?.[0])
-    for (const n of forMe) check(`"${n.title.slice(0, 30)}" is in the panel`, has(panel, n.title), n.title)
-    for (const n of notForMe.slice(0, 4)) check(`"${n.title.slice(0, 26)}" is not addressed to this student and is absent`, !has(panel, n.title), n.title)
-    check('each notice carries a timestamp', [...panel.querySelectorAll('[title]')].some((el) => /\d{1,2}:\d{2}/.test(el.getAttribute('title') || '')))
-    const homeworkNotice = forMe.find((n) => n.link === '/student/homework')
-    if (homeworkNotice) {
-      /* The row is a <li> wrapping the button that navigates: clicking the li
-         does nothing, so the button itself is what has to be found. */
-      const row = [...panelNow().querySelectorAll('button')].find((b) => text(b).includes(homeworkNotice.title))
-      check('a homework notice can be opened', Boolean(row), text(row).slice(0, 80))
-      check('the notice says whether it points at a record', (row?.getAttribute('title') || '').includes('Open the record'), row?.getAttribute('title'))
-      click(row)
-      const landed = await waitFor(() => has(container, 'Homework') && !panelNow(), { timeout: 8000, label: 'the homework page' })
-        .then(() => true)
-        .catch(() => false)
-      check('opening the notice lands on the homework page it links to', landed && has(container, 'published'), text(container).slice(0, 110))
-      check('opening the notice closes the panel', !panelNow())
-      const stRead = await pitchStore.ready()
-      check('opening a notice marks it read for this student', Boolean((stRead.notifications || []).find((n) => n.id === homeworkNotice.id)?.read_at))
-      /* Put it back the way the office sent it, so "mark all as read" has
-         something real to do: opening a notice already read it. */
-      await db.markNotification(homeworkNotice.id, false)
-      await refreeze('10:30', '2026-12-10', { marker: 'Periods this week' })
-      check('the unread count comes back with the notice', (byLabel(container, 'Notifications')?.getAttribute('aria-label') || '').includes('1 unread'), byLabel(container, 'Notifications')?.getAttribute('aria-label'))
-      await openPanel()
-      await sleep(300)
-    } else {
-      check('a homework notice links to the homework page', false, 'no homework notice addressed to this class')
-    }
-    const markAll = byText(panelNow() || panel, 'button', 'Mark all as read')
-    check('"Mark all as read" is offered while something is unread', Boolean(markAll) && !markAll.disabled, markAll?.getAttribute('title'))
-    check('the control says it only touches this student’s notices', /addressed to other people are left alone/.test(markAll?.getAttribute('title') || ''), markAll?.getAttribute('title'))
-    click(markAll)
-    await sleep(800)
-    const st1 = await pitchStore.ready()
-    const nowUnread = (st1.notifications || []).filter((n) => forMe.some((m) => m.id === n.id) && !n.read_at).length
-    const bellAfter = byLabel(container, 'Notifications')?.getAttribute('aria-label') || ''
-    check('the store really has nothing unread for this student now', nowUnread === 0, `${nowUnread} unread`)
-    check('the badge agrees with the store', bellAfter === 'Notifications' && !container.querySelector('.badge-count'), bellAfter)
-    check('only this student’s notices were touched', (st1.notifications || []).filter((n) => notForMe.some((m) => m.id === n.id) && n.read_at).length === notForMe.filter((n) => n.read_at).length)
-    /* Notices another class received must stay out of this student's panel — the
-       scoping travels in the payload, the same place live keeps it. */
-    const elsewhere = notForMe.filter((n) => n.audience === 'student' && (n.class_section ?? n.payload?.class_section))
-    check('the school sent homework notices to other classes too', elsewhere.length > 0, `${elsewhere.length} elsewhere`)
-    check('another class’s homework notice never reaches this student', elsewhere.every((n) => !has(panelNow() || panel, n.title)), elsewhere.map((n) => n.payload?.class_section).join(', '))
-    check('the panel says nothing is unread now', has(panelNow() || panel, '0 unread') || has(panelNow() || panel, 'Nothing unread'), text(panelNow() || panel).slice(-120))
-    key(panelNow() || panel, 'Escape')
-    await sleep(500)
-    check('Escape closes the panel', !panelNow())
-  }
+  const markAll = byText(container, 'button', 'Mark all as read')
+  check('"Mark all as read" is offered while something is unread', Boolean(markAll) && !markAll.disabled, text(markAll))
+  click(markAll)
+  await sleep(800)
+  const st1 = await pitchStore.ready()
+  const nowUnread = (st1.notifications || []).filter((n) => forMe.some((m) => m.id === n.id) && !n.read_at).length
+  check('the store really has nothing unread for this student now', nowUnread === 0, `${nowUnread} unread`)
+  const railAfter = [...container.querySelectorAll('a')].find((a) => (a.getAttribute('href') || '').endsWith('/notifications'))
+  check('the rail badge clears with the store', !railAfter?.querySelector('.badge'), text(railAfter?.querySelector('.badge')))
+  check('only this student’s notices were touched', (st1.notifications || []).filter((n) => notForMe.some((m) => m.id === n.id) && n.read_at).length === notForMe.filter((n) => n.read_at).length)
+  const elsewhere = notForMe.filter((n) => n.audience === 'student' && (n.class_section ?? n.payload?.class_section))
+  check('the school sent homework notices to other classes too', elsewhere.length > 0, `${elsewhere.length} elsewhere`)
+  check('another class’s homework notice never reaches this student', elsewhere.every((n) => !has(container, n.title)), elsewhere.map((n) => n.payload?.class_section).join(', '))
+  check('the page says nothing is unread now', has(container, 'All') || has(container, '0 unread'), text(container).slice(0, 140))
 
   /* The school sent this student a notice, and the page they open first used to
      say nothing at all about it: the bell in the bar was the only route. */
@@ -1007,7 +1050,7 @@ section('7 · Notifications, badge counts and every student destination')
     check('the dashboard counts the same rows the badge counts', printed === (unreadNow || mineNow.length), `${line.slice(0, 90)} vs ${unreadNow} unread of ${mineNow.length}`)
     check('a count of zero is worded, not printed as 0', unreadNow ? line.includes('unread notice') : line.includes('all read') || line.includes('No notice'), line.slice(0, 90))
     check('the newest notice is named on the dashboard', !mineNow.length || line.includes(mineNow[0].title.slice(0, 20)), mineNow[0]?.title)
-    check('the line prints where the count comes from', (noticeLine.getAttribute('title') || '').includes('The badge in the bar counts the same rows'), noticeLine.getAttribute('title'))
+    check('the line prints where the count comes from', (noticeLine.getAttribute('title') || '').includes('The badge in the rail counts the same rows'), noticeLine.getAttribute('title'))
     check('the dashboard offers the page the notices sit on', Boolean([...noticeLine.querySelectorAll('a')].find((a) => a.getAttribute('href') === '/student/homework')))
   }
 
@@ -1072,11 +1115,12 @@ section('7 · Notifications, badge counts and every student destination')
     check('Escape closes More', !overlays().some((d) => has(d, 'All sections')))
   }
 
-  const search = byLabel(container, 'Search')
-  check('the search control exists', Boolean(search))
-  click(search)
+  /* No topbar: the palette is summoned from the keyboard, exactly as the shell
+     advertises, and from the admin page header's search field. */
+  key(window.document.body, 'k', { ctrlKey: true })
+  await sleep(300)
   const input = await waitFor(paletteField, { timeout: 6000, label: 'the palette' }).catch(() => null)
-  check('the palette opens with a field', Boolean(input))
+  check('the palette opens from the keyboard', Boolean(input))
   if (input) {
     type(input, 'Physics')
     await sleep(500)
@@ -1090,23 +1134,14 @@ section('7 · Notifications, badge counts and every student destination')
     check('Escape closes the palette', !paletteField())
   }
 
-  const themeBtn = byLabel(container, 'Switch to')
-  check('the theme control says which way it goes', Boolean(themeBtn) && /light|dark/.test(themeBtn.getAttribute('aria-label')), themeBtn?.getAttribute('aria-label'))
-  const before = window.document.documentElement.getAttribute('data-theme')
-  click(themeBtn)
-  await sleep(320)
-  check('switching the theme changes it', window.document.documentElement.getAttribute('data-theme') !== before, `${before} → ${window.document.documentElement.getAttribute('data-theme')}`)
-  click(byLabel(container, 'Switch to'))
-  await sleep(260)
+  /* One UI, no theme switch: the reference is a single dark console. */
+  check('there is no theme toggle anywhere in the shell', !byLabel(container, 'Switch to'), byLabel(container, 'Switch to')?.getAttribute('aria-label'))
 
-  const acct = byLabel(container, 'Account menu')
-  check('the account menu exists', Boolean(acct))
-  click(acct)
-  await waitFor(() => byText(container, 'button, [role="menuitem"], a', 'Sign out'), { timeout: 5000, label: 'the menu' }).catch(() => {})
-  check('the account menu names the signed-in student and nothing else', has(container, STUDENT.name) && !has(container, 'Dr. Neelam Kaur'), text(container).slice(-160))
-  check('the account menu offers no admin or teacher control', !has(container, 'Class codes') && !has(container, 'Student directory') && !has(container, 'Substitute desk'))
-  key(acct, 'Escape')
-  await sleep(350)
+  /* The account lives at the bottom of the rail, as the layout brief requires. */
+  const rail = container.querySelector('aside[aria-label="Primary"]')
+  check('the rail footer names the signed-in student', has(rail, STUDENT.name), text(rail)?.slice(-120))
+  const signOut = byLabel(rail, 'Sign out')
+  check('the rail footer offers sign out and nothing privileged', Boolean(signOut) && !has(rail, 'Class codes') && !has(rail, 'Student directory'), text(rail)?.slice(-160))
 }
 
 /* --------------------------------------- 8. responsiveness and a11y ------- */
@@ -1150,7 +1185,11 @@ section('8 · Keyboard, screen-reader and small-screen behaviour')
   check('the app honours a request for less motion', /prefers-reduced-motion/.test(css))
   key(window.document.body, 'k')
   await sleep(300)
-  check('the palette is reachable from the keyboard shortcut the bar advertises', has(container, 'Ctrl K') || Boolean(paletteField()))
+  key(window.document.body, 'k', { ctrlKey: true })
+  await sleep(300)
+  check('the palette is reachable from the keyboard shortcut', Boolean(paletteField()))
+  key(paletteField() || window.document.body, 'Escape')
+  await sleep(300)
 }
 
 /* ------------------------------------------------- 9. another school day --- */

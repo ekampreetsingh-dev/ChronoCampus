@@ -208,7 +208,7 @@ export function ActivityLogsPage() {
       onClick={onClick}
       className={cx(
         'chip cursor-pointer transition-colors',
-        on ? '!bg-[color:var(--tone)] !border-[color:var(--tone)] text-white' : 'hover:border-[color:var(--tone-line)]',
+        on ? 'shadow-[0_0_0_1.5px_var(--tone)]' : 'hover:border-[color:var(--tone-line)]',
       )}
     >
       {children}
@@ -216,7 +216,7 @@ export function ActivityLogsPage() {
   )
 
   return (
-    <>
+    <div className="flex flex-col gap-4 min-w-0">
       <PageHeader
         eyebrow="Governance · audit"
         title="Activity logs"
@@ -234,7 +234,7 @@ export function ActivityLogsPage() {
         }
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 mb-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
         <Stat label="Entries kept" value={rows.length || '—'} sub="newest first" tone="brand" />
         <Stat label="Today" value={rows.length ? todayCount : '—'} sub="changes since midnight" tone={todayCount ? 'success' : 'neutral'} />
         <Stat label="Distinct actors" value={rows.length ? actorCount : '—'} sub="across all roles" tone="info" />
@@ -304,7 +304,7 @@ export function ActivityLogsPage() {
           }
         />
       )}
-    </>
+    </div>
   )
 }
 

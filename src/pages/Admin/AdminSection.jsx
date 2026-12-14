@@ -1,5 +1,5 @@
-import { memo, useEffect, useMemo, useState } from 'react'
-import { Outlet, useNavigate } from 'react-router-dom'
+import { memo, Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
+import { Outlet, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Activity,
   AlertTriangle,
@@ -44,7 +44,7 @@ import {
   periodsFor,
   weekCapacity,
 } from '../../lib/bellSchedule'
-import { normPeriod } from '../../lib/conflicts'
+import { checkSlot, normPeriod } from '../../lib/conflicts'
 import { dayPlan, rowsForSections } from '../../lib/schoolClock'
 import { allSubjects, roomShort } from '../../lib/subjects'
 import { ATTENDANCE, STATE_META, attendanceRates, buildRegister, outTeacherIds, registerHeadline, registerSlices } from '../../lib/attendance'
@@ -64,7 +64,10 @@ import {
   zoneLabel,
 } from '../../lib/schoolTime'
 import { AreaLine, BarChart, ChartCard, DonutChart, ProgressBar } from '../../components/ui/charts'
-import TimetableBoard, { BoardLegend, LiveRail } from '../../components/timetable/Board'
+import TimetableBoard, { BoardLegend, DayRows } from '../../components/timetable/Board'
+import HeaderSearch from '../../components/shell/HeaderSearch'
+import PageTransition from '../../components/shell/PageTransition'
+import { StaggerGrid } from '../../components/ui/motion'
 import SlotEditor from '../../components/SlotEditor'
 import BoardTools from '../../components/BoardTools'
 import {
@@ -74,6 +77,7 @@ import {
   Card,
   CardHead,
   Chip,
+  ConfirmDialog,
   EmptyState,
   Field,
   Input,
@@ -87,10 +91,18 @@ import {
   cx,
 } from '../../components/ui/primitives'
 import SubstituteTab from './SubstituteTab'
-import AnalyticsTab from './AnalyticsTab'
+/* The analytics screen is the heaviest thing the admin section owns: four kinds of
+   chart, a data table and a print sheet, none of which anybody needs until they
+   open that one route. It is fetched when the route asks for it and not before,
+   so the rest of the admin section — and both other roles — never downloads or
+   parses it. The fallback is the shape of what is coming, not a spinner: a
+   reader who sees the layout arrive knows the screen is being built rather than
+   wondering whether anything happened. */
+const AnalyticsTab = lazy(() => import('./AnalyticsTab'))
 import { CodesPage, DirectoryPage, SectionsPage, SessionsPage } from './Records'
 import BellSchedulesPage from './Schedules'
 import { firstName } from '../../lib/names'
+import { greetingWord } from '../../lib/greeting'
 import { NoticeBoardSheet, PrintLayer } from '../../components/NoticeBoardSheet'
 
 /* ------------------------------------------------------ thin record pages -- */
@@ -109,7 +121,9 @@ export function AdminLayout() {
   return (
     <SchoolProvider>
       <AppShell role="admin">
-        <Outlet />
+        <PageTransition>
+          <Outlet />
+        </PageTransition>
       </AppShell>
     </SchoolProvider>
   )
@@ -348,13 +362,16 @@ export function AdminOverview() {
   }, [conflicts, today, weekly, register, unverified, noMentor, active, dayName])
 
   return (
-    <div className="flex flex-col gap-3 min-w-0">
+    <div className="flex flex-col gap-4 min-w-0">
       <PageHeader
-        eyebrow={`${activeSession?.name || 'No active session'} · ${dayName} ${formatKey(todayKey)}${simulating ? ' · simulated clock' : ''}`}
-        title={`Good ${greeting(now)}, ${firstName(profile?.full_name) || 'Principal'}`}
-        sub="Everything the school needs decided today, gathered from the live board, the attendance register, the directory and the audit log. Each figure names the records it was counted from."
+        eyebrow={activeSession?.name || 'No active session'}
+        title={`Welcome back, ${firstName(profile?.full_name) || 'Principal'}`}
+        sub={`${dayName} ${formatKey(todayKey)} · ${
+          alerts.length ? `${alerts.length} alert${alerts.length === 1 ? '' : 's'} pending` : 'nothing needs deciding'
+        }${simulating ? ' · simulated clock' : ''}`}
         actions={
           <>
+            <HeaderSearch hint="Search people, classes, rooms" className="hidden sm:inline-flex" />
             <Chip tone={conflicts.length ? 'danger' : 'success'} icon={conflicts.length ? AlertTriangle : CheckCircle2}>
               {conflicts.length ? `${conflicts.length} timetable clash${conflicts.length > 1 ? 'es' : ''}` : 'timetable is clean'}
             </Chip>
@@ -368,11 +385,11 @@ export function AdminOverview() {
       {booting ? (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           {Array.from({ length: 8 }).map((_, i) => (
-            <Skeleton key={i} className="h-[112px] rounded-[18px]" />
+            <Skeleton key={i} className="h-[112px] rounded-xs" />
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <StaggerGrid className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           {/* The directory holds the student accounts that can sign in, not a
               headcount of the school — beside 56 sections, "Students" reads as a
               contradiction, so the card is named for what it counts. */}
@@ -433,7 +450,7 @@ export function AdminOverview() {
             tone="neutral"
             icon={History}
           />
-        </div>
+        </StaggerGrid>
       )}
 
       <div className="grid lg:grid-cols-[1.35fr_1fr] gap-3 items-start">
@@ -449,7 +466,7 @@ export function AdminOverview() {
                 <p className="field-label mb-0">Periods placed · by weekday</p>
                 <p className="meta">whole master timetable</p>
               </div>
-              {booting ? <Skeleton className="h-[176px] w-full rounded-[12px]" /> : (
+              {booting ? <Skeleton className="h-[176px] w-full rounded-sm" /> : (
               <AreaLine
                 xLabels={activity.bells.map((d) => d.label)}
                 height={176}
@@ -477,7 +494,7 @@ export function AdminOverview() {
                 </p>
               </div>
               {booting ? (
-                <Skeleton className="h-[104px] w-full rounded-[12px]" />
+                <Skeleton className="h-[104px] w-full rounded-sm" />
               ) : activity.changesInWindow ? (
                 <BarChart
                   height={104}
@@ -511,7 +528,7 @@ export function AdminOverview() {
             right={<Chip tone={weekly.pct === null ? 'neutral' : weekly.pct >= 90 ? 'success' : 'warning'}>{weekly.pct === null ? 'no data' : `${weekly.pct}%`}</Chip>}
           />
           <div className="px-4 pb-4 flex flex-col gap-4">
-            {booting ? <Skeleton className="h-[46px] w-full rounded-[10px]" /> : (
+            {booting ? <Skeleton className="h-[46px] w-full rounded-xs" /> : (
             <ProgressBar
               value={weekly.assigned}
               max={weekly.expected}
@@ -560,7 +577,7 @@ export function AdminOverview() {
           />
           <div className="px-4 pb-4">
             {booting ? (
-              <Skeleton className="h-40 w-full rounded-[12px]" />
+              <Skeleton className="h-40 w-full rounded-sm" />
             ) : !isWorkingDay ? (
               <EmptyState
                 icon={CalendarX2}
@@ -609,7 +626,7 @@ export function AdminOverview() {
             />
             <div className="px-4 pb-4">
               {booting ? (
-                <Skeleton className="h-[140px] w-full rounded-[12px]" />
+                <Skeleton className="h-[140px] w-full rounded-sm" />
               ) : register.hasAnyRecord ? (
                 <DonutChart
                   size={140}
@@ -680,7 +697,7 @@ export function AdminOverview() {
             />
             <div className="px-4 pb-4">
               {booting ? (
-                <Skeleton className="h-24 w-full rounded-[12px]" />
+                <Skeleton className="h-24 w-full rounded-sm" />
               ) : upcoming.length ? (
                 <ul className="flex flex-col gap-1.5 m-0 p-0 list-none">
                   {upcoming.map((e) => (
@@ -729,7 +746,7 @@ export function AdminOverview() {
           />
           <div className="px-4 pb-4 flex flex-col gap-2">
             {booting ? (
-              <Skeleton className="h-32 w-full rounded-[12px]" />
+              <Skeleton className="h-32 w-full rounded-sm" />
             ) : alerts.length ? (
               alerts.map((a) => (
                 <Alert
@@ -785,7 +802,7 @@ export function AdminOverview() {
           />
           <div className="px-4 pb-4">
             {booting ? (
-              <Skeleton className="h-40 w-full rounded-[12px]" />
+              <Skeleton className="h-40 w-full rounded-sm" />
             ) : auditRows.length ? (
               <>
                 <ul className="flex flex-col gap-1 m-0 p-0 list-none">
@@ -934,7 +951,7 @@ const TodayRow = memo(function TodayRow({ slot, livePeriod, outIds }) {
   return (
     <li
       className={cx(
-        'flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] min-w-0',
+        'flex items-center gap-2.5 px-2.5 py-2 rounded-xs min-w-0',
         isNow ? 'well' : 'hover:bg-[color:var(--hovered)] transition-colors',
       )}
     >
@@ -1010,10 +1027,28 @@ const VIEWS = [
 export function AdminTimetable() {
   const { slots, teachers, sections, settings, conflicts, reload, loading, classSections, rooms, pushToast, holidays } = useTabProps()
   const { now, todayName, todayKey } = useApp()
-  const [mode, setMode] = useState('class')
-  const [value, setValue] = useState(classSections[0] || '')
+  const [params] = useSearchParams()
+  /* A figure on another page can name the teacher it came from, so the reader
+     lands on that teacher's own week rather than on the first class in the list
+     and has to find them again. The board still validates the answer below: an
+     unknown mode falls back to the class reading, an unknown name to the first
+     entry of whichever list is in play. */
+  const asked = params.get('mode')
+  const askedValue = params.get('value')
+  const [mode, setMode] = useState(VIEWS.some((v) => v.id === asked) ? asked : 'class')
+  const [value, setValue] = useState(
+    asked === 'teacher'
+      ? (teachers.find((t) => String(t.id) === String(askedValue))?.id ?? classSections[0] ?? '')
+      : (askedValue || classSections[0] || ''),
+  )
   const [target, setTarget] = useState(null)
   const [chooser, setChooser] = useState(null)
+  /* A period the reader has asked to move, and nothing written yet. A drag is the
+     quickest way to move a lesson and the easiest way to move it by accident, so
+     it always ends here first: one line saying what will move and where, and the
+     reason it cannot if it cannot. */
+  const [move, setMove] = useState(null)
+  const [moveBusy, setMoveBusy] = useState(false)
 
   const livePeriod = currentPeriodIndex(now)
 
@@ -1077,10 +1112,68 @@ export function AdminTimetable() {
     setChooser({ day, period }) // teacher / room views must still learn which class this is
   }
 
+  /**
+   * Whether the whole school can take this period in that cell.
+   *
+   * The same engine the editor runs before it will save, so a move cannot land
+   * something a click-through edit would have refused: the teacher's other
+   * classes, the room's other bookings, and a day that would leave one teacher
+   * with more than seven periods. It runs while the card is in the air, which is
+   * why it only ever sees one candidate — the board asks again when the cell
+   * under the pointer changes, and not on every pointer event.
+   */
+  const canDrop = useCallback(
+    ({ slot, to }) => {
+      const verdict = checkSlot(slots.filter((s) => String(s.id) !== String(slot.id)), { ...slot, day: to.day, period: to.period }, teachers, {
+        maxPeriodsPerDay: 7,
+      })
+      if (verdict.ok) return { ok: true }
+      return { ok: false, reason: verdict.conflicts[0]?.message || 'That cell is not free.' }
+    },
+    [slots, teachers],
+  )
+
+  const blocked = useCallback(
+    ({ slot, to, reason }) =>
+      pushToast({
+        tone: 'danger',
+        title: to ? `${slot.subject} stays where it is` : 'There is no cell that way',
+        message: reason || 'That cell cannot take this period.',
+      }),
+    [pushToast],
+  )
+
+  const doMove = async () => {
+    if (!move) return
+    setMoveBusy(true)
+    try {
+      const row = await db.moveSlot(move.slot, move.to)
+      await reload()
+      pushToast({
+        tone: 'success',
+        title: 'Period moved',
+        message: `${row.subject} · ${move.from.day} P${normPeriod(move.from.period)} → ${row.day} P${normPeriod(row.period)} for ${row.class_section}`,
+      })
+      setMove(null)
+    } catch (err) {
+      /* The browser checked this before offering it, and Postgres checks it again:
+         two offices can be editing the same board. The write is refused, the card
+         is still where it was, and the reason is the database's own. */
+      pushToast({
+        tone: 'danger',
+        title: 'The move was refused',
+        message: err?.conflicts?.map((c) => c.message).join(' ') || err?.message || 'Nothing was changed.',
+      })
+      setMove(null)
+    } finally {
+      setMoveBusy(false)
+    }
+  }
+
   const filledPct = capacity ? Math.round((filtered.length / capacity) * 100) : 0
 
   return (
-    <div className="flex flex-col gap-3 min-w-0">
+    <div className="flex flex-col gap-4 min-w-0">
       <PageHeader
         eyebrow="Academic operations"
         title="Master timetable"
@@ -1136,7 +1229,13 @@ export function AdminTimetable() {
           </div>
 
           {mode === 'class' && activeValue ? (
-            <LiveRail slots={filtered} now={now} periods={boardPeriods} plan={railPlan} holidays={holidays} compact />
+            <DayRows
+              slots={filtered}
+              plan={railPlan}
+              title={`Today in ${activeValue}`}
+              emptyTitle={`Nothing published for ${activeValue} today`}
+              emptyHint={railPlan?.holiday?.title ? `${railPlan.dayName} ${formatKey(railPlan.dateKey)} is a school holiday — ${railPlan.holiday.title}.` : 'Pick another class, or assign a period on the board below.'}
+            />
           ) : null}
 
           <div className="min-w-0">
@@ -1149,6 +1248,13 @@ export function AdminTimetable() {
               editable
               showClass={mode !== 'class'}
               periods={boardPeriods}
+              /* A move is only offered in the class reading. In the teacher and
+                 room readings the board is one person's or one room's week drawn
+                 across every class, so a cell there is not a cell this period
+                 could occupy — dropping it would mean guessing a class. */
+              onMoveRequest={mode === 'class' && activeValue ? ({ slot, from, to }) => setMove({ slot, from, to }) : undefined}
+              onMoveBlocked={mode === 'class' ? blocked : undefined}
+              canDrop={canDrop}
             />
           </div>
 
@@ -1183,6 +1289,33 @@ export function AdminTimetable() {
           pushToast({ tone: 'success', title: target?.slot ? 'Period updated' : 'Period assigned', message: `${row.subject} · ${row.day} P${row.period} → ${row.class_section}` })
         }
         onDeleted={() => pushToast({ tone: 'warning', title: 'Period cleared', message: 'The cell is open again.' })}
+      />
+
+      <ConfirmDialog
+        open={Boolean(move)}
+        onClose={moveBusy ? undefined : () => setMove(null)}
+        onConfirm={doMove}
+        busy={moveBusy}
+        tone="brand"
+        confirmLabel="Move it"
+        title="Move this period?"
+        body={
+          move ? (
+            <span>
+              <strong className="t1">{move.slot.subject}</strong> with {move.slot.teacher_name || 'no teacher assigned'}
+              {move.slot.room ? ` in ${move.slot.room}` : ''} moves from{' '}
+              <strong className="t1">
+                {move.from.day} P{normPeriod(move.from.period)}
+              </strong>{' '}
+              to{' '}
+              <strong className="t1">
+                {move.to.day} P{normPeriod(move.to.period)}
+              </strong>{' '}
+              for {move.slot.class_section}. The teacher, the room and every other class are checked again before it is
+              written, and the board will refuse it if any of them is already taken.
+            </span>
+          ) : null
+        }
       />
 
       <Modal
@@ -1221,28 +1354,42 @@ export function AdminTimetable() {
 export function AdminSubstitutes() {
   const p = useTabProps()
   return (
-    <>
+    <div className="flex flex-col gap-4 min-w-0">
       <PageHeader
         eyebrow="Academic operations"
         title="Substitute manager"
         sub="Mark a teacher absent and their periods appear here with only the staff who are genuinely free at that bell — subject matches listed first."
       />
       <SubstituteTab {...p} />
-    </>
+    </div>
   )
 }
 
 export function AdminWorkload() {
   const p = useTabProps()
   return (
-    <>
+    <div className="flex flex-col gap-4 min-w-0">
       <PageHeader
         eyebrow="Academic operations"
         title="Workload analytics"
         sub="Period load per teacher, how much of the week each room holds, and where the balance has drifted."
       />
-      <AnalyticsTab {...p} />
-    </>
+      <Suspense
+        fallback={
+          <div className="flex flex-col gap-4" aria-busy="true">
+            <Skeleton className="h-[76px] rounded-xs" />
+            <div className="grid lg:grid-cols-[1.15fr_1fr] gap-3 items-start">
+              <Skeleton className="h-[280px] rounded-sm" />
+              <Skeleton className="h-[280px] rounded-sm" />
+              <Skeleton className="h-[220px] rounded-sm" />
+              <Skeleton className="h-[220px] rounded-sm" />
+            </div>
+          </div>
+        }
+      >
+        <AnalyticsTab {...p} />
+      </Suspense>
+    </div>
   )
 }
 
@@ -1265,7 +1412,7 @@ export function AdminReports() {
   }
 
   return (
-    <div className="flex flex-col gap-3 min-w-0">
+    <div className="flex flex-col gap-4 min-w-0">
       <PageHeader
         eyebrow="Academic operations"
         title="Reports & printing"
@@ -1288,7 +1435,7 @@ export function AdminReports() {
                 className={cx('seg-item', target === s.name && 'is-active')}
               >
                 {s.name}
-                <span className="num tabular-nums opacity-70">{count}</span>
+                <span className="num tabular-nums">{count}</span>
               </button>
             )
           })}
@@ -1296,7 +1443,7 @@ export function AdminReports() {
       </Card>
 
       {job ? (
-        <div className="overflow-x-auto scroll rounded-[18px] border border-[color:var(--color-line-soft)] bg-[color:var(--glass-2)]">
+        <div className="overflow-x-auto scroll rounded-xs border border-[color:var(--color-line-soft)] bg-[color:var(--glass-1)]">
           <NoticeBoardSheet {...job} />
         </div>
       ) : (
@@ -1339,7 +1486,7 @@ export function AdminSettings() {
   const workingDays = form.working_days || DAYS
 
   return (
-    <div className="flex flex-col gap-3 min-w-0">
+    <div className="flex flex-col gap-4 min-w-0">
       <PageHeader
         eyebrow="Configuration"
         title="School settings"
@@ -1425,11 +1572,3 @@ export function AdminSettings() {
 
 /* --------------------------------------------------------------------- bits -- */
 
-/* The greeting follows the school's clock: a principal in another zone opening
-   the dashboard at their own midnight should not be told it is morning. */
-const greeting = (now = new Date()) => {
-  const h = (now instanceof Date ? now : new Date()).getHours()
-  if (h < 12) return 'morning'
-  if (h < 17) return 'afternoon'
-  return 'evening'
-}

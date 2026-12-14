@@ -18,7 +18,10 @@ import {
   Users,
 } from 'lucide-react'
 import AppShell from '../components/shell/AppShell'
-import { LiveRail, TimetableBoard } from '../components/timetable/Board'
+import { DayRows, TimetableBoard } from '../components/timetable/Board'
+import HeaderSearch from '../components/shell/HeaderSearch'
+import PageTransition from '../components/shell/PageTransition'
+import { StaggerGrid } from '../components/ui/motion'
 import { db } from '../lib/supabase'
 import { useApp } from '../context/AppContext'
 import { useSchool } from '../hooks/useSchool'
@@ -39,6 +42,7 @@ import { teacherCovers, teacherWeek } from '../lib/teacherStats'
 import { formatCount, formatDateTimeInZone, formatKey, formatTimeInZone, relativeLabel, zoneLabel } from '../lib/schoolTime'
 import { roomShort, subjectShort, subjectTone } from '../lib/subjects'
 import { firstName } from '../lib/names'
+import { greetingWord } from '../lib/greeting'
 import {
   Alert,
   Avatar,
@@ -92,7 +96,9 @@ export function TeacherLayout() {
   return (
     <TeacherCtx.Provider value={{ ...school, mine, classes, rows, plan, week, covers }}>
       <AppShell role="teacher">
-        <Outlet />
+        <PageTransition>
+          <Outlet />
+        </PageTransition>
       </AppShell>
     </TeacherCtx.Provider>
   )
@@ -178,24 +184,28 @@ export function TeacherOverview() {
       ) : null}
 
       <PageHeader
-        eyebrow={`${profile?.subject || 'Faculty'} · ${plan.dayName} ${formatKey(plan.dateKey)}${plan.holiday ? ` · ${plan.holiday.title}` : ''}`}
-        title={`Good day, ${firstName(profile?.full_name) || 'teacher'}`}
-        sub="Your own periods, plus anything the office has asked you to cover. Nothing here belongs to another teacher."
-        breadcrumbs={[{ label: 'Teacher' }, { label: 'Overview' }]}
+        eyebrow={`${profile?.subject || 'Faculty'}${plan.holiday ? ` · ${plan.holiday.title}` : ''}`}
+        title={`Good ${greetingWord(now)}, ${firstName(profile?.full_name) || 'teacher'}`}
+        sub={`${plan.dayName} ${formatKey(plan.dateKey)} · ${week.today.scheduled} class${week.today.scheduled === 1 ? '' : 'es'} scheduled today · ${
+          todayCovers.length ? `${todayCovers.length} cover${todayCovers.length === 1 ? '' : 's'} assigned` : 'no cover today'
+        }`}
         actions={
-          <Chip
-            tone={chip.tone}
-            icon={chip.icon}
-            dot
-            title={`${plan.dayName} ${formatKey(plan.dateKey)} · ${plan.clock} ${zoneLabel(tz)}${simulating ? ' · simulated demo clock' : ''}. ${summary.detail}`}
-          >
-            {chip.text}
-            {simulating ? ' · simulated' : ''}
-          </Chip>
+          <>
+            <HeaderSearch hint="Search classes, periods, homework" className="hidden sm:inline-flex" />
+            <Chip
+              tone={chip.tone}
+              icon={chip.icon}
+              dot
+              title={`${plan.dayName} ${formatKey(plan.dateKey)} · ${plan.clock} ${zoneLabel(tz)}${simulating ? ' · simulated demo clock' : ''}. ${summary.detail}`}
+            >
+              {chip.text}
+              {simulating ? ' · simulated' : ''}
+            </Chip>
+          </>
         }
       />
 
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+      <StaggerGrid className="grid grid-cols-2 xl:grid-cols-4 gap-3">
         <Stat
           label="Periods this week"
           value={formatCount(week.total)}
@@ -252,10 +262,11 @@ export function TeacherOverview() {
           icon={Users}
           tone="sage"
         />
-      </div>
+      </StaggerGrid>
 
       <div>
         <SectionTitle
+          className="mb-3"
           eyebrow={`${simulating ? 'Simulated clock' : 'Live clock'} · ${plan.clock} ${zoneLabel(tz)}`}
           title="Right now"
           sub={
@@ -265,7 +276,57 @@ export function TeacherOverview() {
           }
           right={<Chip tone={plan.runs ? (plan.current ? 'success' : 'neutral') : 'warning'}>{plan.stateLabel}</Chip>}
         />
-        <LiveRail slots={mine} now={now} plan={plan} />
+        {loading ? (
+          <Card>
+            <CardHead
+              title={`Today · ${plan.dayName} ${formatKey(plan.dateKey)}`}
+              sub="Reading the board…"
+              icon={CalendarClock}
+              right={<Chip tone={plan.runs ? 'neutral' : 'warning'}>{plan.stateLabel}</Chip>}
+            />
+            <div className="px-4 pb-4">
+              <SkeletonRows rows={4} />
+            </div>
+          </Card>
+        ) : (
+          <DayRows
+            slots={week.today.rows}
+            plan={plan}
+            showClass
+            showTeacher={false}
+            title={`Today · ${plan.dayName} ${formatKey(plan.dateKey)}`}
+            sub={
+              !plan.runs
+                ? plan.holiday
+                  ? `${plan.holiday.title} — no period runs`
+                  : `${plan.dayName} is not one of the school's working days`
+                : `${week.today.scheduled} period${week.today.scheduled === 1 ? '' : 's'} · ${week.today.own} yours${
+                    week.today.cover ? ` · ${week.today.cover} cover` : ''
+                  } · ${week.today.firstStart || '—'}–${week.today.lastEnd || '—'}`
+            }
+            right={
+              plan.runs && week.today.rows.length ? (
+                <Chip tone="neutral">
+                  {week.today.completed} completed · {week.today.live} running · {week.today.upcoming} to come
+                </Chip>
+              ) : (
+                <Chip tone={plan.runs ? 'neutral' : 'warning'}>{plan.stateLabel}</Chip>
+              )
+            }
+            action="Open my week"
+            actionTo="/teacher/timetable"
+            emptyTitle={plan.runs ? 'No periods today' : undefined}
+            emptyHint={
+              plan.runs
+                ? nextTeachingDay
+                  ? `Your next class is on ${nextTeachingDay.day} — ${nextTeachingDay.total} period${
+                      nextTeachingDay.total === 1 ? '' : 's'
+                    }. Open My Timetable for the whole week.`
+                  : 'Nothing is assigned to you on this day of the week — open My Timetable for the whole week.'
+                : undefined
+            }
+          />
+        )}
       </div>
 
       <Card>
@@ -320,98 +381,6 @@ export function TeacherOverview() {
         </div>
       </Card>
 
-      <Card>
-        <CardHead
-          title={`Today · ${plan.dayName} ${formatKey(plan.dateKey)}`}
-          sub={
-            loading
-              ? 'Reading the board…'
-              : !plan.runs
-                ? plan.holiday
-                  ? `${plan.holiday.title} — no period runs`
-                  : `${plan.dayName} is not one of the school's working days`
-                : `${week.today.scheduled} period${week.today.scheduled === 1 ? '' : 's'} · ${week.today.own} yours${week.today.cover ? ` · ${week.today.cover} cover` : ''} · ${week.today.firstStart || '—'}–${week.today.lastEnd || '—'}`
-          }
-          icon={CalendarClock}
-          right={
-            plan.runs && week.today.rows.length ? (
-              <Chip tone="neutral">
-                {week.today.completed} taught · {week.today.live} now · {week.today.upcoming} to come
-              </Chip>
-            ) : (
-              <Chip tone={plan.runs ? 'neutral' : 'warning'}>{plan.stateLabel}</Chip>
-            )
-          }
-        />
-        <div className="px-4 pb-4">
-          {loading ? (
-            <SkeletonRows rows={4} />
-          ) : !plan.runs ? (
-            <EmptyState
-              icon={plan.holiday ? CalendarX2 : Coffee}
-              tone={plan.holiday ? 'danger' : 'neutral'}
-              title={plan.holiday ? `${plan.holiday.title} · school holiday` : `${plan.dayName} is not a school day`}
-              hint={summary.detail}
-              action={
-                <Button variant="ghost" onClick={() => navigate('/teacher/timetable')}>
-                  Open my week
-                </Button>
-              }
-            />
-          ) : week.today.rows.length === 0 ? (
-            <EmptyState
-              icon={CalendarClock}
-              title="No periods today"
-              hint={
-                nextTeachingDay
-                  ? `Your next class is on ${nextTeachingDay.day} — ${nextTeachingDay.total} period${nextTeachingDay.total === 1 ? '' : 's'}. Open My Timetable for the whole week.`
-                  : 'Nothing is assigned to you on this day of the week — open My Timetable for the whole week.'
-              }
-              action={
-                <Button variant="ghost" onClick={() => navigate('/teacher/timetable')}>
-                  Open my week
-                </Button>
-              }
-            />
-          ) : (
-            <>
-              <ul className="grid sm:grid-cols-2 gap-2 list-none m-0 p-0">
-                {week.today.rows.map((s) => {
-                  const state = SLOT_STATE_META[s.state]
-                  const live = s.state === SLOT_STATE.LIVE
-                  return (
-                    <li key={s.id} data-tone={live ? 'success' : subjectTone(s.subject)}>
-                      <div
-                        className={`card-flat px-3 py-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 min-w-0 ${live ? '!border-[color:var(--tone-line)] bg-[color:var(--tone-soft)]' : ''} ${s.state === SLOT_STATE.COMPLETED ? 'opacity-75' : ''}`}
-                        title={`${s.window.label} · ${s.window.time} · ${durationLabel(s.window.durationMinutes)} · ${state.label}${s.isCover ? ' · you are covering this period' : ''}${s.homework_note ? ' · note published' : ' · no note yet'}`}
-                      >
-                        <span className="shrink-0 w-[86px]">
-                          <span className="num text-2xs t2 block leading-tight">{s.window.time}</span>
-                          <span className="meta block leading-tight">{durationLabel(s.window.durationMinutes)}</span>
-                        </span>
-                        <Chip tone={subjectTone(s.subject)}>{subjectShort(s.subject)}</Chip>
-                        <span className="text-sm font-semibold t1 truncate flex-1" title={s.class_section}>
-                          {s.class_section}
-                        </span>
-                        {s.isCover ? (
-                          <ArrowRightLeft size={13} className="text-[color:var(--color-accent-ink)] shrink-0" aria-label="you are covering this period" />
-                        ) : null}
-                        <span className="meta shrink-0 hidden sm:inline">{roomShort(s.room) || '—'}</span>
-                        <Chip tone={state.tone}>{live ? `${state.label} · ${durationLabel(plan.minutesLeft)} left` : state.label}</Chip>
-                      </div>
-                    </li>
-                  )
-                })}
-              </ul>
-              <p className="meta mt-3">
-                Listed in the order the bells run, each timed on its own class's schedule
-                {week.today.rows.some((r) => r.isCover) ? ' — the arrows are periods you cover for a colleague' : ''}. Taught
-                means the bell has ended; the school records no per-period attendance for staff.
-              </p>
-            </>
-          )}
-        </div>
-      </Card>
     </div>
   )
 }
@@ -640,7 +609,7 @@ export function TeacherHomework() {
                             type="button"
                             onClick={() => edit(s)}
                             title={`${s.day} ${w.label} · ${w.time}${covered ? ' · you are covering for ' + s.teacher_name : ''}${s.homework_note ? ' · note published' : ' · no note'}`}
-                            className="w-full text-left px-3 py-2.5 rounded-[12px] hover:bg-[color:var(--hovered)] transition-colors border-0 bg-transparent cursor-pointer"
+                            className="w-full text-left px-3 py-2.5 rounded-sm hover:bg-[color:var(--hovered)] transition-colors border-0 bg-transparent cursor-pointer"
                           >
                             <span className="flex items-center gap-2.5 text-sm min-w-0">
                               <span className="num text-2xs t3 shrink-0 w-[86px]">
@@ -846,6 +815,7 @@ export function TeacherSubstitutions() {
             g.items.length ? (
               <div key={g.key}>
                 <SectionTitle
+                  className="mb-3"
                   eyebrow={`${g.items.length} record${g.items.length === 1 ? '' : 's'}`}
                   title={g.title}
                   right={<Chip tone="neutral" icon={g.icon}>{g.items.length}</Chip>}

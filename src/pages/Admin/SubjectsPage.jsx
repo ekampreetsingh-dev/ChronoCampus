@@ -125,7 +125,7 @@ export function SubjectsPage() {
   ]
 
   return (
-    <>
+    <div className="flex flex-col gap-4 min-w-0">
       <PageHeader
         eyebrow="Academics · catalogue"
         title="Subject catalogue"
@@ -141,7 +141,7 @@ export function SubjectsPage() {
         }
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 mb-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
         <Stat label="Subjects demanded" value={catalog ? catalog.length : '—'} sub={`of ${allSubjects.length} recognised`} tone="brand" />
         <Stat label="Weekly periods" value={catalog ? totalWeekly : '—'} sub="across every class curriculum" tone="info" />
         <Stat
@@ -214,7 +214,7 @@ export function SubjectsPage() {
         scheduledFor={(className) => (detail ? slots.filter((s) => s.class_section === className && s.subject === detail.subject).length : 0)}
         teacherOf={(id) => nameOf(id)}
       />
-    </>
+    </div>
   )
 }
 

@@ -2061,6 +2061,77 @@ export const db = {
     return data.slot
   },
 
+  /**
+   * Move one period to another cell of the same class's board.
+   *
+   * This is not `saveSlot` with new coordinates. `saveSlot` finds its row by
+   * day, period and class, so saving a moved period at its destination would
+   * write a second row and leave the original where it was — the class would end
+   * up with the same lesson twice and the board would say so. A move keeps the
+   * row's identity and changes only where it sits, in one write, after the same
+   * conflict engine has cleared the destination.
+   *
+   * `checkSlot` compares against *other* classes, so a destination this class
+   * already fills is rejected here rather than by the engine: two periods of one
+   * class in one cell is not a clash between teachers, it is a lost lesson.
+   */
+  async moveSlot(slot, to) {
+    const day = String(to.day)
+    const period = Number(to.period)
+    if (isDemo()) {
+      const { checkSlot } = await import('./conflicts')
+      const s = await pitchStore.ready()
+      const taken = s.timetable_slots.find(
+        (x) =>
+          String(x.class_section) === String(slot.class_section) &&
+          x.day === day &&
+          Number(x.period) === period &&
+          String(x.id) !== String(slot.id),
+      )
+      if (taken) {
+        const err = new Error(`${day} P${period} already holds ${taken.subject} for ${slot.class_section}.`)
+        err.conflicts = [{ kind: 'cell', message: err.message, slot: taken }]
+        throw err
+      }
+      const verdict = checkSlot(
+        s.timetable_slots.filter((x) => String(x.id) !== String(slot.id)),
+        { ...slot, day, period },
+        s.teachers,
+        { maxPeriodsPerDay: 7 },
+      )
+      if (!verdict.ok) {
+        const err = new Error(verdict.conflicts.map((c) => c.message).join(' '))
+        err.conflicts = verdict.conflicts
+        throw err
+      }
+      await write((st) => {
+        const i = st.timetable_slots.findIndex((x) => String(x.id) === String(slot.id))
+        if (i < 0) throw new Error('That period is no longer on the board.')
+        const from = `${st.timetable_slots[i].day} P${st.timetable_slots[i].period}`
+        st.timetable_slots[i] = { ...st.timetable_slots[i], day, period }
+        st.audit_logs.unshift({
+          id: uid('aud'),
+          actor_id: 'adm-01',
+          actor_role: 'admin',
+          action: 'timetable.move',
+          target: `${slot.class_section} ${from} to ${day} P${period}`,
+          metadata: { slot_id: slot.id, subject: slot.subject, teacher: slot.teacher_name, room: slot.room, from, to: `${day} P${period}` },
+          at: new Date().toISOString(),
+        })
+        return st
+      })
+      return { ...slot, day, period }
+    }
+    const { data, error } = await supabase
+      .from('timetable_slots')
+      .update({ day, period })
+      .eq('id', slot.id)
+      .select()
+      .single()
+    if (error) throw error
+    return data
+  },
+
   async deleteSlot(id) {
     if (isDemo()) {
       await write((s) => ({ ...s, timetable_slots: s.timetable_slots.filter((x) => String(x.id) !== String(id)) }))

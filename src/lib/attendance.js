@@ -34,7 +34,7 @@ export const STATE_META = {
   [ATTENDANCE.PRESENT]: { label: 'Present', tone: 'success', hint: 'An attendance record marks this teacher present.' },
   [ATTENDANCE.LATE]: { label: 'Late', tone: 'warning', hint: 'An attendance record marks this teacher late.' },
   [ATTENDANCE.ABSENT]: { label: 'Absent', tone: 'danger', hint: 'Recorded absent for the day.' },
-  [ATTENDANCE.ON_LEAVE]: { label: 'On leave', tone: 'clay', hint: 'Recorded absent, and the recorded reason is leave.' },
+  [ATTENDANCE.ON_LEAVE]: { label: 'On leave', tone: 'violet', hint: 'Recorded absent, and the recorded reason is leave.' },
   [ATTENDANCE.NOT_MARKED]: { label: 'Not marked', tone: 'neutral', hint: 'No attendance record exists for this teacher today. Not the same as present.' },
 }
 

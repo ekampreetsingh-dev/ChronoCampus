@@ -13,9 +13,12 @@ export function Mark({ size = 34, className }) {
     >
       <defs>
         <linearGradient id="cc-mark" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#668FD6" />
-          <stop offset="55%" stopColor="#7E86DE" />
-          <stop offset="100%" stopColor="#9B91E5" />
+          {/* The mark is the brand's neon: it has to hold up as a 16px favicon and
+              as a 34px tile on a near-black rail, so it runs from a pale orange
+              through the action colour rather than down into a brown. */}
+          <stop offset="0%" stopColor="#ffb066" />
+          <stop offset="52%" stopColor="#ff6a1a" />
+          <stop offset="100%" stopColor="#e24a06" />
         </linearGradient>
       </defs>
       <rect width="40" height="40" rx="12" fill="url(#cc-mark)" />

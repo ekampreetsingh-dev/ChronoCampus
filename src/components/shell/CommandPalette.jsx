@@ -351,7 +351,7 @@ export default function CommandPalette({ onClose }) {
             aria-expanded="true"
             className="flex-1 min-w-0 bg-transparent border-0 outline-none text-md font-medium t1 placeholder:t3"
           />
-          <kbd className="meta hidden sm:inline-flex px-2 py-1 rounded-lg border border-[color:var(--color-line)] bg-[color:var(--well)]">
+          <kbd className="meta hidden sm:inline-flex px-2 py-1 rounded-xs border border-[color:var(--color-line)] bg-[color:var(--well)]">
             Esc
           </kbd>
         </div>
@@ -385,8 +385,13 @@ export default function CommandPalette({ onClose }) {
                           data-idx={i}
                           onMouseEnter={() => setActive(i)}
                           onClick={() => go(it)}
-                          className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-left transition-colors ${
-                            on ? 'bg-[color:var(--selected)] shadow-[0_6px_16px_-12px_rgba(20,40,68,.5)]' : 'hover:bg-[color:var(--hovered)]'
+                          /* A pressed row is a pill and a chosen row is a tint —
+                             the same two ideas the rail and the table use. The
+                             navy shadow this row used to carry was the light
+                             theme's, and on a dark canvas a shadow under a flat
+                             row inside a popover lifts nothing anyway. */
+                          className={`w-full flex items-center gap-3 px-3 py-2 rounded-pill text-left transition-colors ${
+                            on ? 'bg-[color:var(--selected)]' : 'hover:bg-[color:var(--hovered)]'
                           }`}
                         >
                           {it.kind === 'teacher' || it.kind === 'student' ? (
@@ -419,10 +424,10 @@ export default function CommandPalette({ onClose }) {
 
         <footer className="shrink-0 flex items-center gap-4 px-4 h-11 border-t border-[color:var(--color-line-soft)] meta">
           <span className="inline-flex items-center gap-1.5">
-            <kbd className="px-1.5 py-0.5 rounded-md border border-[color:var(--color-line)] bg-[color:var(--well)]">↑↓</kbd> move
+            <kbd className="px-1.5 py-0.5 rounded-xs border border-[color:var(--color-line)] bg-[color:var(--well)]">↑↓</kbd> move
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <kbd className="px-1.5 py-0.5 rounded-md border border-[color:var(--color-line)] bg-[color:var(--well)]">↵</kbd> open
+            <kbd className="px-1.5 py-0.5 rounded-xs border border-[color:var(--color-line)] bg-[color:var(--well)]">↵</kbd> open
           </span>
           <span className="ml-auto">{flat.length} result{flat.length === 1 ? '' : 's'}</span>
         </footer>

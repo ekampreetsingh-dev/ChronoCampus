@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  Bell,
   BookOpen,
   CalendarClock,
   CalendarDays,
@@ -31,6 +32,7 @@ export const NAV = {
       group: 'Academic operations',
       items: [
         { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true },
+        { to: '/admin/notifications', label: 'Notifications', icon: Bell },
         { to: '/admin/timetable', label: 'Master Timetable', icon: LayoutGrid },
         { to: '/admin/substitutes', label: 'Substitute Desk', icon: ClipboardList },
         { to: '/admin/workload', label: 'Workload Analytics', icon: BarChart3 },
@@ -74,6 +76,7 @@ export const NAV = {
       group: 'My week',
       items: [
         { to: '/teacher', label: 'Overview', icon: LayoutDashboard, end: true },
+        { to: '/teacher/notifications', label: 'Notifications', icon: Bell },
         { to: '/teacher/timetable', label: 'My Timetable', icon: Table2 },
         { to: '/teacher/homework', label: 'Homework & Notes', icon: NotebookPen },
         { to: '/teacher/substitutions', label: 'Substitutions', icon: CalendarClock },
@@ -94,6 +97,7 @@ export const NAV = {
       group: 'My studies',
       items: [
         { to: '/student', label: 'Overview', icon: LayoutDashboard, end: true },
+        { to: '/student/notifications', label: 'Notifications', icon: Bell },
         { to: '/student/timetable', label: 'My Timetable', icon: Table2 },
         { to: '/student/homework', label: 'Homework', icon: NotebookPen },
         { to: '/student/academic', label: 'Academic Record', icon: ShieldCheck },

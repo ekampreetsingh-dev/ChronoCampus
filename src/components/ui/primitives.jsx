@@ -13,7 +13,32 @@ import {
   Search,
   X,
 } from 'lucide-react'
+import { AnimatePresence, motion } from 'framer-motion'
 import { subjectShort, subjectTone, roomShort, roomTone } from '../../lib/subjects'
+import { DRAWER_RIGHT, MODAL, POP, PRESS, SCRIM, SPRING_SNAPPY, STAGGER_ITEM, TOAST } from '../../lib/motion'
+
+/* Card and Stat are the app's two widgets, and a dashboard is a grid of them, so
+   both can take part in a stagger. Only the tags this app actually passes to `as`
+   get a motion version, and the mapping is built once at module level: creating a
+   `motion(Tag)` inside a render would hand React a different component type every
+   time and remount the widget — and with it every chart inside it — on each pass. */
+const MOTION_TAG = { div: motion.div, section: motion.section, article: motion.article }
+const MotionNavLink = motion(NavLink)
+
+/* ------------------------------------------------------------------- motion */
+
+/**
+ * Every control in the app answers a pointer the same way: it lifts one pixel on
+ * hover and settles on press. Those two values are the entire vocabulary of the
+ * app's micro-interactions, and they are transform-only, so answering a pointer
+ * never costs a layout. `whileHover` and `whileTap` are Framer's own gesture
+ * state — no `mouseenter` listener, no class toggling, no re-render.
+ */
+const GESTURE = { whileHover: { y: -1 }, whileTap: PRESS }
+const GESTURE_ICON = { whileHover: { scale: 1.05 }, whileTap: PRESS }
+/** A disabled control must not answer a pointer at all: it would promise an
+    action it cannot take. */
+const gesture = (on, values) => (on ? values : {})
 
 /* ------------------------------------------------------------------ helpers */
 
@@ -22,13 +47,30 @@ export const cx = (...parts) => parts.filter(Boolean).join(' ')
 const FOCUSABLE =
   'a[href],button:not([disabled]),textarea:not([disabled]),input:not([disabled]:not([type=hidden])),select:not([disabled]),[tabindex]:not([tabindex="-1"])'
 
+/**
+ * Overlays stack: the period editor opens a confirmation on top of itself, and a
+ * drawer can open a dialog. Every one of them binds Escape and a focus trap to
+ * the document, so without an order somebody has to keep, one press of Escape
+ * closes the whole pile and the reader loses the work underneath it — and Tab
+ * from the top overlay walks into the one buried below it.
+ *
+ * `stopPropagation` cannot solve this: both listeners sit on the same node, and
+ * stopping propagation only stops *other* nodes from hearing the event. The stack
+ * does — the open overlay that was mounted last is the one that answers a key,
+ * and the ones underneath stay exactly as they were.
+ */
+const OVERLAY_STACK = []
+
 /** Escape, focus trap, focus restore and scroll lock — every overlay shares this. */
 function useOverlay({ open, onClose, containerRef }) {
   const restore = useRef(null)
+  const token = useRef(null)
+  if (!token.current) token.current = {}
 
   useEffect(() => {
     if (!open) return undefined
     restore.current = document.activeElement
+    OVERLAY_STACK.push(token.current)
     const node = containerRef.current
     const first = node?.querySelector(FOCUSABLE)
     ;(first || node)?.focus?.()
@@ -37,6 +79,8 @@ function useOverlay({ open, onClose, containerRef }) {
     document.body.style.overflow = 'hidden'
 
     const onKey = (e) => {
+      /* Keys belong to the overlay on top, and to nothing under it. */
+      if (OVERLAY_STACK[OVERLAY_STACK.length - 1] !== token.current) return
       if (e.key === 'Escape') {
         e.stopPropagation()
         onClose?.()
@@ -58,6 +102,8 @@ function useOverlay({ open, onClose, containerRef }) {
     document.addEventListener('keydown', onKey, true)
     return () => {
       document.removeEventListener('keydown', onKey, true)
+      const at = OVERLAY_STACK.lastIndexOf(token.current)
+      if (at >= 0) OVERLAY_STACK.splice(at, 1)
       document.body.style.overflow = prevOverflow
       if (restore.current && document.contains(restore.current)) restore.current.focus?.()
     }
@@ -88,26 +134,30 @@ export function useClickAway(onAway, active = true) {
 
 export function Panel({ as: Tag = 'section', tone, className, children, style, ...rest }) {
   return (
-    <Tag className={cx('glass rounded-[22px]', className)} data-tone={tone} style={style} {...rest}>
+    <Tag className={cx('panel', className)} data-tone={tone} style={style} {...rest}>
       {children}
     </Tag>
   )
 }
 
 export function Card({ as: Tag = 'div', tone, hover, className, children, style, ...rest }) {
+  const Motion = MOTION_TAG[Tag] || Tag
   return (
-    <Tag
+    <Motion
       className={cx('card', hover && 'card-raise', className)}
       data-tone={tone}
       style={style}
+      /* The variants are only played when an ancestor is animating them, so a
+         card outside a stagger is a perfectly still card. */
+      variants={MOTION_TAG[Tag] ? STAGGER_ITEM : undefined}
       {...rest}
     >
       {children}
-    </Tag>
+    </Motion>
   )
 }
 
-export function CardHead({ title, sub, right, icon: Icon, className }) {
+export function CardHead({ title, sub, right, action, actionTo, icon: Icon, className }) {
   return (
     <div className={cx('flex flex-wrap items-start gap-x-4 gap-y-2.5 px-4 pt-4 pb-2.5', className)}>
       {/* The title keeps a real floor width, so a wide control on the right drops
@@ -116,13 +166,20 @@ export function CardHead({ title, sub, right, icon: Icon, className }) {
         <div className="flex items-center gap-2 min-w-0">
           {Icon ? <Icon size={16} className="t3 shrink-0" aria-hidden /> : null}
           {/* The heading truncates on a narrow card; the full text stays readable. */}
-          <h3 className="display text-md font-bold truncate" title={typeof title === 'string' ? title : undefined}>
+          <h3 className="display text-sm font-bold t1 truncate" title={typeof title === 'string' ? title : undefined}>
             {title}
           </h3>
         </div>
-        {sub ? <p className="lede mt-1">{sub}</p> : null}
+        {sub ? <p className="text-xs t3 mt-1">{sub}</p> : null}
       </div>
-      {right ? <div className="flex items-center gap-2 flex-wrap max-w-full shrink-0">{right}</div> : null}
+      <div className="flex items-center gap-2 flex-wrap max-w-full shrink-0">
+        {right}
+        {action ? (
+          <NavLink to={actionTo || '#'} className="text-2xs font-bold text-[color:var(--text-accent)] hover:underline shrink-0">
+            {action}
+          </NavLink>
+        ) : null}
+      </div>
     </div>
   )
 }
@@ -152,8 +209,9 @@ export function Button({
   type = 'button',
   ...rest
 }) {
+  const off = Boolean(rest.disabled || loading)
   return (
-    <button
+    <motion.button
       type={type}
       data-tone={tone}
       className={cx(
@@ -164,7 +222,8 @@ export function Button({
         block && 'btn-block',
         className,
       )}
-      disabled={rest.disabled || loading}
+      disabled={off}
+      {...gesture(!off, GESTURE)}
       {...rest}
     >
       {loading ? (
@@ -174,23 +233,24 @@ export function Button({
       ) : null}
       {children}
       {IconRight ? <IconRight size={size === 'sm' ? 14 : 16} aria-hidden /> : null}
-    </button>
+    </motion.button>
   )
 }
 
 export function IconButton({ label, icon: Icon, size = 'md', tone, active, className, ...rest }) {
   return (
-    <button
+    <motion.button
       type="button"
       aria-label={label}
       title={label}
       data-tone={tone}
       aria-pressed={active === undefined ? undefined : !!active}
       className={cx('icon-btn', size === 'sm' && 'icon-btn-sm', active && 'is-on', className)}
+      {...gesture(!rest.disabled, GESTURE_ICON)}
       {...rest}
     >
       <Icon size={size === 'sm' ? 16 : 18} aria-hidden />
-    </button>
+    </motion.button>
   )
 }
 
@@ -338,7 +398,7 @@ export function Badge({ tone = 'danger', count, className, children }) {
   )
 }
 
-const AVATAR_TONES = ['brand', 'accent', 'info', 'sage', 'clay', 'rose', 'sky']
+const AVATAR_TONES = ['brand', 'accent', 'info', 'sage', 'violet', 'rose', 'sky']
 
 export function Avatar({ name = '', initials, size = 'md', tone, src, className }) {
   const text =
@@ -367,6 +427,12 @@ export function Avatar({ name = '', initials, size = 'md', tone, src, className 
 
 export function Tabs({ items = [], value, onChange, className, label }) {
   const refs = useRef([])
+  /* One underline for the whole tablist, moved between tabs by Framer's layout
+     projection instead of faded out in one place and in in another.
+     `layout="position"` is what keeps it honest: two tabs are rarely the same
+     width, and letting the rule scale from one to the other would stretch it
+     into a smear on the way across. */
+  const lineId = useId()
   const move = (from, dir) => {
     const n = items.length
     const next = (from + dir + n) % n
@@ -395,9 +461,12 @@ export function Tabs({ items = [], value, onChange, className, label }) {
             {it.icon ? <it.icon size={15} aria-hidden /> : null}
             {it.label}
             {it.count != null ? (
-              <span className={cx('badge', active ? '' : 'opacity-70')} data-tone={it.tone || 'brand'}>
+              <span className="badge" data-tone={it.tone || 'brand'}>
                 {it.count}
               </span>
+            ) : null}
+            {active ? (
+              <motion.span layoutId={`tab-line-${lineId}`} layout="position" className="tab-line" transition={SPRING_SNAPPY} aria-hidden />
             ) : null}
           </button>
         )
@@ -407,6 +476,9 @@ export function Tabs({ items = [], value, onChange, className, label }) {
 }
 
 export function Segmented({ items = [], value, onChange, className, label = 'View' }) {
+  /* The pill inside a segmented control is one element too, so choosing between
+     two views slides the selection rather than swapping which segment is lit. */
+  const pillId = useId()
   return (
     <div className={cx('seg', className)} role="group" aria-label={label}>
       {items.map((it) => {
@@ -421,8 +493,13 @@ export function Segmented({ items = [], value, onChange, className, label = 'Vie
             className={cx('seg-item', on && 'is-active')}
             onClick={() => onChange?.(id)}
           >
-            {it.icon ? <it.icon size={14} aria-hidden /> : null}
-            {it.label ?? it}
+            {on ? (
+              <motion.span layoutId={`seg-pill-${pillId}`} className="seg-pill" transition={SPRING_SNAPPY} aria-hidden />
+            ) : null}
+            <span className="relative z-[1] inline-flex items-center gap-1.5">
+              {it.icon ? <it.icon size={14} aria-hidden /> : null}
+              {it.label ?? it}
+            </span>
           </button>
         )
       })}
@@ -435,18 +512,26 @@ export function Segmented({ items = [], value, onChange, className, label = 'Vie
 export function Modal({ open, onClose, title, sub, icon: Icon, children, footer, width = 'max-w-xl', tone }) {
   const box = useRef(null)
   useOverlay({ open, onClose, containerRef: box })
-  if (!open) return null
+  /* The component itself stays mounted while `open` is false, and the presence of
+     the panel is what AnimatePresence animates. That is what buys the exit: the
+     overlay fades and settles back instead of vanishing between frames. The
+     focus trap, the Escape binding and the scroll lock all hang off `open`, not
+     off presence, so they release the instant the reader closes the dialog
+     rather than at the end of its animation. */
   return createPortal(
-    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-5">
-      <div className="scrim" onClick={onClose} aria-hidden />
-      <div
+    <AnimatePresence>
+      {open ? (
+    <motion.div key="modal" className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-5">
+      <motion.div className="scrim" onClick={onClose} aria-hidden {...SCRIM} />
+      <motion.div
         ref={box}
         data-tone={tone}
         role="dialog"
         aria-modal="true"
         aria-label={typeof title === 'string' ? title : 'Dialog'}
         tabIndex={-1}
-        className={cx('modal rounded-b-none sm:rounded-[24px] max-h-[92vh] flex flex-col', width)}
+        className={cx('modal rounded-b-none sm:rounded-sm max-h-[92vh] flex flex-col', width)}
+        {...MODAL}
       >
         <header className="flex items-start gap-3 px-4 pt-4 pb-4 border-b border-[color:var(--color-line-soft)] shrink-0">
           {Icon ? (
@@ -466,8 +551,10 @@ export function Modal({ open, onClose, title, sub, icon: Icon, children, footer,
             {footer}
           </footer>
         ) : null}
-      </div>
-    </div>,
+      </motion.div>
+    </motion.div>
+      ) : null}
+    </AnimatePresence>,
     document.body,
   )
 }
@@ -475,11 +562,12 @@ export function Modal({ open, onClose, title, sub, icon: Icon, children, footer,
 export function Drawer({ open, onClose, title, sub, children, footer, width = 'sm:w-[460px]', tone }) {
   const box = useRef(null)
   useOverlay({ open, onClose, containerRef: box })
-  if (!open) return null
   return createPortal(
-    <div className="fixed inset-0 z-[60] flex justify-end">
-      <div className="scrim" onClick={onClose} aria-hidden />
-      <div
+    <AnimatePresence>
+      {open ? (
+    <motion.div key="drawer" className="fixed inset-0 z-[60] flex justify-end">
+      <motion.div className="scrim" onClick={onClose} aria-hidden {...SCRIM} />
+      <motion.div
         ref={box}
         data-tone={tone}
         role="dialog"
@@ -487,6 +575,7 @@ export function Drawer({ open, onClose, title, sub, children, footer, width = 's
         aria-label={typeof title === 'string' ? title : 'Panel'}
         tabIndex={-1}
         className={cx('drawer w-full max-w-[520px] flex flex-col', width)}
+        {...DRAWER_RIGHT}
       >
         <header className="flex items-start gap-3 px-4 pt-4 pb-4 border-b border-[color:var(--color-line-soft)] shrink-0">
           <div className="min-w-0 flex-1">
@@ -501,8 +590,10 @@ export function Drawer({ open, onClose, title, sub, children, footer, width = 's
             {footer}
           </footer>
         ) : null}
-      </div>
-    </div>,
+      </motion.div>
+    </motion.div>
+      ) : null}
+    </AnimatePresence>,
     document.body,
   )
 }
@@ -577,16 +668,24 @@ export function Dropdown({ trigger, children, align = 'end', width = 'w-56', lab
           {trigger}
         </button>
       )}
-      {open ? (
-        <div
-          ref={box}
-          role="menu"
-          style={{ transform: shift ? `translateX(${shift}px)` : undefined }}
-          className={cx('pop absolute top-[calc(100%+8px)] z-50 p-1.5 max-w-[calc(100vw-16px)]', align === 'end' ? 'right-0' : 'left-0', width)}
-        >
-          {typeof children === 'function' ? children({ close: () => setOpen(false) }) : children}
-        </div>
-      ) : null}
+      {/* Two elements, because they do two different jobs. The outer one is
+          positioned and carries the measured nudge back inside the viewport; the
+          inner one is the surface and carries the animation. Sharing a single
+          element would mean Framer's transform overwrote the nudge, and the menu
+          would hang past the very edge it was measured to avoid. */}
+      <AnimatePresence>
+        {open ? (
+          <div
+            ref={box}
+            style={{ transform: shift ? `translateX(${shift}px)` : undefined }}
+            className={cx('absolute top-[calc(100%+8px)] z-50 max-w-[calc(100vw-16px)]', align === 'end' ? 'right-0' : 'left-0')}
+          >
+            <motion.div role="menu" className={cx('pop p-1.5', width)} {...POP}>
+              {typeof children === 'function' ? children({ close: () => setOpen(false) }) : children}
+            </motion.div>
+          </div>
+        ) : null}
+      </AnimatePresence>
     </div>
   )
 }
@@ -608,7 +707,7 @@ export function MenuItem({ icon: Icon, children, danger, active, onClick, ...res
   )
 }
 
-export function Tooltip({ content, children, side = 'top' }) {
+export function Tooltip({ content, children, side = 'top', className = '' }) {
   const [show, setShow] = useState(false)
   const [pos, setPos] = useState({ x: 0, y: 0 })
   const anchor = useRef(null)
@@ -623,7 +722,7 @@ export function Tooltip({ content, children, side = 'top' }) {
   return (
     <span
       ref={anchor}
-      className="inline-flex min-w-0"
+      className={cx('inline-flex min-w-0', className)}
       onMouseEnter={() => {
         place()
         setShow(true)
@@ -734,7 +833,7 @@ export function SearchSelect({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-invalid={error || undefined}
-        className={cx('input flex items-center justify-between gap-2 text-left', !selected && 't3 font-normal', disabled && 'opacity-60 cursor-not-allowed')}
+        className={cx('input flex items-center justify-between gap-2 text-left', !selected && 't3 font-normal')}
         onClick={() => {
           if (disabled) return
           setOpen((o) => !o)
@@ -747,7 +846,7 @@ export function SearchSelect({
             role="button"
             tabIndex={0}
             aria-label={`Clear ${label || 'selection'}`}
-            className="t3 hover:t1 p-0.5 rounded"
+            className="t3 hover:t1 p-0.5 rounded-full"
             onClick={(e) => {
               e.stopPropagation()
               onChange?.('')
@@ -819,7 +918,6 @@ export function SearchSelect({
                         'menu-item w-full',
                         on && 'bg-[color:var(--hovered)]',
                         chosen && 't1 font-semibold',
-                        o.disabled && 'opacity-50 cursor-not-allowed',
                       )}
                       disabled={o.disabled}
                       onMouseEnter={() => setActive(i)}
@@ -880,7 +978,7 @@ export function SkeletonBoard() {
       <Skeleton className="h-8 w-40" />
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
         {Array.from({ length: 18 }).map((_, i) => (
-          <Skeleton key={i} className="h-16 rounded-[11px]" />
+          <Skeleton key={i} className="h-16 rounded-xs" />
         ))}
       </div>
     </div>
@@ -911,7 +1009,7 @@ export function Alert({ tone = 'warning', title, children, icon, action, classNa
       <Glyph size={17} className="shrink-0 mt-0.5" aria-hidden />
       <div className="min-w-0 flex-1">
         {title ? <p className="font-bold text-sm">{title}</p> : null}
-        {children ? <div className="text-sm opacity-95 mt-0.5">{children}</div> : null}
+        {children ? <div className="text-sm mt-0.5">{children}</div> : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}
     </div>
@@ -924,8 +1022,13 @@ export function Toaster({ toasts = [], onDismiss }) {
       role="region"
       aria-label="Notifications"
     >
-      {toasts.map((t) => (
-        <div key={t.id} data-tone={t.tone || 'brand'} className="toast pointer-events-auto">
+      {/* Presence, so a toast arrives from the corner it lives in and leaves the
+          same way — and so dismissing one does not simply delete it from between
+          two frames, which is what makes a stack of them feel abrupt. `layout`
+          keeps the ones below a dismissed toast from snapping up into its place. */}
+      <AnimatePresence initial={false}>
+        {toasts.map((t) => (
+          <motion.div key={t.id} data-tone={t.tone || 'brand'} className="toast pointer-events-auto" layout {...TOAST}>
           <span className="shrink-0 mt-0.5" aria-hidden>
             {t.tone === 'error' || t.tone === 'danger' ? (
               <AlertTriangle size={17} className="text-[color:var(--tone-ink)]" />
@@ -949,9 +1052,10 @@ export function Toaster({ toasts = [], onDismiss }) {
               </button>
             ) : null}
           </div>
-          <IconButton label="Dismiss" icon={X} size="sm" onClick={() => onDismiss?.(t.id)} />
-        </div>
-      ))}
+            <IconButton label="Dismiss" icon={X} size="sm" onClick={() => onDismiss?.(t.id)} />
+          </motion.div>
+        ))}
+      </AnimatePresence>
     </div>,
     document.body,
   )
@@ -993,7 +1097,7 @@ export function Breadcrumbs({ items = [], className }) {
       <ol className="flex items-center gap-1 flex-wrap text-2xs font-semibold t3 list-none m-0 p-0">
         {items.map((it, i) => (
           <li key={`${it.label}-${i}`} className="flex items-center gap-1">
-            {i > 0 ? <ChevronRight size={12} aria-hidden className="opacity-60" /> : null}
+            {i > 0 ? <ChevronRight size={12} aria-hidden className="shrink-0" /> : null}
             {it.to && i < items.length - 1 ? (
               <NavLink to={it.to} className="hover:t1 transition-colors">
                 {it.label}
@@ -1010,22 +1114,26 @@ export function Breadcrumbs({ items = [], className }) {
   )
 }
 
-export function PageHeader({ eyebrow, title, sub, actions, breadcrumbs, icon: Icon, className }) {
+export function PageHeader({ eyebrow, title, sub, subTitle, actions, breadcrumbs, icon: Icon, className }) {
   return (
     <header className={cx('flex flex-col gap-3', className)}>
       {breadcrumbs?.length ? <Breadcrumbs items={breadcrumbs} /> : null}
-      <div className="flex flex-wrap items-start gap-x-4 gap-y-2.5">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2.5">
         <div className="min-w-0 flex-1 basis-[min(100%,260px)]">
-          {eyebrow ? <p className="eyebrow mb-1">{eyebrow}</p> : null}
-          <div className="flex items-center gap-3 min-w-0">
-            {Icon ? (
-              <span className="avatar shrink-0" aria-hidden>
-                <Icon size={19} />
-              </span>
-            ) : null}
-            <h1 className="display text-lg sm:text-xl font-extrabold">{title}</h1>
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <h1 className="display text-xl font-extrabold t1">{title}</h1>
+            {/* The eyebrow rides beside the title as the reference's status chip. */}
+            {eyebrow ? <Chip tone="neutral" className="shrink-0">{eyebrow}</Chip> : null}
           </div>
-          {sub ? <p className="lede mt-1.5">{sub}</p> : null}
+          {sub ? (
+            /* The one sentence that says what this page is for. It is prose and is
+               set as prose — 12px of secondary ink on a readable measure — rather
+               than as an 11px caption, which is what it was when the whole app was
+               a console at arm's length. */
+            <p className="text-xs t2 mt-1.5 leading-relaxed max-w-[86ch]" title={subTitle || undefined}>
+              {sub}
+            </p>
+          ) : null}
         </div>
         {actions ? <div className="flex flex-wrap items-center gap-2 shrink-0 max-w-full">{actions}</div> : null}
       </div>
@@ -1033,9 +1141,17 @@ export function PageHeader({ eyebrow, title, sub, actions, breadcrumbs, icon: Ic
   )
 }
 
+/* A heading for the block under it.
+
+   It does not carry its own bottom margin. A margin inside a flex stack is added
+   to the stack's gap rather than replacing it, so a component that owns one can
+   never be a child of a stack without doubling the space — and the pages that
+   stack are the ones that need a rhythm they can rely on. Where the parent is not
+   a stack, the call site asks for `mb-3`, which is the same 12px this used to
+   ship with, only spelled where the spacing is actually decided. */
 export function SectionTitle({ eyebrow, title, sub, right, className }) {
   return (
-    <div className={cx('flex flex-wrap items-end gap-x-4 gap-y-2.5 mb-3', className)}>
+    <div className={cx('flex flex-wrap items-end gap-x-4 gap-y-2.5', className)}>
       <div className="min-w-0 flex-1 basis-[min(100%,240px)]">
         {eyebrow ? <p className="eyebrow mb-1">{eyebrow}</p> : null}
         <h2 className="display text-lg font-bold">{title}</h2>
@@ -1053,50 +1169,53 @@ export function SectionTitle({ eyebrow, title, sub, right, className }) {
  * and the hint is printed from `sm` up, where a two-column phone grid leaves too
  * little room for it.
  */
-export function Stat({ label, value, sub, hint, title, tone = 'brand', trend, icon: Icon, className, to, onClick }) {
+export function Stat({ label, value, sub, subTone, hint, title, tone = 'brand', trend, icon: Icon, className, to, onClick }) {
   const up = typeof trend === 'number' && trend > 0
   const down = typeof trend === 'number' && trend < 0
   /* A figure that can be clicked through to the page that proves it is worth more
      than one that has to be taken on faith, so `to` renders the very same card as
      a link. Without it nothing changes: the card is still a plain `div`. */
-  const Tag = to ? NavLink : 'div'
+  const Tag = to ? MotionNavLink : motion.div
   const nav = to ? { to } : onClick ? { type: 'button', onClick } : {}
   return (
     <Tag
+      variants={STAGGER_ITEM}
       data-tone={tone}
       title={title || [sub, hint].filter(Boolean).join(' · ') || undefined}
-      className={cx('card p-3.5 flex flex-col gap-1.5 min-w-0', (to || onClick) && 'card-raise', className)}
+      className={cx('card p-4 flex flex-col gap-3 min-w-0', (to || onClick) && 'card-raise', className)}
       {...nav}
     >
       <div className="flex items-start justify-between gap-2 min-w-0">
         <p className="field-label mb-0 min-w-0 flex-1">{label}</p>
+        {/* The card's own tone, worn as a tile: on a page of white cards a bare
+            grey glyph is the one thing that does not tell you which family of
+            figure you are looking at, and the tone is already on the card. */}
         {Icon ? (
-          <span className="avatar avatar-sm hidden sm:grid" data-tone={tone} aria-hidden>
-            <Icon size={15} />
+          <span className="stat-icon" aria-hidden>
+            <Icon size={14} />
           </span>
         ) : null}
       </div>
-      <p className="num text-lg sm:text-xl font-extrabold t1 leading-none truncate" title={String(value)}>
-        {value}
-      </p>
-      {/* Two columns on a phone leaves roughly 170px per card; the supporting line
-          turns into a truncated fragment there, so it waits for a wider band. */}
-      <div className="hidden sm:flex flex-col gap-1 min-h-[18px]">
-        <div className="flex items-center gap-2 flex-wrap min-w-0">
-          {typeof trend === 'number' ? (
-            <span
-              className={cx('text-2xs font-bold', up && 'text-[color:var(--color-success-ink)]', down && 'text-[color:var(--color-danger-ink)]')}
-              data-tone={up ? 'success' : down ? 'danger' : 'neutral'}
-            >
-              {up ? '▲' : down ? '▼' : '■'} {Math.abs(trend)}%
-            </span>
-          ) : null}
-          {sub ? (
-            <span className="meta truncate" title={sub}>
-              {sub}
-            </span>
-          ) : null}
-        </div>
+      <div className="flex items-end justify-between gap-2 min-w-0">
+        <p className="num text-2xl font-extrabold t1 leading-none truncate" title={String(value)}>
+          {value}
+        </p>
+        {typeof trend === 'number' ? (
+          <span
+            className={cx('pill shrink-0', up ? 'pill-success' : down ? 'pill-danger' : 'pill-neutral')}
+          >
+            {up ? '▲' : down ? '▼' : '■'} {Math.abs(trend)}%
+          </span>
+        ) : null}
+        {sub ? (
+          <span className={cx('meta truncate shrink-0 text-right', subTone && `pill pill-${subTone}`)} title={sub}>
+            {sub}
+          </span>
+        ) : null}
+      </div>
+      {/* The definition line: what the figure counts. Hidden on a phone where two
+          columns leave ~170px per card; the title attribute still carries it. */}
+      <div className="hidden sm:flex flex-col gap-1 min-h-[14px]">
         {hint ? (
           <span className="text-2xs t3 leading-snug" title={hint}>
             {hint}
