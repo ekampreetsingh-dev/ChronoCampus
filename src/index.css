@@ -873,6 +873,55 @@
   /* One nav item, three states. The active one is a lit orange pill with a bloom
      under it — a fill the reader can find without reading a label, and the same
      fill on a phone's bottom bar. */
+  /* The category switcher: the control that decides what the rail is showing. An
+     administrator has eighteen destinations, which is more than one column
+     should hold at a glance, so the rail shows a category at a time and this
+     chooses between them. It is pressed, so it is a pill; it sits in a well
+     rather than on the panel, so it reads as a control and never as a
+     destination — the list beneath it stays the only lit thing in the column. */
+  .cat-switch {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    padding: 8px 11px;
+    min-height: 38px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--color-line-soft);
+    background: var(--well);
+    color: var(--text-1);
+    font-family: var(--font-display);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    cursor: pointer;
+    transition: background 0.18s var(--ease-glass), border-color 0.18s var(--ease-glass),
+      color 0.18s var(--ease-glass);
+  }
+  .cat-switch:hover {
+    background: var(--well-hover);
+    border-color: var(--color-line);
+  }
+  .cat-switch:active {
+    transform: scale(0.99);
+  }
+  /* Open, it wears the same lit pairing as every other pressed control in the
+     chrome, so "which of these is on" has one answer in the whole app. */
+  .cat-switch.is-open {
+    background: var(--selected);
+    border-color: color-mix(in srgb, var(--color-brand) 34%, transparent);
+    color: var(--text-accent);
+  }
+  /* The caret is chrome beside a label, so it is the third ink — and it goes to
+     the accent with the rest of the control when the menu is open, because a
+     colour is how this palette says "changed", never a fade. */
+  .cat-switch .cat-caret {
+    color: var(--text-3);
+  }
+  .cat-switch.is-open .cat-caret {
+    color: var(--text-accent);
+  }
+
   .nav-item {
     display: flex;
     align-items: center;
@@ -1753,6 +1802,9 @@
   /* A thumb on a phone cannot hit 30px, so every control that can be tapped
      grows to 44px on a coarse pointer — the same control, not a second one. */
   @media (pointer: coarse) {
+    .cat-switch {
+      min-height: var(--tap-min);
+    }
     .icon-btn {
       min-width: var(--tap-min);
       min-height: var(--tap-min);

@@ -730,7 +730,7 @@ section('11 · two palettes, and both are measured rather than eyeballed')
      radius declared on an element wins over one declared here — which is how
      `.day-pill` came to be an 8px rectangle: it was named a pill in the
      stylesheet and rounded by a utility in the JSX. */
-  const PRESSED = ['.btn', '.btn-sm', '.btn-lg', '.chip', '.chip-lg', '.icon-btn', '.icon-btn-sm', '.nav-item', '.nav-active', '.seg', '.seg-pill', '.select', '.switch', '.pill', '.react', '.day-pill', '.bottombar-item', '.sheet-grab::after']  /* the handle is a hit area; its visible bar is the pill */
+  const PRESSED = ['.btn', '.btn-sm', '.btn-lg', '.chip', '.chip-lg', '.icon-btn', '.icon-btn-sm', '.cat-switch', '.nav-item', '.nav-active', '.seg', '.seg-pill', '.select', '.switch', '.pill', '.react', '.day-pill', '.bottombar-item', '.sheet-grab::after']  /* the handle is a hit area; its visible bar is the pill */
   /* Parsed rather than matched: a grouped selector (`.btn, .btn-sm { … }`) is
      invisible to a per-selector regex, and a check that cannot see a rule is a
      check that passes on its absence. */

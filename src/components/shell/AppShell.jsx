@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   Bell,
   ChevronLeft,
+  ChevronsUpDown,
   LogOut,
   Monitor,
   Moon,
@@ -18,7 +19,7 @@ import {
   X,
 } from 'lucide-react'
 import { useApp } from '../../context/AppContext'
-import { NAV, findCrumb } from '../../config/navigation'
+import { ADMIN_CATEGORIES, ADMIN_SHARED, categoryForPath, NAV, findCrumb } from '../../config/navigation'
 import { db } from '../../lib/supabase'
 import Brand from '../Brand'
 import { AnimatePresence, motion, useDragControls } from 'framer-motion'
@@ -30,12 +31,75 @@ import { Avatar, Button, Dropdown, IconButton, MenuItem, Tooltip } from '../ui/p
 import { AmbientGlow } from '../ui/motion'
 
 const RAIL_KEY = 'chronocampus.rail'
+const CATEGORY_KEY = 'chronocampus.category.admin'
 const ShellCtx = createContext(null)
 export const useShell = () => useContext(ShellCtx) || {}
 
 const isApple = () => /Mac|iPhone|iPad|iPod/i.test(navigator.platform || '')
 
 /* ------------------------------------------------------------------ sidebar */
+
+/** The last category the rail was showing, or null when it is free to choose. */
+function storedCategory() {
+  try {
+    const v = localStorage.getItem(CATEGORY_KEY)
+    return ADMIN_CATEGORIES.some((c) => c.id === v) ? v : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Which category an administrator's rail is showing.
+ *
+ * The route gets the first word: arriving at `/admin/students` — from a search,
+ * a notification, or a link inside a report — has to open People, because a rail
+ * offering Academic Operations while the page says Students is arguing with the
+ * reader about where they are. An explicit choice gets the last word *until the
+ * next navigation*: picking Structure while standing on a People page changes the
+ * list without moving anybody, and snapping straight back would make the
+ * switcher feel broken in the hand. Where the route has no opinion at all —
+ * Class Groups belongs to no category — the remembered choice fills in, so a
+ * week spent in Structure opens in Structure.
+ *
+ * This is organisation, not authority. Every administrator reaches every
+ * destination; which category a link is filed under says nothing about who may
+ * open it, and what a role may do is decided by the backend that signed it in.
+ */
+function useAdminCategory(pathname) {
+  const owned = categoryForPath(pathname)?.id || null
+  const [chosen, setChosen] = useState(storedCategory)
+  /* The path the choice was made on, which is how long the choice outranks the
+     route: one navigation, and the route is in charge again. */
+  const [chosenAt, setChosenAt] = useState(null)
+  const id = (chosenAt === pathname && chosen) || owned || chosen || ADMIN_CATEGORIES[0].id
+  const category = ADMIN_CATEGORIES.find((c) => c.id === id) || ADMIN_CATEGORIES[0]
+
+  /* Remember whichever category is on screen, so an administrator who works in
+     Structure all week opens the app in Structure — and keep the state in step
+     with the memory, so a destination that belongs to no category falls back to
+     the same answer in this session as it would on the next visit. Writing the
+     same value back is a no-op React bails out of, which is what stops this from
+     being a loop: the effect depends on the resolved category, and the resolved
+     category is what it writes. */
+  useEffect(() => {
+    setChosen(category.id)
+    try {
+      localStorage.setItem(CATEGORY_KEY, category.id)
+    } catch {
+      /* storage disabled — the choice still holds for this session */
+    }
+  }, [category.id])
+
+  const choose = useCallback(
+    (next) => {
+      setChosen(next)
+      setChosenAt(pathname)
+    },
+    [pathname],
+  )
+  return { category, choose }
+}
 
 function NavList({ items, collapsed, role, onNavigate, badgeFor, scope = 'rail' }) {
   /* One indicator for the whole list. It is a single absolutely-positioned pill
@@ -51,7 +115,11 @@ function NavList({ items, collapsed, role, onNavigate, badgeFor, scope = 'rail' 
         <div key={group.group} className="mb-4 last:mb-1.5">
           {collapsed ? (
             <div className="h-px bg-[color:var(--color-line)] mx-1 mb-3" aria-hidden />
-          ) : (
+          ) : group.hideLabel ? null : (
+            /* An administrator's rail has already named its category in the
+               switcher directly above, so the list under it does not repeat the
+               name: a label and a control saying the same thing two lines apart
+               is noise rather than structure. */
             <p className="nav-group-label">{group.group}</p>
           )}
           <ul className="space-y-1 list-none m-0 p-0">
@@ -113,8 +181,20 @@ function NavList({ items, collapsed, role, onNavigate, badgeFor, scope = 'rail' 
 
 function Sidebar({ role, collapsed, onToggle, onNavigate, mobile }) {
   const { profile, demoOn, signOut, themePref, chooseTheme } = useApp()
-  const items = NAV[role] || []
   const go = useNavigate()
+  const location = useLocation()
+  const isAdmin = role === 'admin'
+  const { category, choose } = useAdminCategory(location.pathname)
+  const all = NAV[role] || []
+  /* An administrator's rail shows one category at a time, plus the destination
+     that belongs to none of them; every other role keeps its groups. */
+  const items = isAdmin
+    ? [
+        { group: category.label, items: category.items, hideLabel: true },
+        { group: 'ChronoConnect', items: ADMIN_SHARED },
+      ]
+    : all
+  const iconOnly = collapsed && !mobile
   /* The rail is the only place notifications live now, so it owns the count. */
   const { unread } = useNotifications(role)
   /* The install prompt is held here, in the rail's account menu, because the rail
@@ -122,7 +202,7 @@ function Sidebar({ role, collapsed, onToggle, onNavigate, mobile }) {
   const { canInstall, install, iosHint } = useInstallPrompt()
   /* An administrator has no profile page of their own — the directory is the
      record, and the menu offers nothing it cannot open. */
-  const hasProfile = items.some((g) => (g.items || []).some((it) => it.to === `/${role}/profile`))
+  const hasProfile = all.some((g) => (g.items || []).some((it) => it.to === `/${role}/profile`))
 
   return (
     <aside
@@ -165,6 +245,62 @@ function Sidebar({ role, collapsed, onToggle, onNavigate, mobile }) {
           <Tooltip content="Expand sidebar" side="right">
             <IconButton label="Expand sidebar" icon={PanelLeftOpen} size="sm" onClick={onToggle} />
           </Tooltip>
+        </div>
+      ) : null}
+
+      {isAdmin ? (
+        <div className={`shrink-0 px-3 pt-3 ${iconOnly ? 'pb-2' : 'pb-2'}`}>
+          <Dropdown
+            align="start"
+            width="w-64"
+            label="Navigation category"
+            trigger={({ open, toggle }) => {
+              const control = (
+                <button
+                  type="button"
+                  className={`cat-switch ${iconOnly ? 'justify-center px-0' : ''} ${open ? 'is-open' : ''}`}
+                  aria-haspopup="menu"
+                  aria-expanded={open}
+                  aria-label={`Navigation category: ${category.label}. Choose another.`}
+                  onClick={toggle}
+                >
+                  <category.icon size={16} aria-hidden />
+                  {iconOnly ? null : (
+                    <>
+                      <span className="truncate">{category.label}</span>
+                      <ChevronsUpDown size={14} aria-hidden className="cat-caret ml-auto shrink-0" />
+                    </>
+                  )}
+                </button>
+              )
+              return iconOnly ? (
+                <Tooltip content={category.label} side="right" className="flex w-full">
+                  {control}
+                </Tooltip>
+              ) : (
+                control
+              )
+            }}
+          >
+            {({ close }) =>
+              ADMIN_CATEGORIES.map((c) => (
+                <MenuItem
+                  key={c.id}
+                  icon={c.icon}
+                  active={c.id === category.id}
+                  onClick={() => {
+                    /* Choosing a category moves the list, not the reader: it is a
+                       way of looking at the same seventeen destinations, so it
+                       navigates nowhere and closes the sheet on nothing. */
+                    choose(c.id)
+                    close()
+                  }}
+                >
+                  {c.label}
+                </MenuItem>
+              ))
+            }
+          </Dropdown>
         </div>
       ) : null}
 
