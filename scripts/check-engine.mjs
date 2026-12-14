@@ -1,8 +1,9 @@
 import { checkSlot, auditConflicts, explain } from '../src/lib/conflicts.js'
-import { pitchStore, TEACHERS } from '../src/lib/pitchStore.js'
+import { pitchStore } from '../src/lib/pitchStore.js'
 
-const slots = pitchStore.get().slots
-const teachers = pitchStore.get().teachers
+const state = await pitchStore.ready()
+const slots = state.timetable_slots
+const teachers = state.teachers
 let pass = 0
 let fail = 0
 const t = (name, cond, extra = '') => {
@@ -26,7 +27,7 @@ const clashTeacher = checkSlot(
   teachers,
 )
 t('blocks a teacher already on duty', !clashTeacher.ok && clashTeacher.conflicts[0].kind === 'teacher', JSON.stringify(clashTeacher.conflicts))
-t('names the clashing class', /1[12]-[ABC]/.test(clashTeacher.conflicts[0]?.message || ''), clashTeacher.conflicts[0]?.message)
+t('names the clashing class', String(clashTeacher.conflicts[0]?.message || '').includes(base.class_section), clashTeacher.conflicts[0]?.message)
 
 // 2. same room, different teacher must block
 const third = slots.filter((s) => s.day === 'Monday' && Number(s.period) === 1)

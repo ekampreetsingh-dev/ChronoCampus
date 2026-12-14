@@ -432,7 +432,7 @@ export function CalendarPage() {
         icon={CalendarDays}
         tone={form ? KIND_META[form.kind].tone : 'brand'}
         title={form?.id ? `Edit “${form.title}”` : 'New calendar entry'}
-        sub="Entries land in the shared calendar table the portals read — holidays block attendance, exam blocks frame the report cards."
+        sub="Entries land in the shared calendar table the portals read — holidays close the timetable, and exam blocks frame the report cards."
         width="max-w-md"
         footer={
           <>

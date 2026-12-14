@@ -103,7 +103,7 @@ function BoardPreview() {
 const PROMISES = [
   'Three approved directories decide who gets in — never a self-selected role.',
   'Teacher and room clashes are blocked while you build the week.',
-  'Absence re-flows into only the staff who are genuinely free at that bell.',
+  'Staff unavailable for a period are matched with colleagues free at that bell.',
   'Class codes are stored hashed, expire, and can be rotated in one click.',
 ]
 

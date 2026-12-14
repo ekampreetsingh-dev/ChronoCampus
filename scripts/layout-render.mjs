@@ -1486,7 +1486,7 @@ section('11 · the door is frosted glass, offers one way in per audience, and te
      in the previewed slice — so the claim is not "some bells are free" but that
      every cell is accounted for: a lesson names its subject and its teacher, and
      a bell with nothing in it says so rather than rendering as an empty box. */
-  const cells = [...(pitch?.querySelectorAll('[title]') || [])]
+  const cells = [...(pitch?.querySelectorAll('[data-tone][title]') || [])]
   const lessons = cells.filter((c) => /·/.test(c.getAttribute('title') || ''))
   check('cell by cell, five days of five bells, every one accounted for', cells.length === 25 && lessons.length >= 20, `${cells.length} cells, ${lessons.length} lessons`)
   check('and a lesson in it names a subject and the teacher who teaches it', lessons.every((c) => (c.getAttribute('title') || '').split('·').length === 2 && c.getAttribute('title').split('·')[1].trim().length > 2), lessons.find((c) => (c.getAttribute('title') || '').split('·').length !== 2)?.getAttribute('title') || 'all of them')
