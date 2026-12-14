@@ -11,7 +11,6 @@ import {
   CalendarDays,
   CalendarX2,
   CheckCircle2,
-  CircleDashed,
   Clock,
   Download,
   History,
@@ -25,8 +24,6 @@ import {
   Sparkles,
   Sun,
   TrendingUp,
-  UserCheck,
-  UserX2,
   Users,
   Users2,
 } from 'lucide-react'
@@ -47,7 +44,6 @@ import {
 import { checkSlot, normPeriod } from '../../lib/conflicts'
 import { dayPlan, rowsForSections } from '../../lib/schoolClock'
 import { allSubjects, roomShort } from '../../lib/subjects'
-import { ATTENDANCE, STATE_META, attendanceRates, buildRegister, outTeacherIds, registerHeadline, registerSlices } from '../../lib/attendance'
 import { boardStaff, dailyCoverage, prioritiseToday, weeklyActivity, weeklyTimetable } from '../../lib/timetableStats'
 import { calendarSummary, kindMeta, upcomingEvents } from '../../lib/calendar'
 import {
@@ -63,7 +59,7 @@ import {
   schoolDayFrom,
   zoneLabel,
 } from '../../lib/schoolTime'
-import { AreaLine, BarChart, ChartCard, DonutChart, ProgressBar } from '../../components/ui/charts'
+import { AreaLine, BarChart, ChartCard, ProgressBar } from '../../components/ui/charts'
 import TimetableBoard, { BoardLegend, DayRows } from '../../components/timetable/Board'
 import HeaderSearch from '../../components/shell/HeaderSearch'
 import PageTransition from '../../components/shell/PageTransition'
@@ -190,35 +186,12 @@ export function AdminOverview() {
   const weekly = useMemo(() => weeklyTimetable({ slots, sections }), [slots, sections])
   const staff = useMemo(() => boardStaff(slots, teachers), [slots, teachers])
 
-  /* ------------------------------------------------------- the day's register
-     Built only from records the school wrote. A teacher with no record is
-     "not marked" — never present, because nothing says they are. */
-  const periodsTodayByTeacher = useMemo(() => {
-    const map = new Map()
-    for (const s of slots) {
-      if (s.day !== dayName || !s.teacher_id) continue
-      const id = String(s.teacher_id)
-      map.set(id, (map.get(id) || 0) + 1)
-    }
-    return map
-  }, [slots, dayName])
-
-  const register = useMemo(
-    () => buildRegister({ teachers, absences, dateKey: todayKey, dayName, periodsToday: periodsTodayByTeacher }),
-    [teachers, absences, todayKey, dayName, periodsTodayByTeacher],
-  )
-  const rates = useMemo(() => attendanceRates(register), [register])
-
   /* --------------------------------------------------- B. today's coverage --
-     Only the periods scheduled on the day the school is on, and only cover that
-     the records support: a period is covered when a teacher who is not recorded
-     out holds it, or a substitute has been assigned to it. */
+     Staff availability is read only to resolve cover on today's timetable. */
+  const outIds = useMemo(() => new Set((absences || []).map((a) => String(a.teacher_id))), [absences])
   const today = useMemo(() => {
-    const out = outTeacherIds(register)
-    const recorded = new Set(register.rows.filter((r) => r.source !== 'none').map((r) => r.id))
-    return dailyCoverage({ slots, sections, dayName, outIds: out, recordedIds: recorded })
-  }, [slots, sections, dayName, register])
-  const outIds = useMemo(() => outTeacherIds(register), [register])
+    return dailyCoverage({ slots, sections, dayName, outIds, recordedIds: outIds })
+  }, [slots, sections, dayName, outIds])
 
   /* Two different measures over two different ranges, kept apart on purpose:
      periods per weekday of the working week, and audit rows per calendar date in
@@ -328,16 +301,6 @@ export function AdminOverview() {
         to: '/admin/timetable',
         cta: 'Open the board',
       })
-    if (register.sources.unmatchedRecords)
-      list.push({
-        id: 'orphan-records',
-        tone: 'warning',
-        icon: ShieldAlert,
-        title: `${register.sources.unmatchedRecords} attendance record${register.sources.unmatchedRecords > 1 ? 's' : ''} name nobody on the register`,
-        detail: 'They are excluded from every percentage rather than being counted against a teacher who has left the directory.',
-        to: '/admin/teachers',
-        cta: 'Check the directory',
-      })
     if (unverified.length)
       list.push({
         id: 'unverified',
@@ -359,7 +322,7 @@ export function AdminOverview() {
         cta: 'Assign one',
       })
     return list
-  }, [conflicts, today, weekly, register, unverified, noMentor, active, dayName])
+  }, [conflicts, today, weekly, unverified, noMentor, active, dayName])
 
   return (
     <div className="flex flex-col gap-4 min-w-0">
@@ -428,13 +391,6 @@ export function AdminOverview() {
             sub={isWorkingDay ? `of ${formatCount(today.scheduled)} periods scheduled on ${dayName}` : `${dayName} is not a working day`}
             tone={!isWorkingDay ? 'neutral' : today.needsCover ? 'danger' : 'success'}
             icon={ArrowRightLeft}
-          />
-          <Stat
-            label="Recorded out today"
-            value={register.out}
-            sub={`of ${register.registered} registered · ${register.notMarked} not marked`}
-            tone={register.out ? 'warning' : 'neutral'}
-            icon={UserX2}
           />
           <Stat
             label="Students without a class"
@@ -615,77 +571,6 @@ export function AdminOverview() {
         <div className="flex flex-col gap-3 min-w-0">
           <Card className="p-0">
             <CardHead
-              title="Teacher attendance"
-              sub={`${registerHeadline(register)} · ${formatKey(todayKey, { weekday: 'short', day: '2-digit', month: 'short' })}`}
-              icon={UserCheck}
-              right={
-                <Chip tone={register.hasAnyRecord ? 'brand' : 'warning'} dot>
-                  {register.hasAnyRecord ? `${register.recorded} recorded` : 'not recorded'}
-                </Chip>
-              }
-            />
-            <div className="px-4 pb-4">
-              {booting ? (
-                <Skeleton className="h-[140px] w-full rounded-sm" />
-              ) : register.hasAnyRecord ? (
-                <DonutChart
-                  size={140}
-                  centerLabel="of staff with a record today"
-                  centerValue={`${register.recorded}/${register.registered}`}
-                  emptyHint="No attendance record exists for today."
-                  data={registerSlices(register)}
-                />
-              ) : (
-                <Alert tone="warning" title="Attendance not recorded" icon={CircleDashed}>
-                  No attendance record exists for any of the {register.registered} registered teachers on {dayName}. Nobody is counted present, because the school has not said so.
-                </Alert>
-              )}
-
-              {register.outRows.length ? (
-                <ul className="flex flex-col gap-1.5 m-0 mt-3 p-0 list-none">
-                  {register.outRows.slice(0, 4).map((row) => (
-                    <li key={row.id} className="flex items-center gap-2.5 min-w-0">
-                      <Avatar name={row.name} size="sm" tone={STATE_META[row.state].tone} />
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-xs font-semibold t1 truncate">{row.name}</span>
-                        <span className="block meta truncate">
-                          {row.reason || (row.state === ATTENDANCE.ON_LEAVE ? 'Leave recorded' : 'Marked absent')} · {row.periodsToday ?? 0} period
-                          {row.periodsToday === 1 ? '' : 's'} today
-                        </span>
-                      </span>
-                      <Chip tone={STATE_META[row.state].tone} className="shrink-0">
-                        {STATE_META[row.state].label}
-                      </Chip>
-                    </li>
-                  ))}
-                  {register.outRows.length > 4 ? (
-                    <li className="meta">and {register.outRows.length - 4} more on the register</li>
-                  ) : null}
-                </ul>
-              ) : null}
-
-              <p className="meta mt-3 leading-relaxed">
-                Counted from {register.sources.absenceRecords} absence record{register.sources.absenceRecords === 1 ? '' : 's'} filed for {formatKey(todayKey)}
-                {register.sources.attendanceRecords ? ` and ${register.sources.attendanceRecords} attendance record${register.sources.attendanceRecords === 1 ? '' : 's'}` : ''}. The
-                register records absences only — this data model has no present or late marker — so the {register.notMarked} staff with no record are reported as
-                {` `}not marked, never as present{rates.recordedPct === null ? '' : `. ${rates.recordedPct}% of the ${register.registered} registered staff have a record today`}
-                {register.supportsLate ? '' : ', and lateness cannot be reported at all'}.
-              </p>
-              <Button
-                size="sm"
-                variant="quiet"
-                tone="brand"
-                className="mt-2.5"
-                iconRight={ArrowRight}
-                onClick={() => navigate('/admin/substitutes')}
-              >
-                Open the staff register
-              </Button>
-            </div>
-          </Card>
-
-          <Card className="p-0">
-            <CardHead
               title="Upcoming calendar"
               sub="Next entries from the academic calendar, dated in the school's own timezone."
               icon={CalendarDays}
@@ -836,7 +721,7 @@ export function AdminOverview() {
               <EmptyState
                 icon={History}
                 title="Nothing recorded yet"
-                hint="The audit trail starts with the first privileged change — issuing a class code, importing a directory, saving a timetable row or marking the register."
+                hint="The audit trail starts with the first privileged change — issuing a class code, importing a directory, saving a timetable row or updating staff availability for cover."
                 className="py-8"
                 action={
                   <Button size="sm" variant="quiet" tone="brand" iconRight={ArrowRight} onClick={() => navigate('/admin/activity')}>
@@ -1358,7 +1243,7 @@ export function AdminSubstitutes() {
       <PageHeader
         eyebrow="Academic operations"
         title="Substitute manager"
-        sub="Mark a teacher absent and their periods appear here with only the staff who are genuinely free at that bell — subject matches listed first."
+        sub="Record when a teacher is unavailable so their periods appear here with only staff who are free at that bell — subject matches listed first."
       />
       <SubstituteTab {...p} />
     </div>
@@ -1461,7 +1346,7 @@ export function AdminReports() {
 
 export function AdminSettings() {
   const { settings, reload, sections } = useSchoolData()
-  const { pushToast } = useApp()
+  const { pushToast, updateSchoolSettings } = useApp()
   const [form, setForm] = useState(settings || {})
   const [busy, setBusy] = useState(false)
 
@@ -1476,6 +1361,7 @@ export function AdminSettings() {
     try {
       await db.saveSettings(form)
       await db.applySchedule()
+      updateSchoolSettings(form)
       await reload()
       pushToast({ tone: 'success', title: 'Settings saved', message: 'Timings now flow to every timetable screen from here, not from code.' })
     } finally {
@@ -1499,7 +1385,10 @@ export function AdminSettings() {
           <CardHead title="Identity" sub="Printed on every report sheet and shown across the portal." icon={School} />
           <div className="px-4 pb-4 flex flex-col gap-3 min-w-0">
             <Field label="School name">
-              <Input value={form.school_name || ''} onChange={(e) => set({ school_name: e.target.value })} placeholder="ChronoCampus Public School" />
+              <Input value={form.school_name || ''} onChange={(e) => set({ school_name: e.target.value })} placeholder="Your school name" />
+            </Field>
+            <Field label="School logo URL" hint="Use a publicly reachable HTTPS image. Leave blank to use the ChronoCampus mark.">
+              <Input type="url" value={form.logo_url || ''} onChange={(e) => set({ logo_url: e.target.value })} placeholder="https://example.edu/logo.png" />
             </Field>
             <Field label="Address">
               <Input value={form.address || ''} onChange={(e) => set({ address: e.target.value })} />

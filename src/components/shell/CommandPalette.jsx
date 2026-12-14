@@ -222,7 +222,7 @@ export default function CommandPalette({ onClose }) {
               { id: 'go:schedules', kind: 'action', icon: CalendarClock, label: 'Open bell timings', sub: 'Early years, junior and senior', to: '/admin/schedules' },
               { id: 'go:reports', kind: 'action', icon: Printer, label: 'Print notice board', sub: 'A4 landscape class sheets', to: '/admin/reports' },
               { id: 'go:codes', kind: 'action', icon: KeyRound, label: 'Issue class access codes', sub: 'One plaintext shown once', to: '/admin/codes' },
-              { id: 'go:subs', kind: 'action', icon: ClipboardList, label: 'Substitute desk', sub: 'Cover the absent teachers', to: '/admin/substitutes' },
+              { id: 'go:subs', kind: 'action', icon: ClipboardList, label: 'Substitute desk', sub: 'Cover periods for unavailable staff', to: '/admin/substitutes' },
               { id: 'go:workload', kind: 'action', icon: BarChart3, label: 'Workload analytics', sub: 'Periods per teacher and room', to: '/admin/workload' },
               ...(demoOn
                 ? [

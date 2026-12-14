@@ -156,7 +156,7 @@ function Row({ slot, slots, teachers, absentIds, reason, onDone, pushToast }) {
               </>
             ) : (
               <>
-                <strong className="text-[color:var(--color-danger-ink)]">{slot.teacher_name}</strong> is absent — this bell needs
+                <strong className="text-[color:var(--color-danger-ink)]">{slot.teacher_name}</strong> is unavailable — this bell needs
                 cover
               </>
             )}
@@ -270,7 +270,7 @@ export default function SubstituteTab({ slots = [], teachers = [], absences = []
 
   const uncovered = affected.filter((s) => !isSubstitution(s)).length
 
-  /** Why each recorded absence was marked, so a cover can carry it forward. */
+  /** Why a staff member was marked unavailable, so a cover can carry it forward. */
   const reasonByTeacher = useMemo(() => {
     const map = new Map()
     for (const a of absences) map.set(String(a.teacher_id), a.reason || '')
@@ -297,17 +297,17 @@ export default function SubstituteTab({ slots = [], teachers = [], absences = []
       const on = !absentIds.has(String(teacher.id))
       setBusy(true)
       try {
-        await db.setAbsence(teacher.id, on, on ? 'Marked absent by the principal' : '', registerDate)
+        await db.setAbsence(teacher.id, on, on ? 'Unavailable for timetable cover' : '', registerDate)
         await reload?.()
         pushToast?.({
           tone: on ? 'warning' : 'success',
-          title: on ? `${teacher.full_name} marked absent` : `${teacher.full_name} back on duty`,
+          title: on ? `${teacher.full_name} unavailable for cover` : `${teacher.full_name} available for cover`,
           message: on
             ? 'Their periods are listed on the right and can be covered one by one.'
             : 'Substitutions already assigned to this teacher were left as they are — restore them individually.',
         })
       } catch (err) {
-        pushToast?.({ tone: 'danger', title: 'Register not updated', message: err.message })
+        pushToast?.({ tone: 'danger', title: 'Staff availability not updated', message: err.message })
       } finally {
         setBusy(false)
       }
@@ -320,10 +320,10 @@ export default function SubstituteTab({ slots = [], teachers = [], absences = []
     try {
       for (const a of absences) await db.setAbsence(a.teacher_id, false, '', registerDate)
       await reload?.()
-      pushToast?.({ tone: 'success', title: 'Register cleared', message: `Every teacher is back on the ${todayName} timetable.` })
+      pushToast?.({ tone: 'success', title: 'Staff availability cleared', message: `Every teacher is available for the ${todayName} timetable.` })
       setConfirmClear(false)
     } catch (err) {
-      pushToast?.({ tone: 'danger', title: 'Could not clear the register', message: err.message })
+      pushToast?.({ tone: 'danger', title: 'Could not clear staff availability', message: err.message })
     } finally {
       setBusy(false)
     }
@@ -333,7 +333,7 @@ export default function SubstituteTab({ slots = [], teachers = [], absences = []
     <div className="flex flex-col gap-4 min-w-0">
       <SectionTitle
         title="Substitute desk"
-        sub="Mark a teacher absent and only the staff genuinely free at that bell are offered as cover. Nothing is written until the conflict engine agrees."
+        sub="Record when a teacher is unavailable, and only staff genuinely free at that bell are offered as cover. Nothing is written until the conflict engine agrees."
         right={
           <>
             <Segmented
@@ -355,16 +355,16 @@ export default function SubstituteTab({ slots = [], teachers = [], absences = []
       <div className="grid lg:grid-cols-[minmax(0,320px)_1fr] gap-3 items-start">
         <Card className="p-3.5">
           <CardHead
-            title="Staff register"
+            title="Staff availability"
             sub={
               teachers.length
-                ? `${absences.length} of ${teachers.length} recorded out on ${todayName} · ${Math.max(0, teachers.length - absences.length)} not marked`
+                ? `${absences.length} unavailable for cover on ${todayName} · ${Math.max(0, teachers.length - absences.length)} available`
                 : 'No staff on record'
             }
             className="px-0 pt-0"
             icon={Users2}
           />
-          <Field label="Search the register" htmlFor="sub-staff-search" className="mb-2.5">
+          <Field label="Search staff" htmlFor="sub-staff-search" className="mb-2.5">
             <div className="relative">
               <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 t3 pointer-events-none" aria-hidden />
               <Input
@@ -384,7 +384,7 @@ export default function SubstituteTab({ slots = [], teachers = [], absences = []
             <EmptyState
               icon={Users2}
               title="No staff on record"
-              hint="The teacher directory is empty, so there is nothing to mark absent and nobody to call for cover."
+              hint="The teacher directory is empty, so there is nobody to match for timetable cover."
             />
           ) : !staff.length ? (
             <p className="text-xs t3 py-2">No member of staff matches “{staffQuery}”.</p>
@@ -417,7 +417,7 @@ export default function SubstituteTab({ slots = [], teachers = [], absences = []
                         disabled={busy}
                         onClick={() => toggle(t)}
                       >
-                        {out ? 'Back' : 'Absent'}
+                        {out ? 'Available' : 'Unavailable'}
                       </Button>
                     </div>
                   </li>
@@ -441,8 +441,8 @@ export default function SubstituteTab({ slots = [], teachers = [], absences = []
                 {affected.length
                   ? `${uncovered} still uncovered · ${affected.length - uncovered} already covered`
                   : absences.length
-                    ? 'Everyone recorded out has no periods on this board.'
-                    : 'Nothing recorded out, so nothing to cover.'}
+                    ? 'Unavailable staff have no periods on this board.'
+                    : 'No staff are unavailable, so nothing needs cover.'}
               </p>
             </div>
             <Chip tone={uncovered ? 'danger' : 'success'} icon={uncovered ? ArrowRightLeft : CheckCircle2}>
@@ -454,7 +454,7 @@ export default function SubstituteTab({ slots = [], teachers = [], absences = []
             <EmptyState
               icon={Users2}
               title={scope === 'today' ? `Nobody needs cover on ${todayName}` : 'Nobody needs cover this week'}
-              hint="Mark a name absent in the register and their periods appear here with only the staff who are genuinely free at that bell."
+              hint="Mark a staff member unavailable and their periods appear here with only colleagues genuinely free at that bell."
             />
           ) : (
             <div className="flex flex-col gap-2.5">
@@ -475,7 +475,7 @@ export default function SubstituteTab({ slots = [], teachers = [], absences = []
 
           {absences.length ? (
             <div className="mt-3 pt-3 border-t border-[color:var(--color-line-soft)]">
-              <p className="eyebrow mb-2">On the register today</p>
+              <p className="eyebrow mb-2">Unavailable for cover today</p>
               <div className="flex flex-wrap items-center gap-1.5">
                 {absences.map((a) => (
                   <Chip key={a.teacher_id} tone="danger" dot>
@@ -497,12 +497,12 @@ export default function SubstituteTab({ slots = [], teachers = [], absences = []
         onConfirm={clearRegister}
         busy={busy}
         tone="warning"
-        title={`Send all ${absences.length} teachers back on duty?`}
-        confirmLabel="Clear the register"
-        cancelLabel="Keep them absent"
+        title={`Mark all ${absences.length} teachers available for cover?`}
+        confirmLabel="Clear availability flags"
+        cancelLabel="Keep unavailable"
         body={
           <span>
-            Every absence recorded for {todayName} is withdrawn, so the cover sheet empties. Substitutions already assigned stay
+            Every availability flag recorded for {todayName} is withdrawn. Substitutions already assigned stay
             assigned until you restore them one by one.
           </span>
         }

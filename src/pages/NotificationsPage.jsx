@@ -9,7 +9,7 @@ import { dateKeyOf, formatDateTimeInZone, formatKey, formatTimeInZone, relativeL
 
 const KIND = {
   substitution: { icon: CalendarClock, tone: 'warning', label: 'Cover' },
-  absence: { icon: CalendarClock, tone: 'warning', label: 'Register' },
+  absence: { icon: CalendarClock, tone: 'warning', label: 'Staff availability' },
   enrollment: { icon: Users, tone: 'info', label: 'Enrolment' },
   homework: { icon: BookOpenText, tone: 'brand', label: 'Homework' },
   announcement: { icon: Megaphone, tone: 'accent', label: 'Announcement' },

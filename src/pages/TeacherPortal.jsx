@@ -332,7 +332,7 @@ export function TeacherOverview() {
       <Card>
         <CardHead
           title="Your week in numbers"
-          sub="Counted from the published board. The school keeps no per-period register for staff, so nothing here is inferred from attendance."
+          sub="Counted from the published board. Staff availability is only used to identify periods that need substitute cover."
           icon={CalendarClock}
           right={
             <Chip tone="neutral" title={week.byDay.map((d) => `${d.day}: ${d.total}`).join(' · ')}>

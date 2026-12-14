@@ -17,8 +17,9 @@
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const ROOT = new URL('..', import.meta.url).pathname
+const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const SRC = join(ROOT, 'src')
 
 let passed = 0
@@ -43,7 +44,7 @@ function walk(dir, out = []) {
   return out
 }
 
-const files = walk(SRC).map((f) => ({ path: relative(ROOT, f), text: readFileSync(f, 'utf8') }))
+const files = walk(SRC).map((f) => ({ path: relative(ROOT, f).replaceAll('\\', '/'), text: readFileSync(f, 'utf8') }))
 const file = (suffix) => files.find((f) => f.path.endsWith(suffix))
 const css = file('src/index.css').text
 const motion = file('src/lib/motion.js').text
@@ -286,7 +287,7 @@ section('10 · a period can be dragged, and a drag is never a write')
 
 check('the board owns the gesture and nothing else — it imports no data layer', !/lib\/supabase/.test(board))
 check('a drag ends in a request, and the page decides', /onMoveRequest\(\{ slot: held\.slot, from: held\.from, to: held\.over \}\)/.test(board))
-check('the drag presets come from the motion system, not from the component', /drag=\{movable\}\n\s*\{\.\.\.\(movable \? DRAG : \{\}\)\}/.test(board) && /export const DRAG = \{/.test(motion) && /dragSnapToOrigin: true/.test(motion) && /dragMomentum: false/.test(motion))
+check('the drag presets come from the motion system, not from the component', /drag=\{movable\}/.test(board) && /\{\.\.\.\(movable \? DRAG : \{\}\)\}/.test(board) && /export const DRAG = \{/.test(motion) && /dragSnapToOrigin: true/.test(motion) && /dragMomentum: false/.test(motion))
 check('a refused drag costs nothing: the card snaps back to its own cell', /dragSnapToOrigin: true/.test(motion))
 check('the card in the air leaves the pointer’s way, or no cell could ever be found', /\.period\[data-dragging='true'\] \{[^}]*pointer-events: none/.test(css))
 check('a cell that will take it and a cell that will not are painted differently', /\.board-cell\[data-drop='valid'\]/.test(css) && /\.board-cell\[data-drop='invalid'\]/.test(css) && !/data-drop='valid'\] \.period \{[^}]*\}/.test(css.match(/\.board-cell\[data-drop='invalid'\][^}]*\}/)?.[0] || ''))

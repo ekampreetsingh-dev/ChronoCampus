@@ -205,7 +205,7 @@ const CODE_SEED = CLASS_SECTIONS.map((s) => ({ section: s.name, code: codeForSec
 export const DEMO_CODES = CODE_SEED.map((c) => ({ class_section: c.section, access_code: c.code }))
 
 const SCHOOL_SETTINGS = {
-  school_name: 'ChronoCampus Public School',
+  school_name: 'Your School',
   address: 'Sector 66, Mohali, Punjab',
   session_label: '2026–27',
   timezone: 'Asia/Kolkata',

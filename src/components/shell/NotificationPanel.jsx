@@ -29,7 +29,7 @@ const KIND_LABEL = {
   enrollment: 'Enrollment',
   approval: 'Approval',
   system: 'System',
-  absence: 'Register',
+  absence: 'Staff availability',
   calendar: 'Calendar',
 }
 

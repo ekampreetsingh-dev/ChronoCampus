@@ -259,6 +259,7 @@ export function AppProvider({ children }) {
     (patch) => setSession((s) => ({ ...s, profile: { ...(s.profile || {}), ...patch } })),
     [],
   )
+  const updateSchoolSettings = useCallback((patch) => setSettings((current) => ({ ...(current || {}), ...patch })), [])
 
   const signInAs = useCallback(
     async (role) => {
@@ -292,6 +293,7 @@ export function AppProvider({ children }) {
       denial: session.access === 'granted' ? null : session,
       booting,
       settings,
+      updateSchoolSettings,
       demoOn,
       setDemoOn,
       liveAvailable: isSupabaseConfigured,
@@ -328,7 +330,7 @@ export function AppProvider({ children }) {
          mislabel the day read `dayName` instead. */
       todayName: DAYS[Math.min(dayIndex(now), DAYS.length - 1)],
     }),
-    [session, booting, settings, holidays, demoOn, toasts, pushToast, dismissToast, setProfile, signInAs, signOut, refreshSession, motion, toggleMotion, theme, themePref, chooseTheme, now, simulating, jumpTo],
+    [session, booting, settings, updateSchoolSettings, holidays, demoOn, toasts, pushToast, dismissToast, setProfile, signInAs, signOut, refreshSession, motion, toggleMotion, theme, themePref, chooseTheme, now, simulating, jumpTo],
   )
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
