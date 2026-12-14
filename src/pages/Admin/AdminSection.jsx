@@ -18,6 +18,8 @@ import {
   History,
   KeyRound,
   Layers,
+  LogOut,
+  Monitor,
   Printer,
   ScanLine,
   School,
@@ -76,10 +78,12 @@ import {
   CardHead,
   Chip,
   ConfirmDialog,
+  Dropdown,
   EmptyState,
   Field,
   Input,
   Modal,
+  MenuItem,
   PageHeader,
   SearchSelect,
   Segmented,
@@ -159,7 +163,7 @@ export function AdminOverview() {
     todayKey,
     auditLimit,
   } = useSchoolData()
-  const { now, dayName, isWorkingDay, profile, simulating } = useApp()
+  const { now, dayName, isWorkingDay, profile, simulating, signOut, themePref, chooseTheme } = useApp()
   const navigate = useNavigate()
   const timezone = settings?.timezone || 'Asia/Kolkata'
   const livePeriod = currentPeriodIndex(now)
@@ -348,10 +352,39 @@ export function AdminOverview() {
             <Bell size={19} aria-hidden />
             {alerts.length ? <span className="admin-notification-count">{alerts.length}</span> : null}
           </Button>
-          <Button variant="ghost" className="admin-user-button" aria-label="Open school settings" onClick={() => navigate('/admin/settings')}>
-            <Avatar name={profile?.full_name || 'Administrator'} size="sm" tone="neutral" />
-            <ChevronDown size={14} aria-hidden />
-          </Button>
+          <Dropdown
+            align="end"
+            width="w-60"
+            label="Account menu"
+            trigger={({ open, toggle }) => (
+              <button
+                type="button"
+                className="admin-user-button"
+                aria-haspopup="menu"
+                aria-expanded={open}
+                aria-label="Account menu"
+                onClick={toggle}
+              >
+                <Avatar name={profile?.full_name || 'Administrator'} size="sm" tone="neutral" />
+                <ChevronDown size={14} aria-hidden />
+              </button>
+            )}
+          >
+            {({ close }) => (
+              <>
+                <p className="field-label px-1 pt-0.5 pb-1.5">{profile?.email || profile?.full_name || 'Administrator'}</p>
+                <MenuItem icon={SettingsIcon} onClick={() => { close(); navigate('/admin/settings') }}>
+                  School settings
+                </MenuItem>
+                <MenuItem icon={Monitor} active={themePref === 'system'} onClick={() => { close(); chooseTheme('system') }}>
+                  Follow device appearance
+                </MenuItem>
+                <MenuItem icon={LogOut} danger onClick={() => { close(); signOut() }}>
+                  Sign out
+                </MenuItem>
+              </>
+            )}
+          </Dropdown>
         </div>
       </div>
       <PageHeader
