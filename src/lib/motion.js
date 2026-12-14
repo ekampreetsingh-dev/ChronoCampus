@@ -82,9 +82,22 @@ export const STAGGER_ITEM = {
   animate: { opacity: 1, y: 0, transition: t(DURATION.base, EASE) },
 }
 
-/** Micro-interaction: what a control does under a pointer and under a press.
-    Two percent of scale on hover, one and a half on press — felt, not seen. */
-export const HOVER_LIFT = { y: -2 }
+/** Micro-interactions: what a control does under a pointer and under a press.
+
+    Four values, all transform-only, so answering a pointer never costs a layout —
+    and all four live here, because a component that types `{ y: -1 }` of its own
+    has quietly started a second vocabulary. That is what these replaced: the
+    gesture constants in the primitives spelled their own hover, one pixel here
+    and five percent there, while `HOVER_LIFT` sat in this file unused at a
+    different distance, which is two names for one idea and a third number for it.
+
+    `HOVER_LIFT` is a control rising under a pointer that can hover. `HOVER_GROW`
+    is an icon button, which has no room to rise and swells instead. `PRESS` is a
+    control being held. `TAP` is the larger tile — a menu item, a segment, a
+    reaction — where three percent would be theatrical and one and a half is felt
+    rather than seen. */
+export const HOVER_LIFT = { y: -1 }
+export const HOVER_GROW = { scale: 1.05 }
 export const TAP = { scale: 0.985 }
 export const PRESS = { scale: 0.97 }
 

@@ -71,19 +71,24 @@ export function Reveal({ children, className, y = 8, ...rest }) {
 
 /** A section that releases its children one after another as it enters. The
     parent is not the thing that animates; it only holds the schedule. */
-export function Stagger({ children, className, delay = 0, ...rest }) {
+/* `as` is here because a list is a `ul` and a row is an `li`, and a stagger that
+   could only be a `div` would have traded the semantics for the animation. The
+   element is the one the caller asked for; only the variants are added. */
+export function Stagger({ as = 'div', children, className, delay = 0, ...rest }) {
+  const Motion = motion[as] || motion.div
   return (
-    <motion.div className={className} variants={STAGGER} initial="initial" animate="animate" {...rest}>
+    <Motion className={className} variants={STAGGER} initial="initial" animate="animate" {...rest}>
       {children}
-    </motion.div>
+    </Motion>
   )
 }
 
-export function StaggerItem({ children, className, ...rest }) {
+export function StaggerItem({ as = 'div', children, className, ...rest }) {
+  const Motion = motion[as] || motion.div
   return (
-    <motion.div className={className} variants={STAGGER_ITEM} {...rest}>
+    <Motion className={className} variants={STAGGER_ITEM} {...rest}>
       {children}
-    </motion.div>
+    </Motion>
   )
 }
 

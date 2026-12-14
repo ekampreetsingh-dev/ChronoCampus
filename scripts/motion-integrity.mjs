@@ -69,7 +69,7 @@ const everywhere = (re) => {
 
 section('1 · the whole app animates with one vocabulary, kept in one file')
 
-const PRESETS = ['DURATION', 'EASE', 'EASE_SOFT', 'SPRING_SNAPPY', 'SHEET_SPRING', 'PAGE', 'RISE', 'STAGGER', 'STAGGER_ITEM', 'HOVER_LIFT', 'TAP', 'PRESS', 'MODAL', 'SCRIM', 'DRAWER_RIGHT', 'SHEET_UP', 'SHEET_DRAG', 'SHEET_DISMISS', 'POP', 'TOAST', 'COUNT', 't']
+const PRESETS = ['DURATION', 'EASE', 'EASE_SOFT', 'SPRING_SNAPPY', 'SHEET_SPRING', 'PAGE', 'RISE', 'STAGGER', 'STAGGER_ITEM', 'HOVER_LIFT', 'HOVER_GROW', 'TAP', 'PRESS', 'MODAL', 'SCRIM', 'DRAWER_RIGHT', 'SHEET_UP', 'SHEET_DRAG', 'SHEET_DISMISS', 'POP', 'TOAST', 'COUNT', 't']
 check('src/lib/motion.js exists and names every preset', PRESETS.every((name) => new RegExp(`export const ${name}\\b`).test(motion)), PRESETS.filter((n) => !new RegExp(`export const ${n}\\b`).test(motion)).join(', '))
 
 /* Stylesheet durations are the CSS half of the system and have their own rule
@@ -231,7 +231,22 @@ check('a counter stops its own animation when it is unmounted', /return \(\) => 
 section('7 · a control answers a pointer the same way everywhere')
 
 check('no component invents its own hover or press', everywhere(/while(Hover|Tap|Focus)=\{\{/).length === 0, everywhere(/while(Hover|Tap|Focus)=\{\{/).map((f) => f.path).join(', '))
-check('the two gestures live in the primitives, and a disabled control gets neither', /const GESTURE = \{ whileHover: \{ y: -1 \}, whileTap: PRESS \}/.test(primitives) && /gesture\(!off, GESTURE\)/.test(primitives))
+check('the gestures live in the primitives, and a disabled control gets neither', /const GESTURE = \{ whileHover: HOVER_LIFT, whileTap: PRESS \}/.test(primitives) && /const GESTURE_ICON = \{ whileHover: HOVER_GROW, whileTap: PRESS \}/.test(primitives) && /gesture\(!off, GESTURE\)/.test(primitives))
+/* The gestures used to spell their own numbers — `{ y: -1 }` and `{ scale: 1.05 }`
+   inline in the primitives — while `HOVER_LIFT` sat in the library at a different
+   distance and nothing played it: two names for one idea, three numbers for it,
+   and a preset that only looked like part of the vocabulary. So no gesture object
+   in a component may hold a literal, and no preset in the library may go
+   unconsumed. The second half is the motion equivalent of the unused-token check
+   in §11, and it is what caught `HOVER_LIFT` and `TAP`. */
+const gestureLiterals = [...primitives.matchAll(/while(?:Hover|Tap):\s*\{[^}]*\}/g)].map((m) => m[0])
+check('no component types a gesture value of its own', gestureLiterals.length === 0, gestureLiterals.join(' | ') || 'none')
+const outside = files.filter((f) => !f.path.endsWith('src/lib/motion.js')).map((f) => f.text).join('\n')
+/* Consumed by a component, or by another preset: `SHEET_SPRING` is played by
+   `SHEET_UP` and by nothing else, which is not the same as being dead. */
+const plays = (name) => new RegExp(`\\b${name}\\b`).test(outside) || (motion.match(new RegExp(`\\b${name}\\b`, 'g')) || []).length > 1
+const deadPresets = PRESETS.filter((name) => !plays(name))
+check('every preset in the vocabulary has something that plays it', deadPresets.length === 0, deadPresets.join(', ') || `all ${PRESETS.length}`)
 check('the shared indicator is one element per list, not one per item', (shell.match(/layoutId=\{indicatorId\}/g) || []).length === 1)
 check('the drawer’s indicator does not animate its layout inside a subtree that is leaving', /scope === 'drawer' \? \(\s*<span className="nav-active"/.test(shell))
 check('the tab rule slides without stretching between tabs of different widths', /layoutId=\{`tab-line-\$\{lineId\}`\} layout="position"/.test(primitives))

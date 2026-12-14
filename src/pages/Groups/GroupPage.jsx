@@ -18,6 +18,7 @@ import { db } from '../../lib/supabase'
 import { useApp } from '../../context/AppContext'
 import { pitchStore } from '../../lib/pitchStore'
 import { GROUP_ROLE, can, isLocked, memberBadge } from '../../lib/groups'
+import { Stagger, StaggerItem } from '../../components/ui/motion'
 import {
   Alert,
   Avatar,
@@ -414,8 +415,12 @@ function Feed({ group, perms, profile, query, filter, onChanged }) {
     )
   }
 
+  /* A feed arrives one post at a time rather than all at once: the pinned posts
+     first, then the rest, on the same schedule the dashboards use. The variants
+     travel through the plain wrapper div, so the pinned group is not a second
+     stagger inside the first. */
   return (
-    <div className="flex flex-col gap-3">
+    <Stagger className="flex flex-col gap-3">
       {pinned.length ? (
         <div className="flex flex-col gap-3">
           {pinned.map((p) => (
@@ -426,7 +431,7 @@ function Feed({ group, perms, profile, query, filter, onChanged }) {
       {rest.map((p) => (
         <Post key={p.id} post={p} group={group} perms={perms} profile={profile} onChanged={onChanged} />
       ))}
-    </div>
+    </Stagger>
   )
 }
 
@@ -448,7 +453,7 @@ function Post({ post, group, perms, profile, onChanged }) {
   }
 
   return (
-    <article data-tone={tone} className="post" data-pinned={post.pinned || undefined}>
+    <StaggerItem as="article" data-tone={tone} className="post" data-pinned={post.pinned || undefined}>
       <header className="flex items-center gap-3 mb-2.5">
         <Avatar name={post.author_name || ''} size="sm" tone={tone} />
         <div className="min-w-0 flex-1">
@@ -574,7 +579,7 @@ function Post({ post, group, perms, profile, onChanged }) {
         body="It disappears from the group feed for everyone. The class history keeps a record that it existed."
         confirmLabel="Delete post"
       />
-    </article>
+    </StaggerItem>
   )
 }
 
