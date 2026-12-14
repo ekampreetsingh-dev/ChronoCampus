@@ -115,11 +115,28 @@ const usedKeyframes = [...css.matchAll(/animation:\s*([\w-]+)/g)].map((m) => m[1
 const dead = keyframes.map(([, name]) => name).filter((name) => !usedKeyframes.includes(name))
 check('every keyframe has something that uses it', dead.length === 0, dead.join(', '))
 
+/* A layout property in a transition means every frame of it re-lays out the page,
+   so there is allowed to be exactly one, and it is the rail's collapse: a column
+   in flow has no transform that shrinks it without distorting the labels inside
+   it. It is spelled in the stylesheet rather than as a utility on the element so
+   its duration comes off the same scale as everything else — `duration-300` on
+   the aside was a number typed in a component, 40ms off the sidebar's own. */
 const layoutTransitions = [...css.matchAll(/transition:[^;]*\b(width|height|top|left|right|bottom|margin|padding|inset)\b/g)]
-check('no stylesheet transition animates a layout property', layoutTransitions.length === 0, layoutTransitions.map((m) => m[0].trim()).join(' | '))
+check('the rail’s collapse is the one transition that animates a layout property', layoutTransitions.length === 1 && /\.nav-rail\s*{[^}]*transition:\s*width var\(--t-sidebar\) var\(--ease-glass\)/.test(css), layoutTransitions.map((m) => m[0].trim()).join(' | ') || 'none')
+const sidebarMs = Number((css.match(/--t-sidebar:\s*(\d+)ms/) || [])[1])
+const sidebarJs = Number((scaleBlock.match(/sidebar:\s*([0-9.]+)/) || [])[1])
+check('and it takes the sidebar’s own duration, in both engines', sidebarMs === Math.round(sidebarJs * 1000), `css ${sidebarMs}ms vs js ${sidebarJs}s`)
 
-const arbitrary = everywhere(/transition-\[(width|height|top|left|right|bottom|margin|padding)\]/)
-check('the rail is the one thing that animates a width, because it has no other way to collapse', arbitrary.length === 1 && arbitrary[0].path.endsWith('AppShell.jsx') && arbitrary[0].match === 'transition-[width]', arbitrary.map((f) => `${f.path}: ${f.match}`).join(' | '))
+const arbitrary = everywhere(/transition-\[/)
+check('no component types a transition of its own', arbitrary.length === 0, arbitrary.map((f) => `${f.path}: ${f.match}`).join(' | ') || 'none')
+
+/* Paint is not free either. A `box-shadow` or `filter` transition re-rasterizes
+   the blur on every frame — one card's hover was a 44px shadow re-drawn 24 times
+   on a 120Hz panel — so the expensive paint properties are banned from
+   transitions outright, and a hover that needs to gain a shadow fades in a layer
+   that already has one. */
+const painted = [...css.matchAll(/transition:[^;]*(box-shadow|filter)[^;]*/g)].map((m) => m[0].trim().slice(0, 90))
+check('no transition re-rasterizes a shadow or a filter', painted.length === 0, painted.join(' | ') || 'none')
 
 check('nothing reaches for transition-all', everywhere(/transition-all/).length === 0)
 
@@ -157,7 +174,7 @@ section('4 · glass only where something moves behind it')
    lands on the wash's own bloom with nothing moving behind it, so its backdrop is
    sampled once. Everything else — above all a surface that holds content —
    stays opaque, because blurring a flat colour is paying for nothing. */
-const GLASS = ['.nav-rail', '.bottombar', '.nav-sheet', '.scrim', '.modal', '.drawer', '.pop', '.toast', '.login-shell']
+const GLASS = ['.nav-rail', '.bottombar', '.nav-sheet', '.scrim', '.modal', '.drawer', '.pop', '.toast', '.login-shell', '.tbl thead th']
 const glassCss = css.replace(/\/\*[\s\S]*?\*\//g, '')
 const blurred = [...glassCss.matchAll(/([^{}\n]+)\{([^{}]*)\}/g)]
   .filter(([, , body]) => /backdrop-filter:/.test(body))
@@ -370,8 +387,16 @@ section('11 · the palette is one a parent can read at nine in the evening, and 
     const [br, bg, bb] = rgbOf(behind)
     return hex([r * a + br * (1 - a), g * a + bg * (1 - a), b * a + bb * (1 - a)])
   }
+  /* The phone bar's blur is smaller than the rail's on purpose, and the reason is
+     a frame budget: the rail has nothing moving behind it, the bar has the whole
+     page scrolling under it, and a backdrop filter is re-sampled every frame it
+     does. Blur cost grows with radius, so the surface that moves pays less. */
+  const px = (name) => Number((token(name).match(/([\d.]+)px/) || [])[1])
+  check('the surface the page scrolls under is blurred less than the one it does not', px('--blur-bar') < px('--blur-chrome') && px('--blur-chrome') < px('--blur-overlay'), `bar ${px('--blur-bar')}px · rail ${px('--blur-chrome')}px · overlay ${px('--blur-overlay')}px`)
+  check('and the bar really wears the smaller one', /\.bottombar\s*{[^}]*backdrop-filter:\s*blur\(var\(--blur-bar\)\)/.test(css))
+
   const brightest = token('--glass-1')
-  for (const [layer, veilName] of [['rail', '--veil-rail'], ['phone bar', '--veil-bar'], ['sheet', '--veil-sheet'], ['popover and the door', '--veil-pop']]) {
+  for (const [layer, veilName] of [['rail', '--veil-rail'], ['phone bar', '--veil-bar'], ['sheet', '--veil-sheet'], ['popover and the door', '--veil-pop'], ['sticky table head', '--veil-head']]) {
     const veil = token(veilName)
     check(`the ${layer} names its own veil, and that veil is translucent`, rgbaOf(veil)?.[3] > 0.5 && rgbaOf(veil)?.[3] < 1, `${veilName}: ${veil}`)
     for (const [name, floor] of prose) {
@@ -526,7 +551,10 @@ section('11 · the palette is one a parent can read at nine in the evening, and 
      types its own number, and the number drifts off the scale one page at a time
      until no two cards agree. So neither is allowed: no arbitrary radius in a
      component, and no radius in the stylesheet that is not a token. */
-  const offScale = [...glassCss.matchAll(/border-radius:\s*([^;}]+)/g)].map((m) => m[1].trim()).filter((v) => v !== '0' && !/^var\(--radius-/.test(v))
+  /* `0` and `inherit` are not steps off the scale: the first is a square corner
+     and the second is a layer — a hover shadow, a pseudo edge — taking whichever
+     radius the element it belongs to already has. */
+  const offScale = [...glassCss.matchAll(/border-radius:\s*([^;}]+)/g)].map((m) => m[1].trim()).filter((v) => v !== '0' && v !== 'inherit' && !/^var\(--radius-/.test(v))
   check('every radius in the stylesheet is a step of the scale', offScale.length === 0, offScale.join(' | ') || 'none')
   const arbitrary = everywhere(/rounded-\[/)
   check('and no component types a radius of its own', arbitrary.length === 0, arbitrary.map((f) => f.path).join(', ') || 'none')

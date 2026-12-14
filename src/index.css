@@ -153,8 +153,18 @@
   --veil-pop: rgba(20, 23, 31, 0.78);
   --veil-sheet: rgba(15, 18, 24, 0.8);
   --blur-chrome: 22px;
+  /* The phone bar gets a smaller blur than the rail, and the reason is a frame
+     budget rather than a look: the rail has nothing moving behind it, while the
+     page scrolls under the bar continuously, so every scrolled frame re-samples
+     and re-filters it. Blur cost grows with its radius, and 16px on a 62px bar is
+     indistinguishable from 22px while costing a third less per frame. */
+  --blur-bar: 16px;
   --blur-overlay: 30px;
   --saturate: 1.6;
+  /* A sticky head is chrome with content passing under it, so it is a material
+     too — and it wants more veil than the rail, because the thing behind it is
+     dense text rather than an empty canvas. */
+  --veil-head: rgba(16, 19, 26, 0.86);
 
   /* Text: three steps and one accent, soft white rather than pure white. Pure
      #fff on near-black is the harshest pairing a screen can make and it is what
@@ -176,6 +186,13 @@
   --cell-empty: rgba(255, 255, 255, 0.02);
 
   /* Chrome the shell measures itself against. */
+  /* The rail's collapse is the one width transition in the app, and its duration
+     is a token for the same reason the curve is: `DURATION.sidebar` in the motion
+     library and this have to be one number, or a CSS transition and a Framer
+     animation of the same gesture disagree about how long it takes. It was
+     `duration-300` on the element — a number typed in a component, 40ms off the
+     scale it belonged to. */
+  --t-sidebar: 260ms;
   --nav-bar-h: 62px;
   --sheet-max: min(84dvh, 620px);
   --tap-min: 44px;
@@ -599,6 +616,12 @@
     background: var(--veil-rail);
     backdrop-filter: blur(var(--blur-chrome)) saturate(var(--saturate));
     -webkit-backdrop-filter: blur(var(--blur-chrome)) saturate(var(--saturate));
+    /* The one honest width animation: the rail is a column in flow, so collapsing
+       it is the page changing width and there is no transform that does that
+       without distorting the labels inside. What keeps it cheap is that it is the
+       only thing animating here — the labels cross-fade on opacity, the mark and
+       the account block are pinned, and nothing else in the shell moves. */
+    transition: width var(--t-sidebar) var(--ease-glass);
   }
 
   .nav-group-label {
@@ -780,8 +803,8 @@
     height: var(--nav-bar-h);
     border-top: 1px solid var(--color-line);
     background: var(--veil-bar);
-    backdrop-filter: blur(var(--blur-chrome)) saturate(var(--saturate));
-    -webkit-backdrop-filter: blur(var(--blur-chrome)) saturate(var(--saturate));
+    backdrop-filter: blur(var(--blur-bar)) saturate(var(--saturate));
+    -webkit-backdrop-filter: blur(var(--blur-bar)) saturate(var(--saturate));
     box-shadow: var(--edge-glass);
   }
   .bottombar-item {
@@ -953,14 +976,33 @@
      it comes up a millimetre, its edge brightens a step and its lift deepens. On
      black a shadow is nearly invisible, so the edge does the work a shadow does
      on paper — and the movement is what the eye actually catches. */
+  /* A hover that lifts. The lift is a transform, and the shadow it gains is a
+     layer of its own that fades in — because transitioning `box-shadow` means
+     re-rasterizing a 44px blur on every frame of the hover, which was the one
+     genuinely expensive paint in this file and the reason a cursor sweeping a
+     dashboard of raised cards could cost frames. Both halves of the gesture are
+     composited now: a transform on the card, an opacity on its shadow. */
   .card-raise {
-    transition: transform 0.2s var(--ease-glass), border-color 0.2s var(--ease-glass),
-      box-shadow 0.2s var(--ease-glass);
+    position: relative;
+    transition: transform 0.2s var(--ease-glass);
+  }
+  .card-raise::after {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    z-index: -1;
+    border-radius: inherit;
+    border: 1px solid var(--color-line);
+    box-shadow: var(--shadow-raise);
+    opacity: 0;
+    transition: opacity 0.2s var(--ease-glass), border-color 0.2s var(--ease-glass);
+    pointer-events: none;
   }
   .card-raise:hover {
-    border-color: var(--color-line);
-    box-shadow: var(--shadow-raise);
     transform: translateY(-1px);
+  }
+  .card-raise:hover::after {
+    opacity: 1;
   }
   .well {
     background: var(--well);
@@ -1646,7 +1688,13 @@
     position: sticky;
     top: 0;
     z-index: 2;
-    background: var(--board-head);
+    /* Frosted, and it has to be: this head is sticky inside a capped scroller, so
+       rows pass underneath it, and an opaque head hides that the table continues
+       while a translucent one shows the rows sliding beneath — which is the
+       reader's only evidence that the head is pinned and not merely first. */
+    background: var(--veil-head);
+    backdrop-filter: blur(var(--blur-chrome)) saturate(var(--saturate));
+    -webkit-backdrop-filter: blur(var(--blur-chrome)) saturate(var(--saturate));
     text-align: left;
     padding: 9px 12px;
     font-family: var(--font-display);

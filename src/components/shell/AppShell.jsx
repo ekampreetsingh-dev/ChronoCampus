@@ -129,7 +129,9 @@ function Sidebar({ role, collapsed, onToggle, onNavigate, mobile }) {
                material, and a second opaque panel inside it would be a panel
                floating on a panel. */
             'flex flex-col h-full w-full min-h-0'
-          : `nav-rail shrink-0 flex flex-col border-r border-[color:var(--color-line)] transition-[width] duration-300 ease-[var(--ease-glass)] ${
+          : /* The collapse transition is `.nav-rail`'s own, in the stylesheet,
+               so its duration comes from the same scale as everything else. */
+            `nav-rail shrink-0 flex flex-col border-r border-[color:var(--color-line)] ${
               collapsed ? 'w-[74px]' : 'w-[254px]'
             }`
       }
