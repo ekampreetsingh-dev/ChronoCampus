@@ -233,8 +233,13 @@ function Sidebar({ role, collapsed, onToggle, onNavigate, mobile }) {
             menu, while the visible switch directly flips light and dark. */}
         {role === 'admin' && !(collapsed && !mobile) ? (
           <div className="admin-school-brand">
-            <Brand to={`/${role}`} />
-            <span>{settings?.school_motto?.trim() || 'Academic operations portal'}</span>
+            <Brand
+              to={`/${role}`}
+              stacked
+              showProduct={false}
+              className="admin-school-brand-link"
+            />
+            <span className="admin-school-motto">{settings?.school_motto?.trim() || 'Academic operations portal'}</span>
           </div>
         ) : null}
         {collapsed && !mobile ? null : (

@@ -32,7 +32,7 @@ export function Mark({ size = 34, className }) {
   )
 }
 
-export default function Brand({ compact, to = '/', showWord = true }) {
+export default function Brand({ compact, to = '/', showWord = true, showProduct = true, stacked = false, className = '' }) {
   const { settings } = useApp()
   const [failedLogo, setFailedLogo] = useState('')
   const logoUrl = settings?.logo_url || ''
@@ -43,7 +43,7 @@ export default function Brand({ compact, to = '/', showWord = true }) {
   return (
     <NavLink
       to={to}
-      className={`flex items-center gap-2.5 min-w-0 rounded-xl px-1 ${word ? 'overflow-hidden' : ''}`}
+      className={`brand flex min-w-0 rounded-xl px-1 ${stacked ? 'flex-col items-center gap-2 text-center w-full' : 'items-center gap-2.5'} ${word ? 'overflow-hidden' : ''} ${className}`}
       aria-label={`${schoolName} home`}
     >
       {logoUrl && failedLogo !== logoUrl ? (
@@ -59,13 +59,15 @@ export default function Brand({ compact, to = '/', showWord = true }) {
         <Mark size={compact ? 30 : 34} className="shrink-0" />
       )}
       {word ? (
-        <span className="min-w-0 overflow-hidden">
-          <span className="block display text-md font-extrabold leading-none tracking-tight t1 truncate" title={schoolName}>
+        <span className={`min-w-0 ${stacked ? 'w-full' : 'overflow-hidden'}`}>
+          <span className={`block display text-md font-extrabold tracking-tight t1 ${stacked ? 'brand-school-name' : 'leading-none truncate'}`} title={schoolName}>
             {schoolName}
           </span>
-          <span className="block text-2xs t3 font-semibold tracking-[0.09em] uppercase mt-1 whitespace-nowrap">
-            ChronoCampus
-          </span>
+          {showProduct ? (
+            <span className="block text-2xs t3 font-semibold tracking-[0.09em] uppercase mt-1 whitespace-nowrap">
+              ChronoCampus
+            </span>
+          ) : null}
         </span>
       ) : null}
     </NavLink>
