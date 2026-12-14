@@ -16,6 +16,7 @@ import {
 import { AnimatePresence, motion } from 'framer-motion'
 import { subjectShort, subjectTone, roomShort, roomTone } from '../../lib/subjects'
 import { DRAWER_RIGHT, HOVER_GROW, HOVER_LIFT, MODAL, POP, PRESS, SCRIM, SPRING_SNAPPY, STAGGER_ITEM, TAP, TOAST } from '../../lib/motion'
+import { CountUp } from './motion'
 
 /* Card and Stat are the app's two widgets, and a dashboard is a grid of them, so
    both can take part in a stagger. Only the tags this app actually passes to `as`
@@ -1205,7 +1206,17 @@ export function Stat({ label, value, sub, subTone, hint, title, tone = 'brand', 
       </div>
       <div className="flex items-end justify-between gap-2 min-w-0">
         <p className="num text-2xl font-extrabold t1 leading-none truncate" title={String(value)}>
-          {value}
+          {/* A figure that is a number arrives by counting, because a dashboard
+              whose numbers simply appear gives the eye nothing to hold while it
+              learns which figure is which; a figure that is a sentence — "30 of
+              40 minutes left" — stays a sentence, because counting through prose
+              is noise. `settle()` in the harnesses waits for the text to stop
+              changing, so a count is never read mid-flight. */}
+          {typeof value === 'number' ? (
+            <CountUp value={value} decimals={Number.isInteger(value) ? 0 : 1} />
+          ) : (
+            value
+          )}
         </p>
         {typeof trend === 'number' ? (
           <span
