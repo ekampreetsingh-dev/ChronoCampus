@@ -1539,96 +1539,38 @@ section('11 · the door is frosted glass, offers one way in per audience, and te
   check('opening the door and walking through it complained about nothing', noisy.length === 0, [...new Set(noisy.map((m) => m.slice(0, 140)))].slice(0, 3).join(' | ') || 'quiet')
 }
 
-/* == 12 · admin: four categories behind one switcher, and the route decides == */
+/* == 12 · admin: every shelf remains visible, and deep links stay active == */
 
-section('12 · admin: the rail shows one category at a time, the route decides which, and the choice is kept')
+section('12 · admin: all four navigation shelves stay visible on desktop and tablet')
 {
-  const CAT_KEY = 'chronocampus.category.admin'
   const nav = () => aside()?.querySelector('nav') || null
-  const activeLink = () => aside()?.querySelector('a.nav-item.is-active')?.getAttribute('href') || null
-  const expected = (cat) => [...cat.items.map((i) => i.to), ...ADMIN_SHARED.map((i) => i.to)]
-
-  window.localStorage.removeItem(CAT_KEY)
+  const groupLabels = () => [...(nav()?.querySelectorAll('.nav-group-label') || [])].map((el) => text(el))
+  const expectedGroups = NAV.admin.map((g) => g.group)
+  clearRail()
   await setWidth(1440)
   await enterRole(ROLES[0])
+  check('the sidebar shows all four admin categories and ChronoConnect together', groupLabels().join(' · ') === expectedGroups.join(' · '), groupLabels().join(' · '))
+  check('every admin destination is visible without switching categories', destinations('admin').every((d) => sidebarLinks().includes(d.to)), `${sidebarLinks().length} links`)
+  check('all admin destination counts match navigation configuration', sidebarLinks().length === destinations('admin').length, `${sidebarLinks().length} vs ${destinations('admin').length}`)
+  check('admin navigation links stay under admin routes', sidebarLinks().every((href) => href === '/admin' || href.startsWith('/admin/')), sidebarLinks().filter((href) => href !== '/admin' && !href.startsWith('/admin/')).join(' '))
+  check('the home link is active on the overview', Boolean(aside().querySelector('a[href="/admin"][aria-current="page"]')))
 
-  /* Where the switcher sits is part of what it means: below the mark, above the
-     list, so the reader meets the question "which shelf am I looking at" before
-     the shelf. */
-  const kids = () => [...aside().children]
-  check(
-    'the switcher sits below the mark and above the list',
-    kids().length === 4 && kids()[1].contains(catSwitch(aside())) && kids()[2] === nav(),
-    `${kids().length} children: ${kids().map((k) => (k.className || '').split(' ')[0] || k.tagName).join(' · ')}`,
-  )
-  check('the rail opens on the category that owns the page it opened', catLabel(aside()) === 'Academic Operations', catLabel(aside()))
-  check('and shows that category, plus the one destination that belongs to none', sidebarLinks().join(' ') === expected(ADMIN_CATEGORIES[0]).join(' '), sidebarLinks().join(' '))
-
-  /* Choosing a category is a way of looking, not a way of travelling: the list
-     changes and the reader stays exactly where they were. */
-  const pageWas = mainEl()
-  const wordsWere = text(mainEl()).slice(0, 60)
-  await chooseCategory(aside(), 'People')
-  check('choosing a category changes the list', sidebarLinks().join(' ') === expected(ADMIN_CATEGORIES[1]).join(' '), sidebarLinks().join(' '))
-  check('and does not move the reader', mainEl() === pageWas && text(mainEl()).slice(0, 60) === wordsWere && activeLink() === null, `still the same page, active link ${activeLink() || 'none — the reader is on another shelf'}`)
-  check('the switcher names the category being shown', catLabel(aside()) === 'People', catLabel(aside()))
-  click(catSwitch(aside()))
-  await waitFor(() => catMenu(aside()), { timeout: 4000, label: 'the category menu' })
-  const offered = catChoices(aside()).map((el) => text(el).trim())
-  const marked = catChoices(aside()).filter((el) => el.getAttribute('data-active') != null).map((el) => text(el).trim())
-  check('the menu offers all four categories', offered.join(' · ') === ADMIN_CATEGORIES.map((c) => c.label).join(' · '), offered.join(' · '))
-  check('and marks the one being shown, and only that one', marked.join(' · ') === 'People', marked.join(' · ') || 'none marked')
-  click(catSwitch(aside()))
-  await sleep(240)
-  check('the choice is kept for the next visit', window.localStorage.getItem(CAT_KEY) === 'people', String(window.localStorage.getItem(CAT_KEY)))
-
-  /* The route has the first word. A deep link, a search result or a line in a
-     report lands the reader on a page, and a rail offering a different category
-     than the page belongs to is arguing with them about where they are. */
   unmount(container)
   mount(container, ['/admin/sections'])
   await waitFor(() => aside() && mainEl() && text(mainEl()).length > 120, { timeout: 20000, label: 'the structure page' })
   await settle({ min: 320 })
-  check(
-    'a deep link opens its own category over the remembered one',
-    catLabel(aside()) === 'Structure' && sidebarLinks().includes('/admin/sections') && window.localStorage.getItem(CAT_KEY) === 'structure',
-    `${catLabel(aside())} · remembered ${window.localStorage.getItem(CAT_KEY)}`,
-  )
+  check('a deep link keeps all categories visible and marks its own destination', groupLabels().join(' · ') === expectedGroups.join(' · ') && Boolean(aside().querySelector('a[href="/admin/sections"][aria-current="page"]')), groupLabels().join(' · '))
 
-  /* One destination belongs to no category — a class group holds people, notices
-     and academic work at once — so it is filed under all of them rather than
-     hidden behind whichever one somebody happened to choose. */
-  const shared = []
-  for (const cat of ADMIN_CATEGORIES) {
-    await chooseCategory(aside(), cat.label)
-    shared.push(sidebarLinks().includes(ADMIN_SHARED[0].to) ? cat.id : `missing from ${cat.id}`)
-  }
-  check('the destination in no category is reachable from all four', shared.every((id) => ADMIN_CATEGORIES.some((c) => c.id === id)), shared.join(' · '))
-  click(await railLink(ADMIN_SHARED[0].to, aside()))
-  await waitFor(() => activeLink() === ADMIN_SHARED[0].to, { timeout: 20000, label: 'the class groups page' })
-  await settle({ min: 320 })
-  check('and opening it leaves the rail on the category the reader was in', catLabel(aside()) === ADMIN_CATEGORIES[3].label, catLabel(aside()))
-
-  /* A tablet keeps a rail and collapses it, so the switcher has to survive being
-     74px wide: an icon with the category in its name and in a tooltip, and all
-     four categories still behind it. */
-  window.localStorage.removeItem(CAT_KEY)
   clearRail()
   unmount(container)
   await setWidth(900)
   mount(container, ['/admin'])
   await waitFor(() => aside() && mainEl(), { timeout: 20000, label: 'the tablet rail' })
   await settle({ min: 320 })
-  check(
-    'a collapsed rail keeps the switcher, as an icon rather than a word',
-    Boolean(catSwitch(aside())) && text(catSwitch(aside())).trim() === '' && (catSwitch(aside()).getAttribute('aria-label') || '') === 'Navigation category: Academic Operations. Choose another.',
-    `'${text(catSwitch(aside()))}' · ${catSwitch(aside())?.getAttribute('aria-label')}`,
-  )
-  const tablet = await reachableFrom(nav, aside())
-  check('and a collapsed rail still reaches every destination behind it', destinations('admin').every((d) => tablet.includes(d.to)), `${tablet.length} of ${destinations('admin').length}`)
+  const tabletLinks = sidebarLinks()
+  check('the collapsed tablet rail keeps every admin destination reachable', destinations('admin').every((d) => tabletLinks.includes(d.to)), `${tabletLinks.length} of ${destinations('admin').length}`)
   await setWidth(1440)
 }
-
 /* ================================= summary ================================= */
 
 console.log('')

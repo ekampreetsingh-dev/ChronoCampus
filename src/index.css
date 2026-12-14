@@ -531,21 +531,19 @@
     -webkit-text-size-adjust: 100%;
   }
 
-  /* Two soft blooms behind the whole app, painted once and never animated. On a
-     flat near-black canvas a translucent panel has nothing to refract and reads
-     as a grey rectangle somebody made slightly see-through; this is what makes
-     the glass a material. They sit at 7% and 9% — atmosphere, not decoration —
-     and they hang off `body` rather than a component so no page has to remember
-     to ask for them. */
+  /* The two hand-drawn, translucent wave fields match the reference composition
+     and sit behind the complete app, so every workspace gets the same canvas. */
   body::before {
     content: '';
     position: fixed;
     inset: 0;
     z-index: 0;
     pointer-events: none;
-    background:
-      radial-gradient(70rem 44rem at 6% -8%, var(--ambient-cool), transparent 62%),
-      radial-gradient(62rem 42rem at 98% 106%, var(--ambient-warm), transparent 60%);
+    background: url('./assets/dashboard-waves-dark.svg') center / 100% 100% no-repeat;
+  }
+
+  :root[data-theme='light'] body::before {
+    background-image: url('./assets/dashboard-waves-light.svg');
   }
 
   body {
@@ -2664,5 +2662,481 @@
     color: var(--paper-ink);
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+}
+
+/* Shared glass language for every role and route. Surfaces use static gradients
+   and theme tokens, keeping the finish consistent without per-page mock data or
+   a backdrop blur that would be re-painted while scrolling. */
+.card,
+.panel {
+  border-radius: var(--radius-lg);
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--glass-2) 88%, transparent),
+    color-mix(in srgb, var(--glass-1) 96%, transparent)
+  );
+  box-shadow: var(--edge-glass), var(--shadow-ambient);
+}
+.page-heading h1.display {
+  font-size: clamp(26px, 2.7vw, 36px);
+  letter-spacing: -0.045em;
+  line-height: 1.1;
+}
+.page-heading > div > div:first-child > p {
+  max-width: 78ch;
+  font-size: var(--text-sm);
+}
+.section-heading h2.display {
+  letter-spacing: -0.03em;
+}
+.stat-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-md);
+}
+@media (max-width: 639px) {
+  .page-heading h1.display {
+    font-size: 25px;
+  }
+  .stat-icon {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+/* Desktop dashboard composition follows the reference: the live school day on
+   the left, analytics in the centre, and calendar/decisions on the right. The
+   source wrappers become transparent to the grid, so every panel remains the
+   original live component with its existing controls and data. */
+@media (min-width: 1440px) {
+  .admin-dashboard {
+    display: grid;
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr) minmax(0, 0.94fr);
+    grid-template-areas:
+      'topbar topbar topbar'
+      'header header header'
+      'stats stats stats'
+      'timetable chart upcoming'
+      'timetable coverage upcoming'
+      'alerts activity events'
+      'quick quick quick';
+    gap: 14px;
+    row-gap: 14px;
+    align-items: start;
+  }
+  .admin-dashboard-header { margin-top: 28px; margin-bottom: 12px; }
+  .admin-dashboard-topbar { grid-area: topbar; }
+  .admin-dashboard-header { grid-area: header; }
+  .admin-dashboard-stats { grid-area: stats; }
+  .admin-dashboard-analysis-row,
+  .admin-dashboard-school-day-row,
+  .admin-dashboard-ops-row,
+  .admin-dashboard-calendar-wrap { display: contents; }
+  .admin-dashboard-analysis-row > :first-child { grid-area: chart; }
+  .admin-dashboard-analysis-row > :nth-child(2) { grid-area: coverage; }
+  .admin-dashboard-school-day-row > :first-child { grid-area: timetable; }
+  .admin-dashboard-calendar-wrap > :first-child { grid-area: upcoming; }
+  .admin-dashboard-calendar-wrap > :nth-child(2) { grid-area: events; }
+  .admin-dashboard-ops-row > :first-child { grid-area: alerts; }
+  .admin-dashboard-ops-row > :nth-child(2) { grid-area: activity; }
+  .admin-dashboard > .card:last-child { grid-area: quick; }
+  .admin-dashboard > .admin-dashboard-analysis-row,
+  .admin-dashboard > .admin-dashboard-school-day-row,
+  .admin-dashboard > .admin-dashboard-ops-row {
+    gap: inherit;
+  }
+  .admin-dashboard > .admin-dashboard-school-day-row > :first-child {
+    grid-row: 4 / span 2;
+    height: 100%;
+  }
+  .admin-dashboard-calendar-wrap > :first-child {
+    grid-row: 4 / span 2;
+    height: 100%;
+  }
+}
+@media (min-width: 1024px) and (max-width: 1439px) {
+  .admin-dashboard {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      'topbar topbar'
+      'header header'
+      'stats stats'
+      'timetable timetable'
+      'chart coverage'
+      'upcoming alerts'
+      'activity activity'
+      'events events'
+      'quick quick';
+    gap: 14px;
+    align-items: start;
+  }
+  .admin-dashboard-topbar { grid-area: topbar; }
+  .admin-dashboard-header { grid-area: header; }
+  .admin-dashboard-stats { grid-area: stats; }
+  .admin-dashboard-analysis-row,
+  .admin-dashboard-school-day-row,
+  .admin-dashboard-ops-row,
+  .admin-dashboard-calendar-wrap { display: contents; }
+  .admin-dashboard-analysis-row > :first-child { grid-area: chart; }
+  .admin-dashboard-analysis-row > :nth-child(2) { grid-area: coverage; }
+  .admin-dashboard-school-day-row > :first-child { grid-area: timetable; }
+  .admin-dashboard-calendar-wrap > :first-child { grid-area: upcoming; }
+  .admin-dashboard-calendar-wrap > :nth-child(2) { grid-area: events; }
+  .admin-dashboard-ops-row > :first-child { grid-area: alerts; }
+  .admin-dashboard-ops-row > :nth-child(2) { grid-area: activity; }
+  .admin-dashboard > .card:last-child { grid-area: quick; }
+}
+
+/* Reference-led dashboard treatment. Keep the ambient washes static so scrolling
+   and hover states stay compositor-friendly, including on high refresh displays. */
+.admin-dashboard {
+  isolation: isolate;
+  position: relative;
+}
+.admin-dashboard::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -24px -36px;
+  pointer-events: none;
+  background: none;
+}
+.admin-dashboard-header h1 {
+  font-size: clamp(26px, 3.2vw, 38px);
+  letter-spacing: -0.045em;
+  line-height: 1.1;
+}
+.admin-dashboard-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  min-width: 0;
+}
+.admin-dashboard-search {
+  flex: 1 1 420px;
+  max-width: 560px;
+}
+.admin-dashboard-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.admin-session-button {
+  min-height: 54px;
+  padding: 7px 13px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--glass-2) 72%, transparent);
+  box-shadow: var(--edge-glass), var(--shadow-ambient);
+}
+.admin-session-button > span {
+  display: grid;
+  text-align: left;
+  line-height: 1.2;
+}
+.admin-session-button small {
+  color: var(--text-3);
+  font-size: 10px;
+}
+.admin-session-button strong {
+  color: var(--text-1);
+  font-size: 12px;
+}
+.admin-top-divider {
+  height: 30px;
+  border-left: 1px solid var(--color-line-strong);
+}
+.admin-icon-button,
+.admin-user-button {
+  position: relative;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-line);
+  background: color-mix(in srgb, var(--glass-2) 72%, transparent);
+}
+.admin-notification-count {
+  position: absolute;
+  top: -4px;
+  right: -2px;
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding-inline: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--color-danger);
+  color: var(--text-1);
+  font-size: 10px;
+  font-weight: 700;
+}
+.admin-user-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 9px 4px 4px;
+}
+.admin-dashboard-header > div > div:first-child > p {
+  max-width: 70ch;
+  font-size: var(--text-sm);
+}
+.admin-dashboard .field-label,
+.admin-dashboard .meta {
+  font-family: var(--font-sans);
+  letter-spacing: 0;
+}
+.admin-dashboard .field-label {
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: none;
+}
+.admin-dashboard .meta {
+  font-size: 12px;
+  line-height: 1.45;
+}
+.admin-dashboard .num {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.admin-dashboard-clock {
+  min-height: 54px;
+  padding: 8px 14px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  color: var(--color-brand-strong);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--glass-2) 80%, transparent), color-mix(in srgb, var(--glass-1) 94%, transparent));
+  box-shadow: var(--edge-glass), var(--shadow-ambient);
+  white-space: nowrap;
+}
+.admin-dashboard-clock strong {
+  color: var(--text-1);
+  font-size: 16px;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.admin-dashboard-clock small {
+  color: var(--text-3);
+  font-size: 11px;
+  line-height: 1.4;
+}
+.admin-week-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0 0 10px;
+  padding: 5px 0 10px;
+  border-bottom: 1px solid var(--color-line-soft);
+}
+.admin-week-day {
+  display: grid;
+  min-height: 58px;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  border: 1px solid var(--color-line-soft);
+  border-radius: var(--radius-md);
+  color: var(--text-2);
+  background: color-mix(in srgb, var(--glass-2) 55%, transparent);
+}
+.admin-week-day span {
+  font-size: 11px;
+  line-height: 1.1;
+}
+.admin-week-day strong {
+  color: var(--text-1);
+  font-size: 14px;
+  line-height: 1.15;
+}
+.admin-week-day[aria-current='date'] {
+  color: var(--on-brand);
+  border-color: color-mix(in srgb, var(--color-brand) 60%, transparent);
+  background: var(--color-brand);
+  box-shadow: var(--glow-brand);
+}
+.admin-week-day[aria-current='date'] strong { color: var(--on-brand); }
+:root[data-theme='light'] .admin-week-day[aria-current='date'] {
+  color: var(--glass-2);
+  background: var(--text-1);
+  border-color: var(--text-1);
+  box-shadow: var(--shadow-raise);
+}
+:root[data-theme='light'] .admin-week-day[aria-current='date'] strong { color: var(--glass-2); }
+.admin-timetable-summary {
+  margin: 0 0 8px;
+  color: var(--text-3);
+  font-family: var(--font-sans);
+  font-size: 12px;
+}
+.admin-upcoming-list {
+  display: grid;
+  gap: 2px;
+}
+.admin-upcoming-list li {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) 12px;
+  align-items: center;
+  gap: 9px;
+  min-height: 48px;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--color-line-soft);
+}
+.admin-upcoming-list li:last-child { border-bottom: 0; }
+.admin-upcoming-time {
+  color: var(--text-3);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.admin-upcoming-detail { min-width: 0; }
+.admin-upcoming-detail strong,
+.admin-upcoming-detail small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.admin-upcoming-detail strong {
+  color: var(--text-1);
+  font-size: 12px;
+  font-weight: 600;
+}
+.admin-upcoming-detail small {
+  color: var(--text-3);
+  font-size: 11px;
+}
+.admin-upcoming-dot {
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--tone, var(--color-brand));
+  border-radius: var(--radius-pill);
+}
+.admin-timetable-row {
+  position: relative;
+  min-height: 46px;
+  border: 1px solid var(--color-line-soft);
+  border-left: 2px solid var(--tone, var(--color-brand));
+  background: color-mix(in srgb, var(--tone, var(--color-brand)) 7%, var(--glass-2));
+}
+.admin-timetable-row.well {
+  background: color-mix(in srgb, var(--color-brand) 12%, var(--glass-2));
+  border-color: color-mix(in srgb, var(--color-brand) 38%, var(--color-line-soft));
+  border-left-color: var(--color-brand);
+}
+.admin-dashboard-stats > .card {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-content: center;
+  align-items: center;
+  column-gap: 13px;
+  row-gap: 3px;
+  min-height: 112px;
+  padding: 14px;
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(ellipse at 100% 100%, color-mix(in srgb, var(--tone, var(--color-brand)) 20%, transparent), transparent 45%),
+    linear-gradient(145deg, color-mix(in srgb, var(--glass-2) 88%, transparent), color-mix(in srgb, var(--glass-1) 94%, transparent));
+  border-color: color-mix(in srgb, var(--tone, var(--color-brand)) 22%, var(--color-line-soft));
+  box-shadow: var(--edge-glass), var(--shadow-ambient);
+}
+.admin-dashboard-stats > .card > div:first-child { display: contents; }
+.admin-dashboard-stats > .card .field-label {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: end;
+  margin: 0;
+}
+.admin-dashboard-stats > .card .stat-icon {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  width: 58px;
+  height: 58px;
+}
+.admin-dashboard-stats > .card > div:nth-child(2) {
+  grid-column: 2;
+  grid-row: 2;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: 10px;
+}
+.admin-dashboard-stats .num { font-size: 28px; }
+.admin-dashboard-stats .meta { display: none; }
+.admin-dashboard-stats .stat-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--tone, var(--color-brand)) 18%, var(--glass-2));
+  border-color: color-mix(in srgb, var(--tone, var(--color-brand)) 28%, var(--color-line-soft));
+  color: var(--tone-ink);
+}
+.admin-dashboard-stats .stat-icon svg {
+  width: 21px;
+  height: 21px;
+}
+.admin-dashboard-stats .card > div:last-child { display: none; }
+.admin-dashboard > .card,
+.admin-dashboard > div > .card,
+.admin-dashboard > div > div > .card {
+  border-radius: var(--radius-lg);
+}
+@media (min-width: 1280px) {
+  .admin-rail-nav .admin-nav-group { margin-bottom: 7px; }
+  .admin-rail-nav .nav-group-label {
+    margin-bottom: 3px;
+    font-size: 9px;
+    letter-spacing: 0.045em;
+  }
+  .admin-rail-nav ul.space-y-1 > li + li { margin-top: 1px; }
+  .admin-rail-nav .nav-item {
+    min-height: 30px;
+    padding: 5px 10px;
+    gap: 9px;
+    font-size: 11px;
+  }
+  .admin-rail-nav .nav-item svg { width: 15px; height: 15px; }
+  .admin-sidebar-footer { padding: 8px 12px; }
+  .admin-sidebar-footer > * + * { margin-top: 6px; }
+  .admin-school-brand {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 9px 10px;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    background: color-mix(in srgb, var(--glass-2) 68%, transparent);
+    box-shadow: var(--edge-glass), var(--shadow-ambient);
+    text-align: center;
+  }
+  .admin-school-brand > span { color: var(--text-3); font-size: 10px; }
+  .admin-school-brand .brand { justify-content: center; }
+}
+/* Cards carry the reference's softly lit glass edge. These are static washes,
+   not animated or backdrop-filtered layers, so scrolling stays inexpensive. */
+.admin-dashboard > .admin-dashboard-analysis-row > .card,
+.admin-dashboard > .admin-dashboard-school-day-row > .card,
+.admin-dashboard > .admin-dashboard-ops-row > .card,
+.admin-dashboard > div > .card {
+  background:
+    linear-gradient(145deg, color-mix(in srgb, var(--glass-2) 78%, transparent), color-mix(in srgb, var(--glass-1) 96%, transparent));
+  border-color: color-mix(in srgb, var(--color-line) 80%, transparent);
+  box-shadow: var(--edge-glass), var(--shadow-raise);
+}
+:root[data-theme='light'] .admin-dashboard::before {
+  background: none;
+}
+@media (max-width: 639px) {
+  .admin-dashboard::before {
+    inset: -20px -16px;
+  }
+  .admin-dashboard-header h1 {
+    font-size: 25px;
+  }
+  .admin-dashboard-stats > .card {
+    min-height: 104px;
+    padding: 13px;
   }
 }

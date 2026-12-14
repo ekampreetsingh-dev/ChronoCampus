@@ -27,9 +27,8 @@ import {
  * One source of truth for navigation. Every entry points at a route that
  * actually renders — nothing is listed that has no page behind it.
  *
- * An administrator has seventeen destinations plus a community page, which is
- * more than a rail should hold at once, so theirs are organised into four
- * categories and the rail shows one category at a time behind a switcher. The
+ * An administrator has seventeen destinations plus a community page, so theirs
+ * are organised into four compact, labelled shelves that stay visible together. The
  * categories are *organisation*, not permission: every administrator reaches
  * every destination, and what a role may do is decided by the backend that
  * signed them in, never by which links a sidebar happens to be showing. Hiding
@@ -103,8 +102,9 @@ export const NAV = {
      the same seventeen destinations would drift, and a drift here is a
      destination the rail cannot reach. */
   admin: [
-    ...ADMIN_CATEGORIES.map(({ label, items }) => ({ group: label, items })),
+    ...ADMIN_CATEGORIES.slice(0, 2).map(({ label, items }) => ({ group: label, items })),
     { group: 'ChronoConnect', items: ADMIN_SHARED },
+    ...ADMIN_CATEGORIES.slice(2).map(({ label, items }) => ({ group: label, items })),
   ],
 
   teacher: [

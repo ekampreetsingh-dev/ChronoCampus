@@ -1140,7 +1140,7 @@ export function Breadcrumbs({ items = [], className }) {
 
 export function PageHeader({ eyebrow, title, sub, subTitle, actions, breadcrumbs, icon: Icon, className }) {
   return (
-    <header className={cx('flex flex-col gap-3', className)}>
+    <header className={cx('page-heading flex flex-col gap-3', className)}>
       {breadcrumbs?.length ? <Breadcrumbs items={breadcrumbs} /> : null}
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2.5">
         <div className="min-w-0 flex-1 basis-[min(100%,260px)]">
@@ -1175,7 +1175,7 @@ export function PageHeader({ eyebrow, title, sub, subTitle, actions, breadcrumbs
    ship with, only spelled where the spacing is actually decided. */
 export function SectionTitle({ eyebrow, title, sub, right, className }) {
   return (
-    <div className={cx('flex flex-wrap items-end gap-x-4 gap-y-2.5', className)}>
+    <div className={cx('section-heading flex flex-wrap items-end gap-x-4 gap-y-2.5', className)}>
       <div className="min-w-0 flex-1 basis-[min(100%,240px)]">
         {eyebrow ? <p className="eyebrow mb-1">{eyebrow}</p> : null}
         <h2 className="display text-lg font-bold">{title}</h2>
