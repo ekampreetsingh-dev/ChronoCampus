@@ -5,17 +5,21 @@ import {
   AlertTriangle,
   ArrowRight,
   ArrowRightLeft,
+  Bell,
   BookOpenText,
   Building2,
   CalendarClock,
   CalendarDays,
   CalendarX2,
+  ChevronDown,
   CheckCircle2,
   Clock,
   Download,
   History,
   KeyRound,
   Layers,
+  LogOut,
+  Monitor,
   Printer,
   ScanLine,
   School,
@@ -43,7 +47,7 @@ import {
 } from '../../lib/bellSchedule'
 import { checkSlot, normPeriod } from '../../lib/conflicts'
 import { dayPlan, rowsForSections } from '../../lib/schoolClock'
-import { allSubjects, roomShort } from '../../lib/subjects'
+import { allSubjects, roomShort, subjectTone } from '../../lib/subjects'
 import { boardStaff, dailyCoverage, prioritiseToday, weeklyActivity, weeklyTimetable } from '../../lib/timetableStats'
 import { calendarSummary, kindMeta, upcomingEvents } from '../../lib/calendar'
 import {
@@ -59,7 +63,7 @@ import {
   schoolDayFrom,
   zoneLabel,
 } from '../../lib/schoolTime'
-import { AreaLine, BarChart, ChartCard, ProgressBar } from '../../components/ui/charts'
+import { AreaLine, ChartCard, ProgressBar } from '../../components/ui/charts'
 import TimetableBoard, { BoardLegend, DayRows } from '../../components/timetable/Board'
 import HeaderSearch from '../../components/shell/HeaderSearch'
 import PageTransition from '../../components/shell/PageTransition'
@@ -74,10 +78,12 @@ import {
   CardHead,
   Chip,
   ConfirmDialog,
+  Dropdown,
   EmptyState,
   Field,
   Input,
   Modal,
+  MenuItem,
   PageHeader,
   SearchSelect,
   Segmented,
@@ -157,7 +163,7 @@ export function AdminOverview() {
     todayKey,
     auditLimit,
   } = useSchoolData()
-  const { now, dayName, isWorkingDay, profile, simulating } = useApp()
+  const { now, dayName, isWorkingDay, profile, simulating, signOut, themePref, chooseTheme } = useApp()
   const navigate = useNavigate()
   const timezone = settings?.timezone || 'Asia/Kolkata'
   const livePeriod = currentPeriodIndex(now)
@@ -212,6 +218,14 @@ export function AdminOverview() {
 
   const upcoming = useMemo(() => upcomingEvents(calendar, { todayKey, limit: 5 }), [calendar, todayKey])
   const calendarTotals = useMemo(() => calendarSummary(calendar, { todayKey }), [calendar, todayKey])
+  const upcomingLessons = useMemo(
+    () => today.rows
+      .filter((slot) => Number(slot.period) > livePeriod)
+      .slice()
+      .sort((a, b) => Number(a.period) - Number(b.period) || String(a.class_section).localeCompare(String(b.class_section)))
+      .slice(0, 5),
+    [today.rows, livePeriod],
+  )
 
   const auditRows = useMemo(() => {
     const byId = new Map((teachers || []).map((t) => [String(t.id), t.full_name]))
@@ -325,23 +339,66 @@ export function AdminOverview() {
   }, [conflicts, today, weekly, unverified, noMentor, active, dayName])
 
   return (
-    <div className="flex flex-col gap-4 min-w-0">
+    <div className="admin-dashboard flex flex-col gap-4 min-w-0">
+      <div className="admin-dashboard-topbar">
+        <HeaderSearch hint="Search anything in ChronoCampus" className="admin-dashboard-search" />
+        <div className="admin-dashboard-top-actions">
+          <Button variant="ghost" icon={CalendarDays} className="admin-session-button" onClick={() => navigate('/admin/sessions')}>
+            <span><small>Academic Session</small><strong>{activeSession?.name || 'Choose session'}</strong></span>
+            <ChevronDown size={14} aria-hidden />
+          </Button>
+          <span className="admin-top-divider" aria-hidden />
+          <Button variant="ghost" className="admin-icon-button" aria-label={`${alerts.length} pending notifications`} onClick={() => navigate('/admin/notifications')}>
+            <Bell size={19} aria-hidden />
+            {alerts.length ? <span className="admin-notification-count">{alerts.length}</span> : null}
+          </Button>
+          <Dropdown
+            align="end"
+            width="w-60"
+            label="Account menu"
+            trigger={({ open, toggle }) => (
+              <button
+                type="button"
+                className="admin-user-button"
+                aria-haspopup="menu"
+                aria-expanded={open}
+                aria-label="Account menu"
+                onClick={toggle}
+              >
+                <Avatar name={profile?.full_name || 'Administrator'} size="sm" tone="neutral" />
+                <ChevronDown size={14} aria-hidden />
+              </button>
+            )}
+          >
+            {({ close }) => (
+              <>
+                <p className="field-label px-1 pt-0.5 pb-1.5">{profile?.email || profile?.full_name || 'Administrator'}</p>
+                <MenuItem icon={SettingsIcon} onClick={() => { close(); navigate('/admin/settings') }}>
+                  School settings
+                </MenuItem>
+                <MenuItem icon={Monitor} active={themePref === 'system'} onClick={() => { close(); chooseTheme('system') }}>
+                  Follow device appearance
+                </MenuItem>
+                <MenuItem icon={LogOut} danger onClick={() => { close(); signOut() }}>
+                  Sign out
+                </MenuItem>
+              </>
+            )}
+          </Dropdown>
+        </div>
+      </div>
       <PageHeader
-        eyebrow={activeSession?.name || 'No active session'}
-        title={`Welcome back, ${firstName(profile?.full_name) || 'Principal'}`}
-        sub={`${dayName} ${formatKey(todayKey)} · ${
-          alerts.length ? `${alerts.length} alert${alerts.length === 1 ? '' : 's'} pending` : 'nothing needs deciding'
-        }${simulating ? ' · simulated clock' : ''}`}
+        className="admin-dashboard-header"
+        title={`Good ${greetingWord(now)}, Admin! 👋`}
+        sub="Here's what's happening at your school today."
         actions={
-          <>
-            <HeaderSearch hint="Search people, classes, rooms" className="hidden sm:inline-flex" />
-            <Chip tone={conflicts.length ? 'danger' : 'success'} icon={conflicts.length ? AlertTriangle : CheckCircle2}>
-              {conflicts.length ? `${conflicts.length} timetable clash${conflicts.length > 1 ? 'es' : ''}` : 'timetable is clean'}
-            </Chip>
-            <Button variant="primary" icon={Layers} onClick={() => navigate('/admin/timetable')}>
-              Open timetable
-            </Button>
-          </>
+          <div className="admin-dashboard-clock hidden md:flex items-center gap-3" aria-label={`School time ${formatTimeInZone(now, timezone)}, ${formatKey(todayKey, { weekday: 'short', day: 'numeric', month: 'short' })}`}>
+            <Clock size={20} aria-hidden />
+            <span className="min-w-0">
+              <strong className="block">{formatTimeInZone(now, timezone)}</strong>
+              <small className="block">{formatKey(todayKey, { weekday: 'short', day: 'numeric', month: 'short' })}</small>
+            </span>
+          </div>
         }
       />
 
@@ -352,80 +409,55 @@ export function AdminOverview() {
           ))}
         </div>
       ) : (
-        <StaggerGrid className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          {/* The directory holds the student accounts that can sign in, not a
-              headcount of the school — beside 56 sections, "Students" reads as a
-              contradiction, so the card is named for what it counts. */}
+        <StaggerGrid className="admin-dashboard-stats grid grid-cols-2 lg:grid-cols-4 gap-3">
           <Stat
-            label="Student accounts"
-            value={studentDirectory.length}
-            sub={`${unverified.length} still without a class`}
+            label="Classes"
+            value={active.length}
+            sub={`${sections.filter((s) => !s.is_active).length} archived`}
             tone="brand"
             icon={Users2}
             className="min-w-0"
           />
           <Stat
-            label="Teaching staff"
+            label="Teachers"
             value={teachers.length}
-            sub={`plus ${admins.length} administrators, counted apart`}
+            sub="Teaching staff"
             tone="info"
             icon={Users}
           />
           <Stat
-            label="Classes & sections"
-            value={active.length}
-            sub={`${weekly.sections.grades} grades · ${Math.max(0, sections.length - active.length)} archived`}
-            tone="accent"
-            icon={School}
+            label="Subjects"
+            value={allSubjects.length}
+            sub="In the academic catalog"
+            tone="violet"
+            icon={BookOpenText}
           />
           <Stat
-            label="Weekly timetable"
-            value={weekly.pct === null ? '—' : `${weekly.pct}%`}
-            sub={`${formatCount(weekly.assigned)} of ${formatCount(weekly.expected)} periods assigned`}
-            tone={weekly.pct === null ? 'neutral' : weekly.pct >= 90 ? 'success' : 'warning'}
-            icon={TrendingUp}
-          />
-          <Stat
-            label="Needs cover today"
-            value={isWorkingDay ? today.needsCover : '—'}
-            sub={isWorkingDay ? `of ${formatCount(today.scheduled)} periods scheduled on ${dayName}` : `${dayName} is not a working day`}
-            tone={!isWorkingDay ? 'neutral' : today.needsCover ? 'danger' : 'success'}
-            icon={ArrowRightLeft}
-          />
-          <Stat
-            label="Students without a class"
-            value={unverified.length}
-            sub="signed in, no class code verified"
-            tone={unverified.length ? 'warning' : 'success'}
-            icon={KeyRound}
-          />
-          <Stat
-            label="Recent changes"
-            value={auditRows.length}
-            sub={`newest ${auditLimit || auditRows.length} rows of the audit log`}
-            tone="neutral"
-            icon={History}
+            label="Upcoming Lessons"
+            value={upcomingLessons.length}
+            sub="Scheduled later today"
+            tone="sage"
+            icon={CalendarDays}
           />
         </StaggerGrid>
       )}
 
-      <div className="grid lg:grid-cols-[1.35fr_1fr] gap-3 items-start">
+      <div className="admin-dashboard-analysis-row grid lg:grid-cols-[1.35fr_1fr] gap-3 items-start">
         <ChartCard
           title="Weekly activity"
-          sub="Two measures that are not comparable, each on its own scale: periods placed per weekday of the working week, and privileged changes per calendar date."
+          sub="Periods placed across the school week."
           right={<Chip tone="brand">{formatCount(weekly.assigned)} periods on the board</Chip>}
-          footer={`${weekly.pct ?? 0}% of the ${formatCount(weekly.expected)} periods the ${active.length} active sections run each week · changes counted ${activity.window.startLabel}–${activity.window.endLabel} (${zoneLabel(timezone)})`}
+          footer={`${weekly.pct ?? 0}% of ${formatCount(weekly.expected)} scheduled weekly periods · ${formatCount(weekly.unassigned)} still open across ${active.length} active sections`}
         >
-          <div className="flex flex-col gap-4 min-w-0">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-baseline justify-between gap-2 mb-1.5">
-                <p className="field-label mb-0">Periods placed · by weekday</p>
-                <p className="meta">whole master timetable</p>
-              </div>
-              {booting ? <Skeleton className="h-[176px] w-full rounded-sm" /> : (
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 mb-1.5">
+              <p className="field-label mb-0">Periods placed · by weekday</p>
+              <p className="meta">whole master timetable</p>
+            </div>
+            {booting ? <Skeleton className="h-[150px] w-full rounded-sm" /> : (
               <AreaLine
                 xLabels={activity.bells.map((d) => d.label)}
-                height={176}
+                height={150}
                 label={`Periods placed per weekday: ${activity.bells.map((d) => `${d.day} ${d.assigned} of ${d.expected}`).join(', ')}`}
                 zeroHint="No periods are placed on the board yet."
                 series={[
@@ -439,40 +471,7 @@ export function AdminOverview() {
                   },
                 ]}
               />
-              )}
-            </div>
-
-            <div className="pt-3.5 border-t border-[color:var(--color-line-soft)] min-w-0">
-              <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2">
-                <p className="field-label mb-0">Privileged changes · by date</p>
-                <p className="meta">
-                  {activity.window.startLabel} – {activity.window.endLabel} · {zoneLabel(timezone)}
-                </p>
-              </div>
-              {booting ? (
-                <Skeleton className="h-[104px] w-full rounded-sm" />
-              ) : activity.changesInWindow ? (
-                <BarChart
-                  height={104}
-                  unit="changes"
-                  label={`Privileged changes recorded per day, ${activity.window.startLabel} to ${activity.window.endLabel}`}
-                  data={activity.changes.map((c) => ({
-                    label: c.shortLabel,
-                    value: c.value,
-                    tone: c.value ? 'accent' : 'neutral',
-                    hint: `${c.label}: ${c.value} change${c.value === 1 ? '' : 's'} logged`,
-                  }))}
-                />
-              ) : (
-                <p className="text-sm t3 py-1.5 leading-relaxed">
-                  No privileged change was recorded in these {activity.window.days} days
-                  {activity.auditRows
-                    ? ` — the ${activity.auditRows} loaded rows${activity.auditTruncated ? ' (the newest the log holds)' : ''} run from ${formatKey(dateKeyInZone(activity.oldestAt, timezone), { day: '2-digit', month: 'short', year: 'numeric' })} to ${formatKey(dateKeyInZone(activity.newestAt, timezone), { day: '2-digit', month: 'short', year: 'numeric' })}`
-                    : ' and the audit log is empty'}
-                  .
-                </p>
-              )}
-            </div>
+            )}
           </div>
         </ChartCard>
 
@@ -515,10 +514,10 @@ export function AdminOverview() {
         </Card>
       </div>
 
-      <div className="grid lg:grid-cols-[1.35fr_1fr] gap-3 items-start">
+      <div className="admin-dashboard-school-day-row grid lg:grid-cols-[1.35fr_1fr] gap-3 items-start">
         <Card className="p-0">
           <CardHead
-            title={`Today · ${dayName} ${formatKey(todayKey)}`}
+            title={`Timetable · ${dayName} ${formatKey(todayKey)}`}
             sub={
               !isWorkingDay
                 ? `Not one of the school's ${DAYS.length} working days, so no period is scheduled.`
@@ -562,13 +561,43 @@ export function AdminOverview() {
                 livePeriod={livePeriod}
                 outIds={outIds}
                 dayName={dayName}
+                todayKey={todayKey}
                 onOpenFull={() => navigate('/admin/timetable')}
               />
             )}
           </div>
         </Card>
 
-        <div className="flex flex-col gap-3 min-w-0">
+        <div className="admin-dashboard-calendar-wrap flex flex-col gap-3 min-w-0">
+          <Card className="admin-upcoming-lessons p-0">
+            <CardHead
+              title="Upcoming Lessons"
+              sub={`${dayName} · next scheduled periods`}
+              icon={CalendarDays}
+              right={<Button size="sm" variant="ghost" iconRight={ArrowRight} onClick={() => navigate('/admin/timetable')}>View all</Button>}
+            />
+            <div className="px-3 pb-3">
+              {upcomingLessons.length ? (
+                <ul className="admin-upcoming-list m-0 p-0 list-none">
+                  {upcomingLessons.map((lesson) => {
+                    const bell = periodAt(Number(lesson.period), periodsFor(lesson.class_section))
+                    return (
+                      <li key={lesson.id} data-tone={subjectTone(lesson.subject)}>
+                        <span className="admin-upcoming-time">{bell.start}</span>
+                        <span className="admin-upcoming-detail">
+                          <strong>{lesson.subject}</strong>
+                          <small>{lesson.class_section}{lesson.room ? ` · ${roomShort(lesson.room)}` : ''}</small>
+                        </span>
+                        <span className="admin-upcoming-dot" aria-hidden />
+                      </li>
+                    )
+                  })}
+                </ul>
+              ) : (
+                <p className="meta px-1 py-3">No later lessons are scheduled for today.</p>
+              )}
+            </div>
+          </Card>
           <Card className="p-0">
             <CardHead
               title="Upcoming calendar"
@@ -621,7 +650,7 @@ export function AdminOverview() {
         </div>
       </div>
 
-      <div className="grid lg:grid-cols-[1fr_1.35fr] gap-3 items-start">
+      <div className="admin-dashboard-ops-row grid lg:grid-cols-[1fr_1.35fr] gap-3 items-start">
         <Card className="p-0">
           <CardHead
             title="Alerts"
@@ -758,9 +787,10 @@ export function AdminOverview() {
  * day that is. Nothing is filtered away: every scheduled period appears once the
  * list is widened, and the full board is one click away.
  */
-function TodayPreview({ coverage, livePeriod, outIds, dayName, onOpenFull }) {
+function TodayPreview({ coverage, livePeriod, outIds, dayName, todayKey, onOpenFull }) {
   const [expanded, setExpanded] = useState(false)
   const PREVIEW = 6
+  const weekDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
   const { ordered, running, problems } = useMemo(
     () => prioritiseToday(coverage.rows, { livePeriod, outIds }),
@@ -771,28 +801,24 @@ function TodayPreview({ coverage, livePeriod, outIds, dayName, onOpenFull }) {
   const remaining = Math.max(0, ordered.length - PREVIEW)
 
   return (
-    <div className="min-w-0">
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
-        {[
-          ['Periods scheduled', coverage.scheduled, 'brand', `of ${formatCount(coverage.expectedToday)} the sections sit on ${dayName}`],
-          ['Classes running', coverage.classesRunning, 'sage', `${coverage.gradesRunning} grades · ${coverage.teachersTeaching} staff teaching`],
-          ['Covered', coverage.covered, 'success', `${coverage.coveredBySubstitute} held by a substitute`],
-          ['Needing cover', coverage.needsCover, coverage.needsCover ? 'danger' : 'neutral', `${coverage.uncovered} held by staff out · ${coverage.unstaffed} with no teacher`],
-        ].map(([label, value, tone, hint]) => (
-          <div key={label} data-tone={tone} className="card-flat px-3 py-2 min-w-0" title={hint}>
-            <p className="meta truncate">{label}</p>
-            <p className="num text-md font-extrabold t1 leading-tight">{formatCount(value)}</p>
-            <p className="meta truncate hidden sm:block">{hint}</p>
-          </div>
-        ))}
+    <div className="min-w-0 admin-today-preview">
+      <div className="admin-week-strip" aria-label="School week">
+        {weekDays.map((day) => {
+          const index = weekDays.indexOf(day)
+          const currentIndex = weekDays.indexOf(dayName)
+          const date = addDaysToKey(todayKey, index - currentIndex)
+          return (
+            <div key={day} className="admin-week-day" aria-current={day === dayName ? 'date' : undefined}>
+              <span>{day.slice(0, 2)}</span>
+              <strong>{formatKey(date, { day: 'numeric' })}</strong>
+            </div>
+          )
+        })}
       </div>
 
-      <p className="meta mb-2.5 leading-relaxed">
-        Coverage counts only the {formatCount(coverage.scheduled)} periods scheduled on {dayName}
-        {coverage.unassignedToday
-          ? ` — ${formatCount(coverage.unassignedToday)} of the ${formatCount(coverage.expectedToday)} those sections would sit are not on the board yet`
-          : `, out of the ${formatCount(coverage.expectedToday)} those sections sit on a full day`}
-        . Weekly completion above counts every period of the whole working week: the two percentages answer different questions and are never interchangeable.
+      <p className="admin-timetable-summary">
+        {formatCount(coverage.covered)} of {formatCount(coverage.scheduled)} lessons covered
+        {coverage.needsCover ? ` · ${formatCount(coverage.needsCover)} need cover` : ' · all scheduled lessons covered'}
       </p>
 
       <ul className="flex flex-col gap-1 m-0 p-0 list-none">
@@ -802,10 +828,7 @@ function TodayPreview({ coverage, livePeriod, outIds, dayName, onOpenFull }) {
       </ul>
 
       <div className="flex flex-wrap items-center gap-2 mt-3">
-        <p className="meta min-w-0">
-          Showing {formatCount(shown.length)} of {formatCount(ordered.length)} periods
-          {!expanded && running.length ? ` — the running bell first, then ${problems.length} more needing cover, then the day in time order` : ''}
-        </p>
+        <p className="meta min-w-0">Showing {formatCount(shown.length)} of {formatCount(ordered.length)} lessons</p>
         {remaining ? (
           <Button size="sm" variant="ghost" onClick={() => setExpanded((v) => !v)} aria-expanded={expanded} className="ml-auto">
             {expanded ? 'Show less' : `Show all ${formatCount(ordered.length)}`}
@@ -835,8 +858,9 @@ const TodayRow = memo(function TodayRow({ slot, livePeriod, outIds }) {
   const periods = periodsFor(slot.class_section)
   return (
     <li
+      data-tone={subjectTone(slot.subject)}
       className={cx(
-        'flex items-center gap-2.5 px-2.5 py-2 rounded-xs min-w-0',
+        'admin-timetable-row flex items-center gap-2.5 px-2.5 py-2 rounded-xs min-w-0',
         isNow ? 'well' : 'hover:bg-[color:var(--hovered)] transition-colors',
       )}
     >

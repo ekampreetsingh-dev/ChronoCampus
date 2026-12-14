@@ -3,7 +3,6 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   Bell,
   ChevronLeft,
-  ChevronsUpDown,
   LogOut,
   Monitor,
   Moon,
@@ -31,75 +30,13 @@ import { Avatar, Button, Dropdown, IconButton, MenuItem, Tooltip } from '../ui/p
 import { AmbientGlow } from '../ui/motion'
 
 const RAIL_KEY = 'chronocampus.rail'
-const CATEGORY_KEY = 'chronocampus.category.admin'
+const ADMIN_CATEGORY_KEY = 'chronocampus.category.admin'
 const ShellCtx = createContext(null)
 export const useShell = () => useContext(ShellCtx) || {}
 
 const isApple = () => /Mac|iPhone|iPad|iPod/i.test(navigator.platform || '')
 
 /* ------------------------------------------------------------------ sidebar */
-
-/** The last category the rail was showing, or null when it is free to choose. */
-function storedCategory() {
-  try {
-    const v = localStorage.getItem(CATEGORY_KEY)
-    return ADMIN_CATEGORIES.some((c) => c.id === v) ? v : null
-  } catch {
-    return null
-  }
-}
-
-/**
- * Which category an administrator's rail is showing.
- *
- * The route gets the first word: arriving at `/admin/students` — from a search,
- * a notification, or a link inside a report — has to open People, because a rail
- * offering Academic Operations while the page says Students is arguing with the
- * reader about where they are. An explicit choice gets the last word *until the
- * next navigation*: picking Structure while standing on a People page changes the
- * list without moving anybody, and snapping straight back would make the
- * switcher feel broken in the hand. Where the route has no opinion at all —
- * Class Groups belongs to no category — the remembered choice fills in, so a
- * week spent in Structure opens in Structure.
- *
- * This is organisation, not authority. Every administrator reaches every
- * destination; which category a link is filed under says nothing about who may
- * open it, and what a role may do is decided by the backend that signed it in.
- */
-function useAdminCategory(pathname) {
-  const owned = categoryForPath(pathname)?.id || null
-  const [chosen, setChosen] = useState(storedCategory)
-  /* The path the choice was made on, which is how long the choice outranks the
-     route: one navigation, and the route is in charge again. */
-  const [chosenAt, setChosenAt] = useState(null)
-  const id = (chosenAt === pathname && chosen) || owned || chosen || ADMIN_CATEGORIES[0].id
-  const category = ADMIN_CATEGORIES.find((c) => c.id === id) || ADMIN_CATEGORIES[0]
-
-  /* Remember whichever category is on screen, so an administrator who works in
-     Structure all week opens the app in Structure — and keep the state in step
-     with the memory, so a destination that belongs to no category falls back to
-     the same answer in this session as it would on the next visit. Writing the
-     same value back is a no-op React bails out of, which is what stops this from
-     being a loop: the effect depends on the resolved category, and the resolved
-     category is what it writes. */
-  useEffect(() => {
-    setChosen(category.id)
-    try {
-      localStorage.setItem(CATEGORY_KEY, category.id)
-    } catch {
-      /* storage disabled — the choice still holds for this session */
-    }
-  }, [category.id])
-
-  const choose = useCallback(
-    (next) => {
-      setChosen(next)
-      setChosenAt(pathname)
-    },
-    [pathname],
-  )
-  return { category, choose }
-}
 
 function NavList({ items, collapsed, role, onNavigate, badgeFor, scope = 'rail' }) {
   /* One indicator for the whole list. It is a single absolutely-positioned pill
@@ -110,9 +47,9 @@ function NavList({ items, collapsed, role, onNavigate, badgeFor, scope = 'rail' 
      travelling between them would cross the drawer's edge. */
   const indicatorId = `nav-active-${role}-${scope}`
   return (
-    <nav aria-label={`${role} navigation`} className="flex-1 min-h-0 overflow-y-auto scroll px-3 pt-1 pb-3">
+    <nav aria-label={`${role} navigation`} className={`flex-1 min-h-0 overflow-y-auto scroll px-3 pt-1 pb-3 ${role === 'admin' ? 'admin-rail-nav' : ''}`}>
       {items.map((group) => (
-        <div key={group.group} className="mb-4 last:mb-1.5">
+        <div key={group.group} className={`mb-4 last:mb-1.5 ${role === 'admin' ? 'admin-nav-group' : ''}`}>
           {collapsed ? (
             <div className="h-px bg-[color:var(--color-line)] mx-1 mb-3" aria-hidden />
           ) : group.hideLabel ? null : (
@@ -180,19 +117,28 @@ function NavList({ items, collapsed, role, onNavigate, badgeFor, scope = 'rail' 
 }
 
 function Sidebar({ role, collapsed, onToggle, onNavigate, mobile }) {
-  const { profile, demoOn, signOut, themePref, chooseTheme } = useApp()
+  const { profile, settings, demoOn, signOut, theme, themePref, chooseTheme } = useApp()
   const go = useNavigate()
   const location = useLocation()
-  const isAdmin = role === 'admin'
-  const { category, choose } = useAdminCategory(location.pathname)
   const all = NAV[role] || []
-  /* An administrator's rail shows one category at a time, plus the destination
-     that belongs to none of them; every other role keeps its groups. */
-  const items = isAdmin
-    ? [
-        { group: category.label, items: category.items, hideLabel: true },
-        { group: 'ChronoConnect', items: ADMIN_SHARED },
-      ]
+  const routeCategory = role === 'admin' ? categoryForPath(location.pathname) : null
+  const [adminCategoryId, setAdminCategoryId] = useState(() => {
+    if (routeCategory) return routeCategory.id
+    try {
+      const saved = localStorage.getItem(ADMIN_CATEGORY_KEY)
+      return ADMIN_CATEGORIES.some((category) => category.id === saved) ? saved : ADMIN_CATEGORIES[0].id
+    } catch {
+      return ADMIN_CATEGORIES[0].id
+    }
+  })
+  useEffect(() => {
+    if (role !== 'admin' || !routeCategory) return
+    setAdminCategoryId(routeCategory.id)
+    try { localStorage.setItem(ADMIN_CATEGORY_KEY, routeCategory.id) } catch { /* preference is optional */ }
+  }, [role, routeCategory?.id])
+  const adminCategory = ADMIN_CATEGORIES.find((category) => category.id === adminCategoryId) || ADMIN_CATEGORIES[0]
+  const items = role === 'admin'
+    ? [{ group: adminCategory.label, items: adminCategory.items }, { group: 'ChronoConnect', items: ADMIN_SHARED }]
     : all
   const iconOnly = collapsed && !mobile
   /* The rail is the only place notifications live now, so it owns the count. */
@@ -248,59 +194,27 @@ function Sidebar({ role, collapsed, onToggle, onNavigate, mobile }) {
         </div>
       ) : null}
 
-      {isAdmin ? (
-        <div className={`shrink-0 px-3 pt-3 ${iconOnly ? 'pb-2' : 'pb-2'}`}>
-          <Dropdown
-            align="start"
-            width="w-64"
-            label="Navigation category"
-            trigger={({ open, toggle }) => {
-              const control = (
-                <button
-                  type="button"
-                  className={`cat-switch ${iconOnly ? 'justify-center px-0' : ''} ${open ? 'is-open' : ''}`}
-                  aria-haspopup="menu"
-                  aria-expanded={open}
-                  aria-label={`Navigation category: ${category.label}. Choose another.`}
-                  onClick={toggle}
-                >
-                  <category.icon size={16} aria-hidden />
-                  {iconOnly ? null : (
-                    <>
-                      <span className="truncate">{category.label}</span>
-                      <ChevronsUpDown size={14} aria-hidden className="cat-caret ml-auto shrink-0" />
-                    </>
-                  )}
-                </button>
-              )
-              return iconOnly ? (
-                <Tooltip content={category.label} side="right" className="flex w-full">
-                  {control}
-                </Tooltip>
-              ) : (
-                control
-              )
-            }}
-          >
-            {({ close }) =>
-              ADMIN_CATEGORIES.map((c) => (
-                <MenuItem
-                  key={c.id}
-                  icon={c.icon}
-                  active={c.id === category.id}
-                  onClick={() => {
-                    /* Choosing a category moves the list, not the reader: it is a
-                       way of looking at the same seventeen destinations, so it
-                       navigates nowhere and closes the sheet on nothing. */
-                    choose(c.id)
-                    close()
-                  }}
-                >
-                  {c.label}
-                </MenuItem>
-              ))
-            }
-          </Dropdown>
+      {role === 'admin' && !(collapsed && !mobile) ? (
+        <div className="admin-category-bar" role="group" aria-label="Administrator navigation categories">
+          {ADMIN_CATEGORIES.map((category) => {
+            const selected = adminCategory.id === category.id
+            return (
+              <button
+                key={category.id}
+                type="button"
+                className={`admin-category-segment ${selected ? 'is-active' : ''}`}
+                aria-label={category.label}
+                aria-pressed={selected}
+                title={category.label}
+                onClick={() => {
+                  setAdminCategoryId(category.id)
+                  try { localStorage.setItem(ADMIN_CATEGORY_KEY, category.id) } catch { /* preference is optional */ }
+                }}
+              >
+                <span>{category.id === 'operations' ? 'Academic' : category.id === 'configuration' ? 'Config' : category.label}</span>
+              </button>
+            )
+          })}
         </div>
       ) : null}
 
@@ -313,36 +227,38 @@ function Sidebar({ role, collapsed, onToggle, onNavigate, mobile }) {
         scope={mobile ? 'drawer' : collapsed ? 'rail-collapsed' : 'rail'}
       />
 
-      <div className="shrink-0 border-t border-[color:var(--color-line-soft)] p-3 space-y-2">
-        {/* The theme is a preference of the reader, not of the page, so it sits
-            with the account rather than with the navigation: three controls for
-            light, system and dark, the chosen one lit, the choice remembered.
-            This footer is the rail's and the sheet's — one component, so the
-            choice is reachable on a phone exactly where it is on a desk. */}
-        {collapsed && !mobile ? null : (
-          <div className="flex items-center gap-1" role="group" aria-label="Colour theme">
-            {[
-              { id: 'light', icon: Sun, label: 'Light theme' },
-              { id: 'system', icon: Monitor, label: 'Follow the system theme' },
-              { id: 'dark', icon: Moon, label: 'Dark theme' },
-            ].map((opt) => (
-              <IconButton
-                key={opt.id}
-                label={opt.label}
-                icon={opt.icon}
-                size="sm"
-                active={themePref === opt.id}
-                onClick={() => chooseTheme(opt.id)}
-              />
-            ))}
+      <div className={`shrink-0 border-t border-[color:var(--color-line-soft)] p-3 space-y-2 ${role === 'admin' ? 'admin-sidebar-footer' : ''}`}>
+        {/* The appearance switch stays at the bottom of the glass rail, as in
+            the reference. System preference remains available from the account
+            menu, while the visible switch directly flips light and dark. */}
+        {role === 'admin' && !(collapsed && !mobile) ? (
+          <div className="admin-school-brand">
+            <Brand to={`/${role}`} />
+            <span>{settings?.school_motto?.trim() || 'Academic operations portal'}</span>
           </div>
+        ) : null}
+        {collapsed && !mobile ? null : (
+          <button
+            type="button"
+            role="switch"
+            aria-label="Dark mode"
+            aria-checked={theme === 'dark'}
+            className="theme-mode-switch"
+            onClick={() => chooseTheme(theme === 'dark' ? 'light' : 'dark')}
+          >
+            {theme === 'dark' ? <Moon size={16} aria-hidden /> : <Sun size={16} aria-hidden />}
+            <span>{theme === 'dark' ? 'Dark Mode' : 'Light Mode'}</span>
+            <span className={`theme-mode-track ${theme === 'dark' ? 'is-dark' : ''}`} aria-hidden>
+              <span />
+            </span>
+          </button>
         )}
         {demoOn && !(collapsed && !mobile) ? (
           <span className="demo-flag w-full justify-center" data-tone="warning" title="This build runs on seeded local demo data.">
             <span className="dot" aria-hidden /> Demo data
           </span>
         ) : null}
-        <div className={`flex items-center gap-2.5 min-w-0 ${collapsed && !mobile ? 'justify-center' : ''}`}>
+        {role === 'admin' && !mobile ? null : <div className={`flex items-center gap-2.5 min-w-0 ${collapsed && !mobile ? 'justify-center' : ''}`}>
           {/* The account block opens a menu rather than being a dead label with a
               sign-out bolted beside it: it is the one place the shell can say who
               is signed in and offer the two destinations that belong to them and
@@ -385,6 +301,16 @@ function Sidebar({ role, collapsed, onToggle, onNavigate, mobile }) {
                 >
                   Notifications{unread ? ` · ${unread} unread` : ''}
                 </MenuItem>
+                <MenuItem
+                  icon={Monitor}
+                  active={themePref === 'system'}
+                  onClick={() => {
+                    close()
+                    chooseTheme('system')
+                  }}
+                >
+                  Follow device appearance
+                </MenuItem>
                 {hasProfile ? (
                   <MenuItem
                     icon={User}
@@ -422,7 +348,7 @@ function Sidebar({ role, collapsed, onToggle, onNavigate, mobile }) {
           {collapsed && !mobile ? null : (
             <IconButton label="Sign out" icon={LogOut} size="sm" onClick={signOut} />
           )}
-        </div>
+        </div>}
       </div>
     </aside>
   )
