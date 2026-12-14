@@ -72,6 +72,22 @@ function useOverlay({ open, onClose, containerRef }) {
   const restore = useRef(null)
   const token = useRef(null)
   if (!token.current) token.current = {}
+  /* The callback is held in a ref so that the effect below runs once per *open*
+     rather than once per render of whoever passed it — and an `onClose` written
+     inline, which is how every caller writes it, is a new function on every one
+     of those renders. An effect that re-runs while its overlay is open does two
+     quiet pieces of damage: it re-captures "the element to return focus to" as
+     whatever holds focus now, which is inside the overlay and about to be
+     removed, so the reader lands on the document body; and it re-captures the
+     body's overflow as `hidden`, so the second of two stacked overlays restores
+     `hidden` last and the page underneath never scrolls again. Both showed up as
+     intermittent failures in the layout harness, which is the honest report of a
+     race — and a race in focus restoration is something a keyboard reader meets
+     as a bug, not as a flake. */
+  const close = useRef(onClose)
+  useEffect(() => {
+    close.current = onClose
+  }, [onClose])
 
   useEffect(() => {
     if (!open) return undefined
@@ -89,7 +105,7 @@ function useOverlay({ open, onClose, containerRef }) {
       if (OVERLAY_STACK[OVERLAY_STACK.length - 1] !== token.current) return
       if (e.key === 'Escape') {
         e.stopPropagation()
-        onClose?.()
+        close.current?.()
         return
       }
       if (e.key !== 'Tab' || !node) return
@@ -113,7 +129,7 @@ function useOverlay({ open, onClose, containerRef }) {
       document.body.style.overflow = prevOverflow
       if (restore.current && document.contains(restore.current)) restore.current.focus?.()
     }
-  }, [open, onClose, containerRef])
+  }, [open, containerRef])
 }
 
 export function useClickAway(onAway, active = true) {

@@ -3,6 +3,7 @@ import { db, ENABLE_PITCH_MODE, isSupabaseConfigured } from '../lib/supabase'
 import { DAYS, dayIndex, isSchoolDay, nowInTimezone, periodsFor, toMinutes } from '../lib/bellSchedule'
 import { WEEKDAY_NAMES, dateKeyOf, schoolDayFrom } from '../lib/schoolTime'
 import { holidayOn } from '../lib/calendar'
+import { applyTheme, storedTheme, THEME_KEY } from '../lib/theme'
 import { nextSchoolDayKey } from '../lib/schoolClock'
 
 const AppContext = createContext(null)
@@ -161,6 +162,33 @@ export function AppProvider({ children }) {
   }, [motion])
   const toggleMotion = useCallback(() => setMotion((m) => (m === 'full' ? 'auto' : 'full')), [])
 
+  /* Light, dark, or whatever the system says — remembered, and re-resolved when
+     the system changes its mind, so "follow the system" is a live choice rather
+     than a value copied once at sign-in. The root element's `data-theme` is the
+     only thing this writes; the stylesheet answers it. */
+  const [themePref, setThemePref] = useState(storedTheme)
+  const [theme, setTheme] = useState(() => applyTheme(storedTheme()))
+  useEffect(() => {
+    const mq = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null
+    const sync = () => setTheme(applyTheme(themePref))
+    sync()
+    if (!mq) return undefined
+    if (mq.addEventListener) mq.addEventListener('change', sync)
+    else mq.addListener(sync)
+    return () => {
+      if (mq.removeEventListener) mq.removeEventListener('change', sync)
+      else mq.removeListener(sync)
+    }
+  }, [themePref])
+  const chooseTheme = useCallback((next) => {
+    try {
+      localStorage.setItem(THEME_KEY, next)
+    } catch {
+      /* A private window may refuse; the choice still holds for the session. */
+    }
+    setThemePref(next)
+  }, [])
+
   useEffect(() => {
     db.setDemoMode(demoOn)
   }, [demoOn])
@@ -279,6 +307,9 @@ export function AppProvider({ children }) {
       refreshSession,
       motion,
       toggleMotion,
+      theme,
+      themePref,
+      chooseTheme,
       now,
       simulating,
       jumpDemoTime: jumpTo,
@@ -297,7 +328,7 @@ export function AppProvider({ children }) {
          mislabel the day read `dayName` instead. */
       todayName: DAYS[Math.min(dayIndex(now), DAYS.length - 1)],
     }),
-    [session, booting, settings, holidays, demoOn, toasts, pushToast, dismissToast, setProfile, signInAs, signOut, refreshSession, motion, toggleMotion, now, simulating, jumpTo],
+    [session, booting, settings, holidays, demoOn, toasts, pushToast, dismissToast, setProfile, signInAs, signOut, refreshSession, motion, toggleMotion, theme, themePref, chooseTheme, now, simulating, jumpTo],
   )
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>

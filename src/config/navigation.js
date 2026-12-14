@@ -11,11 +11,13 @@ import {
   LayoutDashboard,
   LayoutGrid,
   Layers,
+  Network,
   NotebookPen,
   Printer,
   ScrollText,
   Settings,
   ShieldCheck,
+  SlidersHorizontal,
   Table2,
   User,
   Users,
@@ -24,51 +26,85 @@ import {
 /**
  * One source of truth for navigation. Every entry points at a route that
  * actually renders — nothing is listed that has no page behind it.
+ *
+ * An administrator has seventeen destinations plus a community page, which is
+ * more than a rail should hold at once, so theirs are organised into four
+ * categories and the rail shows one category at a time behind a switcher. The
+ * categories are *organisation*, not permission: every administrator reaches
+ * every destination, and what a role may do is decided by the backend that
+ * signed them in, never by which links a sidebar happens to be showing. Hiding
+ * a link is not security, and nothing here is.
  */
 
+export const ADMIN_CATEGORIES = [
+  {
+    id: 'operations',
+    label: 'Academic Operations',
+    icon: CalendarDays,
+    items: [
+      { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true },
+      { to: '/admin/notifications', label: 'Notifications', icon: Bell },
+      { to: '/admin/timetable', label: 'Master Timetable', icon: LayoutGrid },
+      { to: '/admin/substitutes', label: 'Substitute Desk', icon: ClipboardList },
+      { to: '/admin/workload', label: 'Workload Analytics', icon: BarChart3 },
+      { to: '/admin/reports', label: 'Reports & Printing', icon: Printer },
+    ],
+  },
+  {
+    id: 'people',
+    label: 'People',
+    icon: Users,
+    items: [
+      { to: '/admin/staff', label: 'Administrators', icon: ShieldCheck },
+      { to: '/admin/teachers', label: 'Teachers', icon: Users },
+      { to: '/admin/students', label: 'Students', icon: GraduationCap },
+    ],
+  },
+  {
+    id: 'structure',
+    label: 'Structure',
+    icon: Network,
+    items: [
+      { to: '/admin/sections', label: 'Classes & Sections', icon: Layers },
+      { to: '/admin/subjects', label: 'Subjects', icon: BookOpen },
+      { to: '/admin/calendar', label: 'Academic Calendar', icon: CalendarDays },
+      { to: '/admin/sessions', label: 'Academic Sessions', icon: CalendarRange },
+      { to: '/admin/codes', label: 'Class Access Codes', icon: KeyRound },
+    ],
+  },
+  {
+    id: 'configuration',
+    label: 'Configuration',
+    icon: SlidersHorizontal,
+    items: [
+      { to: '/admin/schedules', label: 'Bell Timings', icon: CalendarClock },
+      { to: '/admin/activity', label: 'Activity Log', icon: ScrollText },
+      { to: '/admin/settings', label: 'School Settings', icon: Settings },
+    ],
+  },
+]
+
+/** One destination belongs to no category, and is therefore in all of them: a
+    class group holds people, notices and academic content at once, so filing it
+    under any one of the four would be a lie about what it is. It sits below the
+    category's own links, always reachable, whatever the switcher says. */
+export const ADMIN_SHARED = [{ to: '/admin/groups', label: 'Class Groups', icon: Users }]
+
+/** The category that owns a path, or null when the path belongs to none. The
+    route decides which category is open; the remembered choice only fills in
+    where the route has no opinion. */
+export const categoryForPath = (pathname) =>
+  ADMIN_CATEGORIES.find((c) =>
+    c.items.some((it) => (it.end ? it.to === pathname : pathname === it.to || pathname.startsWith(`${it.to}/`))),
+  ) || null
+
 export const NAV = {
+  /* Derived from the categories rather than written beside them: two lists of
+     the same seventeen destinations would drift, and a drift here is a
+     destination the rail cannot reach. */
   admin: [
-    {
-      group: 'Academic operations',
-      items: [
-        { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true },
-        { to: '/admin/notifications', label: 'Notifications', icon: Bell },
-        { to: '/admin/timetable', label: 'Master Timetable', icon: LayoutGrid },
-        { to: '/admin/substitutes', label: 'Substitute Desk', icon: ClipboardList },
-        { to: '/admin/workload', label: 'Workload Analytics', icon: BarChart3 },
-        { to: '/admin/reports', label: 'Reports & Printing', icon: Printer },
-      ],
-    },
-    {
-      group: 'People',
-      items: [
-        { to: '/admin/staff', label: 'Administrators', icon: ShieldCheck },
-        { to: '/admin/teachers', label: 'Teachers', icon: Users },
-        { to: '/admin/students', label: 'Students', icon: GraduationCap },
-      ],
-    },
-    {
-      group: 'ChronoConnect',
-      items: [{ to: '/admin/groups', label: 'Class Groups', icon: Users }],
-    },
-    {
-      group: 'Structure',
-      items: [
-        { to: '/admin/sections', label: 'Classes & Sections', icon: Layers },
-        { to: '/admin/subjects', label: 'Subjects', icon: BookOpen },
-        { to: '/admin/calendar', label: 'Academic Calendar', icon: CalendarDays },
-        { to: '/admin/sessions', label: 'Academic Sessions', icon: CalendarRange },
-        { to: '/admin/codes', label: 'Class Access Codes', icon: KeyRound },
-      ],
-    },
-    {
-      group: 'Configuration',
-      items: [
-        { to: '/admin/schedules', label: 'Bell Timings', icon: CalendarClock },
-        { to: '/admin/activity', label: 'Activity Log', icon: ScrollText },
-        { to: '/admin/settings', label: 'School Settings', icon: Settings },
-      ],
-    },
+    ...ADMIN_CATEGORIES.map(({ label, items }) => ({ group: label, items })),
+    { group: 'ChronoConnect', items: ADMIN_SHARED },
   ],
 
   teacher: [

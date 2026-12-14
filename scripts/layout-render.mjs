@@ -112,7 +112,7 @@ import App from './src/App.jsx'
 export { db } from './src/lib/supabase.js'
 export { pitchStore } from './src/lib/pitchStore.js'
 export { configureSchedule } from './src/lib/bellSchedule.js'
-export { NAV } from './src/config/navigation.js'
+export { NAV, ADMIN_CATEGORIES, ADMIN_SHARED } from './src/config/navigation.js'
 const appRoots = new WeakMap()
 export function mount(container, initialEntries = ['/']) {
   let root = appRoots.get(container)
@@ -243,7 +243,7 @@ function onScreenAt(el, width) {
 freezeClock(FROZEN)
 const window = await bootDom()
 const app = await bundle()
-const { db, pitchStore, mount, unmount, configureSchedule, NAV } = app
+const { db, pitchStore, mount, unmount, configureSchedule, NAV, ADMIN_CATEGORIES, ADMIN_SHARED } = app
 
 /* Everything React or the app complains about, from the first render onward. A
    motion component that leaks a prop onto a DOM element, a list without a key, a
@@ -318,6 +318,61 @@ const navDialog = () =>
 const navScroller = () => aside()?.querySelector('nav')
 const destinations = (role) => (NAV[role] || []).flatMap((g) => g.items.map((i) => ({ ...i, group: g.group })))
 const sidebarLinks = () => [...(navScroller()?.querySelectorAll('a') || [])].map((a) => a.getAttribute('href'))
+
+/* An administrator's rail shows one category at a time behind a switcher, so
+   "can the rail reach this destination" is a question about all four categories
+   and not about the DOM in one moment. These helpers drive the switcher the way
+   a reader does — open it, choose, read the list — which is also the only way to
+   test it: a harness that poked the component's state directly would be testing
+   a door nobody can open. */
+const catSwitch = (scope) => byLabel(scope, 'Navigation category')
+const catLabel = (scope) =>
+  (catSwitch(scope)?.getAttribute('aria-label') || '').replace(/^Navigation category: /, '').replace(/\. Choose another\.$/, '')
+const catMenu = (scope) => scope?.querySelector('[role="menu"]') || null
+const catChoices = (scope) => [...(catMenu(scope)?.querySelectorAll('[role="menuitem"]') || [])]
+const categoryOf = (to) => (ADMIN_CATEGORIES || []).find((c) => c.items.some((it) => it.to === to)) || null
+
+async function chooseCategory(scope, label) {
+  const sw = catSwitch(scope)
+  if (!sw) return false
+  if (catLabel(scope) === label) return true
+  click(sw)
+  await waitFor(() => catMenu(scope), { timeout: 4000, label: `the menu for ${label}` })
+  const item = catChoices(scope).find((el) => text(el).trim() === label)
+  if (!item) return false
+  click(item)
+  await waitFor(() => catLabel(scope) === label, { timeout: 4000, label: `the ${label} category` })
+  await sleep(60)
+  return true
+}
+
+/** The labels the switcher offers, read off its own menu. */
+async function categoryLabels(scope) {
+  if (!catSwitch(scope)) return []
+  click(catSwitch(scope))
+  await waitFor(() => catMenu(scope), { timeout: 4000, label: 'the category menu' })
+  const labels = catChoices(scope).map((el) => text(el).trim())
+  click(catSwitch(scope))
+  await sleep(220)
+  return labels
+}
+
+/** Every href a navigation can show, walked across the categories it has. */
+async function reachableFrom(navEl, scope) {
+  const seen = new Set([...(navEl()?.querySelectorAll('a') || [])].map((a) => a.getAttribute('href')))
+  for (const label of await categoryLabels(scope)) {
+    await chooseCategory(scope, label)
+    for (const a of navEl()?.querySelectorAll('a') || []) seen.add(a.getAttribute('href'))
+  }
+  return [...seen]
+}
+
+/** The rail link for a destination, opening the category that holds it first. */
+async function railLink(to, scope) {
+  const cat = categoryOf(to)
+  if (cat) await chooseCategory(scope, cat.label)
+  return [...(scope?.querySelectorAll('nav a') || [])].find((a) => a.getAttribute('href') === to) || null
+}
 const clearRail = () => {
   try {
     window.localStorage.removeItem(RAIL_KEY)
@@ -346,7 +401,7 @@ async function enterRole({ role, email, home }) {
 /** Walk every destination in the sidebar, running `fn` on each rendered page. */
 async function everyPage(role, fn) {
   for (const item of destinations(role)) {
-    const link = [...navScroller().querySelectorAll('a')].find((a) => a.getAttribute('href') === item.to)
+    const link = await railLink(item.to, aside())
     if (!link) {
       check(`${role} · "${item.label}" is in the sidebar`, false, 'no link rendered')
       continue
@@ -455,6 +510,79 @@ for (const who of ROLES) {
     check('the account block is pinned at the bottom and never shrinks', hasAll(footer, 'shrink-0') && tokens(footer).includes('border-t'), footer.className)
     check('the account block still carries a way out', Boolean(byLabel(footer, 'Sign out')))
     check('the account block still names who is signed in', has(footer, who.name), text(footer).slice(0, 60))
+
+    /* The theme is a control of the shell, so the shell is where it is tested —
+       and tested as behaviour, not as markup. A choice has to land on the root
+       element, light the control that was pressed and nothing else, be
+       remembered for the next visit, and — for "follow the system" — ask the
+       system rather than keep the last answer. That last one is the reason the
+       sequence goes light, then dark, then system with the query stubbed to
+       report light: a check that clicked "system" while the canvas was already
+       light would pass whether the system was asked or not. Nodes are
+       re-queried after every click, because a re-render is allowed to replace
+       them and a stale reference would test nothing. */
+    const foot = () => [...aside().children].pop()
+    const themeGroup = () => foot().querySelector('[role="group"][aria-label="Colour theme"]')
+    const themeChoice = (label) => byLabel(themeGroup() || foot(), label)
+    const rootTheme = () => doc().documentElement.dataset.theme
+    /* A wait here has to end in a verdict rather than in an exception: the
+       harness that throws prints no PASSED or FAILED line at all, which reports
+       a broken gate instead of a broken app. And it has to keep time on
+       `realNow`, because the school clock this harness renders against is frozen
+       on purpose — a deadline measured with `Date.now()` here never expires, and
+       a wait that cannot end is worse than the throw it was avoiding. */
+    const settleOn = async (cond, ms = 4000) => {
+      const started = realNow()
+      for (;;) {
+        let met = false
+        try {
+          met = Boolean(cond())
+        } catch {
+          met = false
+        }
+        if (met) return true
+        if (realNow() - started > ms) return false
+        await sleep(25)
+      }
+    }
+    check(
+      'the account block offers the theme, with all three choices on it',
+      Boolean(themeGroup()) && ['Light theme', 'Follow the system theme', 'Dark theme'].every((l) => Boolean(themeChoice(l))),
+      themeGroup() ? `${themeGroup().querySelectorAll('button').length} choices, ${themeGroup().querySelectorAll('[aria-pressed]').length} of them reporting state` : 'no theme control',
+    )
+    click(themeChoice('Light theme'))
+    await settleOn(() => rootTheme() === 'light')
+    check('choosing light puts the light theme on the root element', rootTheme() === 'light', rootTheme())
+    check(
+      'and lights the choice that was pressed, and only that one',
+      themeChoice('Light theme')?.getAttribute('aria-pressed') === 'true' &&
+        tokens(themeChoice('Light theme')).includes('is-on') &&
+        ['Follow the system theme', 'Dark theme'].every((l) => themeChoice(l)?.getAttribute('aria-pressed') === 'false'),
+      `pressed: ${['Light theme', 'Follow the system theme', 'Dark theme'].filter((l) => themeChoice(l)?.getAttribute('aria-pressed') === 'true').join(', ') || 'none'}`,
+    )
+    check('and remembers it for the next visit', window.localStorage.getItem('chronocampus.theme') === 'light', String(window.localStorage.getItem('chronocampus.theme')))
+    click(themeChoice('Dark theme'))
+    await settleOn(() => rootTheme() === 'dark')
+    check('choosing dark takes the light theme back off', rootTheme() === 'dark' && window.localStorage.getItem('chronocampus.theme') === 'dark', `${rootTheme()} / ${window.localStorage.getItem('chronocampus.theme')}`)
+    /* jsdom answers every media query with "no", so the system preference is
+       stubbed the way the pointer query is stubbed later in this file: the app
+       has to be seen asking, and seen following the answer. */
+    const realMatchMedia = window.matchMedia
+    window.matchMedia = (query) =>
+      /prefers-color-scheme:\s*light/.test(query)
+        ? { media: query, matches: true, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false }
+        : realMatchMedia.call(window, query)
+    click(themeChoice('Follow the system theme'))
+    await settleOn(() => rootTheme() === 'light' && window.localStorage.getItem('chronocampus.theme') === 'system')
+    check(
+      'choosing “follow the system” asks the system instead of keeping the last answer',
+      rootTheme() === 'light' && window.localStorage.getItem('chronocampus.theme') === 'system',
+      `the system says light, and the canvas is ${rootTheme()}`,
+    )
+    window.matchMedia = realMatchMedia
+    /* Leave the shell as this role found it: the next render is a fresh mount,
+       and a stored preference from a test would be a preference nobody chose. */
+    window.localStorage.removeItem('chronocampus.theme')
     check('the navigation between them is the only part that can scroll', hasAll(navScroller(), 'flex-1', 'min-h-0', 'overflow-y-auto'), navScroller()?.className)
     check('the navigation is labelled for a screen reader', (navScroller()?.getAttribute('aria-label') || '') === `${role} navigation`)
 
@@ -491,13 +619,26 @@ for (const who of ROLES) {
     check('the shell owns no topbar; the page owns its header', !topbar() && !shellHeader, shellHeader?.className || 'none')
     check('the scroller is the column’s only child', [...column.children].length === 1 && column.children[0] === mainEl(), `${[...column.children].length} children`)
     check('the mark keeps the rail’s header height', /h-\[62px\]/.test(brand.className), brand.className)
-    check('notifications are a rail destination, not a bell', [...sidebarLinks()].some((h) => String(h).endsWith('/notifications')), sidebarLinks().join(' '))
-
     const want = destinations(role).map((d) => d.to)
-    check(`every ${role} destination is still in the sidebar`, want.every((to) => sidebarLinks().includes(to)), `${sidebarLinks().length} of ${want.length}: ${want.filter((w) => !sidebarLinks().includes(w)).join(', ')}`)
-    check(`no ${role} destination was added or dropped by the rework`, sidebarLinks().length === want.length, `${sidebarLinks().length} vs ${want.length}`)
-    check('every sidebar destination stays inside this role', sidebarLinks().every((h) => String(h).startsWith(`/${role}`)), sidebarLinks().filter((h) => !String(h).startsWith(`/${role}`)).join(', '))
-    check('the sidebar is grouped, and the groups are labelled', [...navScroller().querySelectorAll('.nav-group-label')].length === (NAV[role] || []).length, `${navScroller().querySelectorAll('.nav-group-label').length} labels for ${(NAV[role] || []).length} groups`)
+    /* Walked rather than read in one glance: an administrator's rail shows one
+       category at a time, so "can it reach this" is a question about all four. */
+    const reach = await reachableFrom(navScroller, aside())
+    check('notifications are a rail destination, not a bell', reach.some((h) => String(h).endsWith('/notifications')), reach.join(' '))
+    check(`every ${role} destination is still in the sidebar`, want.every((to) => reach.includes(to)), `${reach.length} of ${want.length}: ${want.filter((w) => !reach.includes(w)).join(', ')}`)
+    check(`no ${role} destination was added or dropped by the rework`, reach.length === want.length, `${reach.length} vs ${want.length}`)
+    check('every sidebar destination stays inside this role', reach.every((h) => String(h).startsWith(`/${role}`)), reach.filter((h) => !String(h).startsWith(`/${role}`)).join(', '))
+    const filed = await categoryLabels(aside())
+    if (filed.length) {
+      /* Filed into categories, so the category is named by the switcher rather
+         than by a label in the list — a label and a control saying the same
+         thing two lines apart is noise, not structure. The one label left in the
+         column is the destination that belongs to no category. */
+      check('the rail files its destinations into the four categories', filed.join(' · ') === ADMIN_CATEGORIES.map((c) => c.label).join(' · '), filed.join(' · '))
+      check('and the list under the switcher keeps one label: the destination in no category', [...navScroller().querySelectorAll('.nav-group-label')].map((el) => text(el)).join(' · ') === 'ChronoConnect', [...navScroller().querySelectorAll('.nav-group-label')].map((el) => text(el)).join(' · ') || 'none')
+      await chooseCategory(aside(), filed[0])
+    } else {
+      check('the sidebar is grouped, and the groups are labelled', [...navScroller().querySelectorAll('.nav-group-label')].length === (NAV[role] || []).length, `${navScroller().querySelectorAll('.nav-group-label').length} labels for ${(NAV[role] || []).length} groups`)
+    }
     check('the active destination is marked for a screen reader', Boolean(navScroller().querySelector('a[aria-current="page"]')))
   }
 
@@ -512,8 +653,12 @@ for (const who of ROLES) {
     check('collapsing narrows the rail and widens the page', railWidth() === 74, `${railWidth()}`)
     check('the choice is remembered', railPref() === '1', railPref())
     check('a collapsed rail still offers a way back', Boolean(byLabel(container, 'Expand sidebar')))
-    check('a collapsed rail still reaches every destination', destinations(role).every((d) => sidebarLinks().includes(d.to)), sidebarLinks().join(', '))
-    check('a collapsed rail names each destination on hover', [...navScroller().querySelectorAll('[title], [data-tooltip]')].length > 0 || navScroller().querySelectorAll('a').length === destinations(role).length)
+    const collapsedReach = await reachableFrom(navScroller, aside())
+    check('a collapsed rail still reaches every destination', destinations(role).every((d) => collapsedReach.includes(d.to)), `${collapsedReach.length} of ${destinations(role).length}`)
+    /* Collapsed, the rail is icons, so the words have to arrive on hover: every
+       link is wrapped in a tooltip that carries its label. */
+    const wrapped = [...navScroller().querySelectorAll('li > span')].filter((s) => s.querySelector('a')).length
+    check('a collapsed rail names each destination on hover', wrapped === navScroller().querySelectorAll('a').length && wrapped > 0, `${wrapped} of ${navScroller().querySelectorAll('a').length} links wrapped`)
     click(byLabel(container, 'Expand sidebar'))
     await sleep(220)
     check('expanding is remembered too', railWidth() === 254 && railPref() === '0', `${railWidth()} / ${railPref()}`)
@@ -602,10 +747,20 @@ for (const who of ROLES) {
     check('More now reports that it is open', more.getAttribute('aria-expanded') === 'true')
     check('the dialog is the sidebar, not a second copy of it', Boolean(dialog.querySelector('aside[aria-label="Primary"]')) && Boolean(dialog.querySelector(`nav[aria-label="${role} navigation"]`)))
     check('and being the sidebar, it is the same glass the rail is', dialog.getAttribute('data-surface') == null && dialog.querySelector('aside[aria-label="Primary"]').getAttribute('data-surface') == null && /background:\s*var\(--veil-sheet\)/.test(cssText.match(/\.nav-sheet\s*{([^}]*)}/)?.[1] || ''))
-    const sheetLinks = [...dialog.querySelectorAll('nav a')].map((a) => a.getAttribute('href'))
-    check('the sheet reaches every destination', destinations(role).every((d) => sheetLinks.includes(d.to)), `${sheetLinks.length} of ${destinations(role).length}`)
-    check('the sheet keeps the groups', dialog.querySelectorAll('.nav-group-label').length === (NAV[role] || []).length)
+    const sheetNav = () => navDialog()?.querySelector('nav') || null
+    const sheetReach = await reachableFrom(sheetNav, navDialog())
+    check('the sheet reaches every destination', destinations(role).every((d) => sheetReach.includes(d.to)), `${sheetReach.length} of ${destinations(role).length}`)
+    const sheetLabels = [...navDialog().querySelectorAll('.nav-group-label')].map((el) => text(el))
+    check('the sheet keeps the filing it has on a desk', catSwitch(navDialog()) ? sheetLabels.join(' · ') === 'ChronoConnect' : sheetLabels.length === (NAV[role] || []).length, sheetLabels.join(' · ') || `${sheetLabels.length} labels`)
+    /* The walk above left the last category open; the sheet has to be able to
+       offer the page the reader is already on, which is the case the next few
+       lines exist for. */
+    if (categoryOf(who.home)) await chooseCategory(navDialog(), categoryOf(who.home).label)
     check('the sheet keeps the mark and the account block', Boolean(dialog.querySelector('aside a[href="/' + role + '"]')) && Boolean(byLabel(dialog, 'Sign out')))
+    /* The sheet is the sidebar rather than a copy of it, so the theme is
+       reachable on a phone exactly where it is on a desk — which matters more on
+       the phone, because that is where the system preference changes. */
+    check('and the sheet carries the theme with it', ['Light theme', 'Follow the system theme', 'Dark theme'].every((l) => Boolean(byLabel(dialog, l))), 'all three choices rise with the sheet')
     check('the sheet offers a close control', Boolean(byLabel(dialog, 'Close menu')))
     check('the sheet’s own list can scroll when it runs out of room', hasAll(dialog.querySelector('nav'), 'flex-1', 'min-h-0', 'overflow-y-auto'))
     check('the sheet cannot be taller than the phone', /max-height:\s*var\(--sheet-max\)/.test(cssText.match(/\.nav-sheet\s*{([^}]*)}/)?.[1] || ''))
@@ -782,8 +937,7 @@ section('7 · admin: a period can be moved across the board, and nothing is writ
 {
   await setWidth(1440)
   await enterRole(ROLES[0])
-  const link = [...navScroller().querySelectorAll('a')].find((a) => a.getAttribute('href') === '/admin/timetable')
-  click(link)
+  click(await railLink('/admin/timetable', aside()))
   await waitFor(() => mainEl().querySelector('.board table'), { timeout: 20000, label: 'the master board' })
   await settle({ min: 400 })
 
@@ -1084,7 +1238,7 @@ section('8 · admin: a page arrives once, the shell around it never moves, and n
 
   /* ------------------------------------------------------- stacked overlays */
   {
-    click(links().find((a) => a.getAttribute('href') === '/admin/timetable'))
+    click(await railLink('/admin/timetable', aside()))
     await waitFor(() => mainEl().querySelector('.board table'), { timeout: 20000, label: 'the board' })
     await settle({ min: 400 })
 
@@ -1181,8 +1335,7 @@ section('10 · admin: the workload table names a band, and the pane beside it pr
 {
   await setWidth(1440)
   await enterRole(ROLES[0])
-  const link = [...navScroller().querySelectorAll('a')].find((a) => a.getAttribute('href') === '/admin/workload')
-  click(link)
+  click(await railLink('/admin/workload', aside()))
   /* The pane is lazy, so the table is a promise until the chunk lands. */
   await waitFor(() => mainEl().querySelector('table.tbl thead') && has(mainEl(), 'Rebalance') === false && text(mainEl()).includes('Load'), {
     timeout: 20000,
@@ -1296,8 +1449,7 @@ section('10 · admin: the workload table names a band, and the pane beside it pr
   const ownCells = seeded.filter((s) => String(s.teacher_id) === String(teacher?.id)).length
   check('the board it opened holds that teacher’s own periods', ownCells > 0 && has(mainEl(), `${ownCells}/`), `${ownCells} periods expected`)
 
-  const back = [...navScroller().querySelectorAll('a')].find((a) => a.getAttribute('href') === '/admin/workload')
-  click(back)
+  click(await railLink('/admin/workload', aside()))
   await waitFor(() => text(mainEl()).includes('Status'), { timeout: 20000, label: 'the workload table again' })
   await settle({ min: 400 })
   check('coming back is a fresh page with nothing quietly chosen', has(paneCard(), 'No teacher chosen'))
@@ -1385,6 +1537,96 @@ section('11 · the door is frosted glass, offers one way in per audience, and te
   const advisory = /React Router Future Flag Warning/
   const noisy = consoleNoise.filter((m) => !advisory.test(m) && !/^⚠️/.test(m))
   check('opening the door and walking through it complained about nothing', noisy.length === 0, [...new Set(noisy.map((m) => m.slice(0, 140)))].slice(0, 3).join(' | ') || 'quiet')
+}
+
+/* == 12 · admin: four categories behind one switcher, and the route decides == */
+
+section('12 · admin: the rail shows one category at a time, the route decides which, and the choice is kept')
+{
+  const CAT_KEY = 'chronocampus.category.admin'
+  const nav = () => aside()?.querySelector('nav') || null
+  const activeLink = () => aside()?.querySelector('a.nav-item.is-active')?.getAttribute('href') || null
+  const expected = (cat) => [...cat.items.map((i) => i.to), ...ADMIN_SHARED.map((i) => i.to)]
+
+  window.localStorage.removeItem(CAT_KEY)
+  await setWidth(1440)
+  await enterRole(ROLES[0])
+
+  /* Where the switcher sits is part of what it means: below the mark, above the
+     list, so the reader meets the question "which shelf am I looking at" before
+     the shelf. */
+  const kids = () => [...aside().children]
+  check(
+    'the switcher sits below the mark and above the list',
+    kids().length === 4 && kids()[1].contains(catSwitch(aside())) && kids()[2] === nav(),
+    `${kids().length} children: ${kids().map((k) => (k.className || '').split(' ')[0] || k.tagName).join(' · ')}`,
+  )
+  check('the rail opens on the category that owns the page it opened', catLabel(aside()) === 'Academic Operations', catLabel(aside()))
+  check('and shows that category, plus the one destination that belongs to none', sidebarLinks().join(' ') === expected(ADMIN_CATEGORIES[0]).join(' '), sidebarLinks().join(' '))
+
+  /* Choosing a category is a way of looking, not a way of travelling: the list
+     changes and the reader stays exactly where they were. */
+  const pageWas = mainEl()
+  const wordsWere = text(mainEl()).slice(0, 60)
+  await chooseCategory(aside(), 'People')
+  check('choosing a category changes the list', sidebarLinks().join(' ') === expected(ADMIN_CATEGORIES[1]).join(' '), sidebarLinks().join(' '))
+  check('and does not move the reader', mainEl() === pageWas && text(mainEl()).slice(0, 60) === wordsWere && activeLink() === null, `still the same page, active link ${activeLink() || 'none — the reader is on another shelf'}`)
+  check('the switcher names the category being shown', catLabel(aside()) === 'People', catLabel(aside()))
+  click(catSwitch(aside()))
+  await waitFor(() => catMenu(aside()), { timeout: 4000, label: 'the category menu' })
+  const offered = catChoices(aside()).map((el) => text(el).trim())
+  const marked = catChoices(aside()).filter((el) => el.getAttribute('data-active') != null).map((el) => text(el).trim())
+  check('the menu offers all four categories', offered.join(' · ') === ADMIN_CATEGORIES.map((c) => c.label).join(' · '), offered.join(' · '))
+  check('and marks the one being shown, and only that one', marked.join(' · ') === 'People', marked.join(' · ') || 'none marked')
+  click(catSwitch(aside()))
+  await sleep(240)
+  check('the choice is kept for the next visit', window.localStorage.getItem(CAT_KEY) === 'people', String(window.localStorage.getItem(CAT_KEY)))
+
+  /* The route has the first word. A deep link, a search result or a line in a
+     report lands the reader on a page, and a rail offering a different category
+     than the page belongs to is arguing with them about where they are. */
+  unmount(container)
+  mount(container, ['/admin/sections'])
+  await waitFor(() => aside() && mainEl() && text(mainEl()).length > 120, { timeout: 20000, label: 'the structure page' })
+  await settle({ min: 320 })
+  check(
+    'a deep link opens its own category over the remembered one',
+    catLabel(aside()) === 'Structure' && sidebarLinks().includes('/admin/sections') && window.localStorage.getItem(CAT_KEY) === 'structure',
+    `${catLabel(aside())} · remembered ${window.localStorage.getItem(CAT_KEY)}`,
+  )
+
+  /* One destination belongs to no category — a class group holds people, notices
+     and academic work at once — so it is filed under all of them rather than
+     hidden behind whichever one somebody happened to choose. */
+  const shared = []
+  for (const cat of ADMIN_CATEGORIES) {
+    await chooseCategory(aside(), cat.label)
+    shared.push(sidebarLinks().includes(ADMIN_SHARED[0].to) ? cat.id : `missing from ${cat.id}`)
+  }
+  check('the destination in no category is reachable from all four', shared.every((id) => ADMIN_CATEGORIES.some((c) => c.id === id)), shared.join(' · '))
+  click(await railLink(ADMIN_SHARED[0].to, aside()))
+  await waitFor(() => activeLink() === ADMIN_SHARED[0].to, { timeout: 20000, label: 'the class groups page' })
+  await settle({ min: 320 })
+  check('and opening it leaves the rail on the category the reader was in', catLabel(aside()) === ADMIN_CATEGORIES[3].label, catLabel(aside()))
+
+  /* A tablet keeps a rail and collapses it, so the switcher has to survive being
+     74px wide: an icon with the category in its name and in a tooltip, and all
+     four categories still behind it. */
+  window.localStorage.removeItem(CAT_KEY)
+  clearRail()
+  unmount(container)
+  await setWidth(900)
+  mount(container, ['/admin'])
+  await waitFor(() => aside() && mainEl(), { timeout: 20000, label: 'the tablet rail' })
+  await settle({ min: 320 })
+  check(
+    'a collapsed rail keeps the switcher, as an icon rather than a word',
+    Boolean(catSwitch(aside())) && text(catSwitch(aside())).trim() === '' && (catSwitch(aside()).getAttribute('aria-label') || '') === 'Navigation category: Academic Operations. Choose another.',
+    `'${text(catSwitch(aside()))}' · ${catSwitch(aside())?.getAttribute('aria-label')}`,
+  )
+  const tablet = await reachableFrom(nav, aside())
+  check('and a collapsed rail still reaches every destination behind it', destinations('admin').every((d) => tablet.includes(d.to)), `${tablet.length} of ${destinations('admin').length}`)
+  await setWidth(1440)
 }
 
 /* ================================= summary ================================= */
