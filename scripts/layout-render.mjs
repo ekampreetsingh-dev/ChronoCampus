@@ -455,6 +455,79 @@ for (const who of ROLES) {
     check('the account block is pinned at the bottom and never shrinks', hasAll(footer, 'shrink-0') && tokens(footer).includes('border-t'), footer.className)
     check('the account block still carries a way out', Boolean(byLabel(footer, 'Sign out')))
     check('the account block still names who is signed in', has(footer, who.name), text(footer).slice(0, 60))
+
+    /* The theme is a control of the shell, so the shell is where it is tested —
+       and tested as behaviour, not as markup. A choice has to land on the root
+       element, light the control that was pressed and nothing else, be
+       remembered for the next visit, and — for "follow the system" — ask the
+       system rather than keep the last answer. That last one is the reason the
+       sequence goes light, then dark, then system with the query stubbed to
+       report light: a check that clicked "system" while the canvas was already
+       light would pass whether the system was asked or not. Nodes are
+       re-queried after every click, because a re-render is allowed to replace
+       them and a stale reference would test nothing. */
+    const foot = () => [...aside().children].pop()
+    const themeGroup = () => foot().querySelector('[role="group"][aria-label="Colour theme"]')
+    const themeChoice = (label) => byLabel(themeGroup() || foot(), label)
+    const rootTheme = () => doc().documentElement.dataset.theme
+    /* A wait here has to end in a verdict rather than in an exception: the
+       harness that throws prints no PASSED or FAILED line at all, which reports
+       a broken gate instead of a broken app. And it has to keep time on
+       `realNow`, because the school clock this harness renders against is frozen
+       on purpose — a deadline measured with `Date.now()` here never expires, and
+       a wait that cannot end is worse than the throw it was avoiding. */
+    const settle = async (cond, ms = 4000) => {
+      const started = realNow()
+      for (;;) {
+        let met = false
+        try {
+          met = Boolean(cond())
+        } catch {
+          met = false
+        }
+        if (met) return true
+        if (realNow() - started > ms) return false
+        await sleep(25)
+      }
+    }
+    check(
+      'the account block offers the theme, with all three choices on it',
+      Boolean(themeGroup()) && ['Light theme', 'Follow the system theme', 'Dark theme'].every((l) => Boolean(themeChoice(l))),
+      themeGroup() ? `${themeGroup().querySelectorAll('button').length} choices, ${themeGroup().querySelectorAll('[aria-pressed]').length} of them reporting state` : 'no theme control',
+    )
+    click(themeChoice('Light theme'))
+    await settle(() => rootTheme() === 'light')
+    check('choosing light puts the light theme on the root element', rootTheme() === 'light', rootTheme())
+    check(
+      'and lights the choice that was pressed, and only that one',
+      themeChoice('Light theme')?.getAttribute('aria-pressed') === 'true' &&
+        tokens(themeChoice('Light theme')).includes('is-on') &&
+        ['Follow the system theme', 'Dark theme'].every((l) => themeChoice(l)?.getAttribute('aria-pressed') === 'false'),
+      `pressed: ${['Light theme', 'Follow the system theme', 'Dark theme'].filter((l) => themeChoice(l)?.getAttribute('aria-pressed') === 'true').join(', ') || 'none'}`,
+    )
+    check('and remembers it for the next visit', window.localStorage.getItem('chronocampus.theme') === 'light', String(window.localStorage.getItem('chronocampus.theme')))
+    click(themeChoice('Dark theme'))
+    await settle(() => rootTheme() === 'dark')
+    check('choosing dark takes the light theme back off', rootTheme() === 'dark' && window.localStorage.getItem('chronocampus.theme') === 'dark', `${rootTheme()} / ${window.localStorage.getItem('chronocampus.theme')}`)
+    /* jsdom answers every media query with "no", so the system preference is
+       stubbed the way the pointer query is stubbed later in this file: the app
+       has to be seen asking, and seen following the answer. */
+    const realMatchMedia = window.matchMedia
+    window.matchMedia = (query) =>
+      /prefers-color-scheme:\s*light/.test(query)
+        ? { media: query, matches: true, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false }
+        : realMatchMedia.call(window, query)
+    click(themeChoice('Follow the system theme'))
+    await settle(() => rootTheme() === 'light' && window.localStorage.getItem('chronocampus.theme') === 'system')
+    check(
+      'choosing “follow the system” asks the system instead of keeping the last answer',
+      rootTheme() === 'light' && window.localStorage.getItem('chronocampus.theme') === 'system',
+      `the system says light, and the canvas is ${rootTheme()}`,
+    )
+    window.matchMedia = realMatchMedia
+    /* Leave the shell as this role found it: the next render is a fresh mount,
+       and a stored preference from a test would be a preference nobody chose. */
+    window.localStorage.removeItem('chronocampus.theme')
     check('the navigation between them is the only part that can scroll', hasAll(navScroller(), 'flex-1', 'min-h-0', 'overflow-y-auto'), navScroller()?.className)
     check('the navigation is labelled for a screen reader', (navScroller()?.getAttribute('aria-label') || '') === `${role} navigation`)
 
@@ -606,6 +679,10 @@ for (const who of ROLES) {
     check('the sheet reaches every destination', destinations(role).every((d) => sheetLinks.includes(d.to)), `${sheetLinks.length} of ${destinations(role).length}`)
     check('the sheet keeps the groups', dialog.querySelectorAll('.nav-group-label').length === (NAV[role] || []).length)
     check('the sheet keeps the mark and the account block', Boolean(dialog.querySelector('aside a[href="/' + role + '"]')) && Boolean(byLabel(dialog, 'Sign out')))
+    /* The sheet is the sidebar rather than a copy of it, so the theme is
+       reachable on a phone exactly where it is on a desk — which matters more on
+       the phone, because that is where the system preference changes. */
+    check('and the sheet carries the theme with it', ['Light theme', 'Follow the system theme', 'Dark theme'].every((l) => Boolean(byLabel(dialog, l))), 'all three choices rise with the sheet')
     check('the sheet offers a close control', Boolean(byLabel(dialog, 'Close menu')))
     check('the sheet’s own list can scroll when it runs out of room', hasAll(dialog.querySelector('nav'), 'flex-1', 'min-h-0', 'overflow-y-auto'))
     check('the sheet cannot be taller than the phone', /max-height:\s*var\(--sheet-max\)/.test(cssText.match(/\.nav-sheet\s*{([^}]*)}/)?.[1] || ''))

@@ -4,6 +4,9 @@ import {
   Bell,
   ChevronLeft,
   LogOut,
+  Monitor,
+  Moon,
+  Sun,
   MoreHorizontal,
   MoveRight,
   Download,
@@ -109,7 +112,7 @@ function NavList({ items, collapsed, role, onNavigate, badgeFor, scope = 'rail' 
 }
 
 function Sidebar({ role, collapsed, onToggle, onNavigate, mobile }) {
-  const { profile, demoOn, signOut } = useApp()
+  const { profile, demoOn, signOut, themePref, chooseTheme } = useApp()
   const items = NAV[role] || []
   const go = useNavigate()
   /* The rail is the only place notifications live now, so it owns the count. */
@@ -175,6 +178,29 @@ function Sidebar({ role, collapsed, onToggle, onNavigate, mobile }) {
       />
 
       <div className="shrink-0 border-t border-[color:var(--color-line-soft)] p-3 space-y-2">
+        {/* The theme is a preference of the reader, not of the page, so it sits
+            with the account rather than with the navigation: three controls for
+            light, system and dark, the chosen one lit, the choice remembered.
+            This footer is the rail's and the sheet's — one component, so the
+            choice is reachable on a phone exactly where it is on a desk. */}
+        {collapsed && !mobile ? null : (
+          <div className="flex items-center gap-1" role="group" aria-label="Colour theme">
+            {[
+              { id: 'light', icon: Sun, label: 'Light theme' },
+              { id: 'system', icon: Monitor, label: 'Follow the system theme' },
+              { id: 'dark', icon: Moon, label: 'Dark theme' },
+            ].map((opt) => (
+              <IconButton
+                key={opt.id}
+                label={opt.label}
+                icon={opt.icon}
+                size="sm"
+                active={themePref === opt.id}
+                onClick={() => chooseTheme(opt.id)}
+              />
+            ))}
+          </div>
+        )}
         {demoOn && !(collapsed && !mobile) ? (
           <span className="demo-flag w-full justify-center" data-tone="warning" title="This build runs on seeded local demo data.">
             <span className="dot" aria-hidden /> Demo data

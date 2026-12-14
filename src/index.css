@@ -45,6 +45,15 @@
   --color-line-soft: rgba(255, 255, 255, 0.062);
   --color-line-strong: rgba(255, 255, 255, 0.18);
 
+  /* Paper. Declared once and never overridden, because what reaches a printer is
+     ink on a sheet: a timetable printed from the light theme and the same one
+     printed from the dark theme are the same document, and neither of them is
+     white-on-black. These three are the only colours in the app that belong to
+     the output rather than to the screen. */
+  --paper: #ffffff;
+  --paper-ink: #18181b;
+  --paper-line: #d4d4d8;
+
   /* ---- typography -------------------------------------------------------- */
   /* Two voices, and each does the one job it is good at. Inter carries prose —
      a parent reading a notice or a teacher reading a register is reading
@@ -127,6 +136,13 @@
    deepest step of the same one plus a blur.
    ========================================================================== */
 
+/* Two themes, one layout. Every colour the app paints is a token declared once
+   for the dark theme here and once for the light theme in the block below it, so
+   switching themes changes surfaces, inks, veils and shadows — and nothing else.
+   No component, rule or page knows which theme it is in; they read tokens. The
+   light values are not new: they are the contrast-measured palette this app wore
+   before it went dark, recovered rather than reinvented, with the veils and the
+   glass rebuilt for it. */
 :root {
   color-scheme: dark;
 
@@ -179,6 +195,36 @@
      honest choice on a neon: white on this orange is 2.6:1, so a white label on
      a bright button is a button you cannot read. */
   --on-brand: #1a0a04;
+  /* A badge is the one place text sits on a saturated fill, and the honest
+     pairing inverts between themes: on neon the ink is the canvas's own
+     near-black, while on the light theme's deeper fills it is white on a tone
+     darkened until white reads. Both halves are tokens, so the rule that wears
+     them never knows which theme it is in. */
+  --badge-mix: var(--tone, var(--color-brand));
+  --badge-ink: var(--on-brand);
+  --scroll-thumb: rgba(255, 255, 255, 0.18);
+  --scroll-thumb-hover: rgba(255, 255, 255, 0.3);
+
+  /* Two washes behind the whole app, and four small lights: the sheen along the
+     top of a card, the sweep across a skeleton, the lift at the head of a chart
+     bar and the shadow under a switch knob. Each is a colour the theme has an
+     opinion about — white at 5% is a highlight on near-black and nothing at all
+     on paper — so each is a token, and the rules that wear them are written
+     once. */
+  --ambient-cool: color-mix(in srgb, #60a5fa 7%, transparent);
+  --ambient-warm: color-mix(in srgb, var(--color-brand) 9%, transparent);
+  --top-light: rgba(255, 255, 255, 0.05);
+  --shimmer: rgba(255, 255, 255, 0.08);
+  --chart-sheen: #ffffff;
+  --knob-lift: 0 1px 3px rgba(0, 0, 0, 0.6);
+
+  /* Two pills carry a tint that is not one of the eleven tones — a success and
+     an accent that sit next to them in the vocabulary. Their fills were literals
+     here, which is the one kind of colour a theme cannot answer. */
+  --pill-success-fill: rgba(22, 163, 74, 0.12);
+  --pill-success-line: rgba(22, 163, 74, 0.3);
+  --pill-accent-fill: rgba(101, 163, 13, 0.12);
+  --pill-accent-line: rgba(101, 163, 13, 0.3);
 
   /* The timetable board and its empty cell. */
   --board: #0b0d12;
@@ -212,6 +258,128 @@
   --tone-ink: #c4ccd8;
   --tone-soft: rgba(255, 255, 255, 0.055);
   --tone-line: rgba(255, 255, 255, 0.14);
+}
+
+/* ---------------------------------------------------------------------------
+   The light theme.
+
+   One layout, two readings of it. Nothing below changes a selector, a radius, a
+   space, a blur radius or a transition: it re-declares the colours the dark
+   theme declared, at the same names, so every rule in this file and every token
+   a component reads answers the theme without knowing it exists. What changes is
+   the direction of the contrast — surfaces lift by getting lighter instead of
+   less black, hairlines go from white to ink, the glass veils go from smoke to
+   milk — and the palette that carries meaning keeps its hues while losing the
+   neon: an orange that glows on near-black is 2.4:1 on paper, and a colour a
+   reader cannot read is decoration.
+
+   These are not new numbers. They are the contrast-measured light palette this
+   app wore before it went dark, recovered and re-fitted to the glass system that
+   has been built since: the veils are rebuilt for white rather than carried over,
+   and every pairing below is asserted again in §11 of the motion gate, for both
+   themes, so neither can rot while the other is being worked on.
+   --------------------------------------------------------------------------- */
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  /* Surfaces: the same five steps, walked upward from a cool grey instead of
+     down from near-black. The panel is still lighter than the page under it. */
+  --bg-base: #f5f6f8;
+  --glass-1: #fbfbfc;
+  --glass-2: #ffffff;
+  --well: #f3f5f7;
+  --well-hover: #eef0f3;
+  --hovered: rgba(15, 18, 25, 0.045);
+  --selected: rgba(234, 88, 12, 0.1);
+  --scrim: rgba(15, 18, 25, 0.42);
+
+  /* The glass. On paper a veil is milk rather than smoke: white at the same
+     alphas, so the blur still does its work and the layer still reads as a
+     material with something behind it, but the world showing through is a light
+     page rather than a dark one. The saturate is inherited — on a white veil
+     over a white page there is little left to saturate, and raising it would
+     only pull the orange toward acid. */
+  --veil-rail: rgba(255, 255, 255, 0.72);
+  --veil-bar: rgba(255, 255, 255, 0.66);
+  --veil-pop: rgba(255, 255, 255, 0.82);
+  --veil-sheet: rgba(255, 255, 255, 0.84);
+  --veil-head: rgba(255, 255, 255, 0.86);
+  /* The top-light an edge carries on black is invisible on white, so the edge
+     becomes a hairline of ink instead: still an edge, still one pixel. */
+  --edge-glass: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  --glow-brand: 0 0 0 1px rgba(234, 88, 12, 0.3), 0 8px 28px -8px rgba(234, 88, 12, 0.28);
+
+  /* Text: the same three steps and one accent, inverted. The first step is not
+     pure black for the same reason the dark theme's is not pure white — 18:1 on
+     a screen you read for an hour is glare, not clarity. */
+  --text-1: #121417;
+  --text-2: #4b5158;
+  --text-3: #697077;
+  --text-accent: #c2410c;
+
+  /* The colours that ask for a click, and the inks that carry a status. Same
+     hues as the neon set, one or two steps deeper: on paper a fill has to reach
+     3:1 as a graphic and an ink has to reach 4.5:1 as text, and the neon steps
+     of both miss. `--on-brand` is deliberately NOT overridden: near-black on
+     this deeper orange measures 5.4:1 where white measures 3.6:1, so the lit
+     pill keeps the ink it already had. */
+  --color-brand: #ea580c;
+  --color-brand-strong: #c2410c;
+  --color-brand-ink: #9a3412;
+  --color-accent: #5f9c0b;
+  --color-accent-strong: #4d7c0f;
+  --color-accent-ink: #3f6212;
+  --color-success-ink: #15803d;
+  --color-warning-ink: #92400e;
+  --color-danger: #dc2626;
+  --color-danger-ink: #b91c1c;
+
+  /* Hairlines and elevation. On white a shadow has to be much softer to say the
+     same thing: a black 55% shadow is a hole in the page, so these are ink at a
+     low alpha with a long, wide spread — lift without drama. */
+  --color-line: #e3e6ea;
+  --color-line-soft: rgba(15, 18, 25, 0.075);
+  --color-line-strong: #cfd4da;
+  --shadow-ambient: 0 1px 2px rgba(16, 20, 28, 0.05);
+  --shadow-raise: 0 1px 2px rgba(16, 20, 28, 0.06), 0 10px 24px -14px rgba(16, 20, 28, 0.28);
+  --shadow-pop: 0 2px 6px rgba(16, 20, 28, 0.08), 0 24px 56px -24px rgba(16, 20, 28, 0.38);
+
+  /* The timetable board. */
+  --board: #fbfbfc;
+  --board-head: #f3f5f7;
+  --cell-empty: rgba(15, 18, 25, 0.022);
+
+  /* A badge inverts: on black it is the tone at full neon with near-black ink,
+     on paper it is white ink on the tone pulled 78% toward black. 78% is the
+     shallowest darkening at which white still clears 4.5:1 on the palest family
+     (the warning amber, 4.9:1), so the badge stays recognisably its tone. */
+  --badge-mix: color-mix(in srgb, var(--tone, var(--color-brand)) 78%, black);
+  --badge-ink: #ffffff;
+  --scroll-thumb: #cfd4da;
+  --scroll-thumb-hover: #b6bcc4;
+
+  /* The same washes and lights, re-mixed for paper. The ambient blooms go from
+     7% and 9% to 6% and 7% because a wash over white is doing less work than one
+     over near-black; the sheen at the top of a chart bar inverts toward ink
+     rather than white, because a bar lightened toward a white panel loses the
+     3:1 it needs as a graphic, while one deepened keeps it. */
+  --ambient-cool: color-mix(in srgb, #2563eb 6%, transparent);
+  --ambient-warm: color-mix(in srgb, var(--color-brand) 7%, transparent);
+  --top-light: rgba(255, 255, 255, 0.55);
+  --shimmer: rgba(255, 255, 255, 0.7);
+  --chart-sheen: #121417;
+  --knob-lift: 0 1px 2px rgba(16, 20, 28, 0.28);
+
+  --pill-success-fill: rgba(22, 163, 74, 0.11);
+  --pill-success-line: rgba(22, 163, 74, 0.3);
+  --pill-accent-fill: rgba(95, 156, 11, 0.13);
+  --pill-accent-line: rgba(95, 156, 11, 0.34);
+
+  /* And the default tone, for anything that never sets one. */
+  --tone: #6b7280;
+  --tone-ink: #3f4650;
+  --tone-soft: rgba(15, 18, 25, 0.045);
+  --tone-line: rgba(15, 18, 25, 0.12);
 }
 
 [data-tone='neutral'] {
@@ -274,6 +442,73 @@
   --tone-soft: rgba(167, 139, 250, 0.15);
   --tone-line: rgba(167, 139, 250, 0.4);
 }
+[data-theme='light'] [data-tone='neutral'] {
+  --tone: #6b7280;
+  --tone-ink: #3f4650;
+  --tone-soft: rgba(15, 18, 25, 0.045);
+  --tone-line: rgba(15, 18, 25, 0.12);
+}
+[data-theme='light'] [data-tone='brand'] {
+  --tone: #ea580c;
+  --tone-ink: #c2410c;
+  --tone-soft: rgba(234, 88, 12, 0.1);
+  --tone-line: rgba(234, 88, 12, 0.32);
+}
+[data-theme='light'] [data-tone='accent'] {
+  --tone: #5f9c0b;
+  --tone-ink: #3f6212;
+  --tone-soft: rgba(95, 156, 11, 0.13);
+  --tone-line: rgba(95, 156, 11, 0.34);
+}
+[data-theme='light'] [data-tone='success'] {
+  --tone: #16a34a;
+  --tone-ink: #15803d;
+  --tone-soft: rgba(22, 163, 74, 0.11);
+  --tone-line: rgba(22, 163, 74, 0.3);
+}
+[data-theme='light'] [data-tone='warning'] {
+  --tone: #d97706;
+  --tone-ink: #92400e;
+  --tone-soft: rgba(217, 119, 6, 0.13);
+  --tone-line: rgba(217, 119, 6, 0.32);
+}
+[data-theme='light'] [data-tone='danger'] {
+  --tone: #dc2626;
+  --tone-ink: #b91c1c;
+  --tone-soft: rgba(220, 38, 38, 0.09);
+  --tone-line: rgba(220, 38, 38, 0.3);
+}
+[data-theme='light'] [data-tone='info'] {
+  --tone: #2563eb;
+  --tone-ink: #1d4ed8;
+  --tone-soft: rgba(37, 99, 235, 0.09);
+  --tone-line: rgba(37, 99, 235, 0.28);
+}
+[data-theme='light'] [data-tone='sky'] {
+  --tone: #0284c7;
+  --tone-ink: #0369a1;
+  --tone-soft: rgba(2, 132, 199, 0.1);
+  --tone-line: rgba(2, 132, 199, 0.28);
+}
+[data-theme='light'] [data-tone='sage'] {
+  --tone: #0d9488;
+  --tone-ink: #0f766e;
+  --tone-soft: rgba(13, 148, 136, 0.1);
+  --tone-line: rgba(13, 148, 136, 0.28);
+}
+[data-theme='light'] [data-tone='violet'] {
+  --tone: #7c3aed;
+  --tone-ink: #6d28d9;
+  --tone-soft: rgba(124, 58, 237, 0.1);
+  --tone-line: rgba(124, 58, 237, 0.3);
+}
+[data-theme='light'] [data-tone='rose'] {
+  --tone: #e11d48;
+  --tone-ink: #be123c;
+  --tone-soft: rgba(225, 29, 72, 0.09);
+  --tone-line: rgba(225, 29, 72, 0.28);
+}
+
 [data-tone='rose'] {
   --tone: #f472b6;
   --tone-ink: #fbcfe8;
@@ -309,8 +544,8 @@
     z-index: 0;
     pointer-events: none;
     background:
-      radial-gradient(70rem 44rem at 6% -8%, color-mix(in srgb, #60a5fa 7%, transparent), transparent 62%),
-      radial-gradient(62rem 42rem at 98% 106%, color-mix(in srgb, var(--color-brand) 9%, transparent), transparent 60%);
+      radial-gradient(70rem 44rem at 6% -8%, var(--ambient-cool), transparent 62%),
+      radial-gradient(62rem 42rem at 98% 106%, var(--ambient-warm), transparent 60%);
   }
 
   body {
@@ -378,7 +613,7 @@
 
   ::selection {
     background: color-mix(in srgb, var(--color-brand) 22%, transparent);
-    color: #121417;
+    color: var(--text-1);
   }
   /* One focus ring for the whole app, and it is the action colour: a keyboard
      reader can always see where they are. */
@@ -393,7 +628,7 @@
   .scroll,
   * {
     scrollbar-width: thin;
-    scrollbar-color: #cfd4da transparent;
+    scrollbar-color: var(--scroll-thumb) transparent;
   }
   .scroll::-webkit-scrollbar,
   ::-webkit-scrollbar {
@@ -402,13 +637,13 @@
   }
   .scroll::-webkit-scrollbar-thumb,
   ::-webkit-scrollbar-thumb {
-    background: #d3d8df;
+    background: var(--scroll-thumb);
     border-radius: var(--radius-pill);
     border: 2px solid transparent;
     background-clip: content-box;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #b6bcc4;
+    background: var(--scroll-thumb-hover);
     background-clip: content-box;
   }
   ::-webkit-scrollbar-track {
@@ -744,13 +979,14 @@
     min-width: 19px;
     height: 19px;
     padding: 0 6px;
+    color: var(--badge-ink);
     border-radius: var(--radius-pill);
     /* A badge is a digit at 11.5px on a saturated fill, which is the one place
-       the app has to put text on a tone rather than beside it. On black the
-       honest pairing inverts: the fill stays at full neon and the ink is the
-       canvas's own near-black, which is what a highlighter looks like. */
-    background: var(--tone, var(--color-brand));
-    color: var(--on-brand);
+       the app has to put text on a tone rather than beside it. Which pairing is
+       honest depends on the theme, and the theme answers through two tokens:
+       on neon the fill stays full and the ink is near-black; on the light
+       theme's deeper fills the tone darkens and the ink goes white. */
+    background: var(--badge-mix);
     font-family: var(--font-mono);
     font-size: var(--text-2xs);
     font-weight: 800;
@@ -982,7 +1218,7 @@
     position: absolute;
     inset: 0;
     border-radius: inherit;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 46%);
+    background: linear-gradient(180deg, var(--top-light), transparent 46%);
     pointer-events: none;
   }
   .card {
@@ -1387,7 +1623,7 @@
        recessed track. The dark knob this used to be was a dot, and a dot does not
        look like something you can push. */
     background: var(--text-1);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+    box-shadow: var(--knob-lift);
     transition: transform 0.2s var(--ease-glass), background 0.2s var(--ease-glass);
   }
   .switch[aria-checked='true'] {
@@ -1412,7 +1648,6 @@
     border-radius: var(--radius-pill);
     background: var(--well);
     border: 1px solid var(--color-line-soft);
-    background: var(--well);
     max-width: 100%;
     overflow-x: auto;
     overflow-y: hidden;
@@ -1608,9 +1843,9 @@
     border: 1px solid transparent;
   }
   .pill-success {
-    background: rgba(22, 163, 74, 0.12);
+    background: var(--pill-success-fill);
     color: var(--color-success-ink);
-    border-color: rgba(22, 163, 74, 0.3);
+    border-color: var(--pill-success-line);
   }
   .pill-danger {
     background: color-mix(in srgb, var(--color-danger) 9%, transparent);
@@ -1628,9 +1863,9 @@
     border-color: color-mix(in srgb, var(--color-brand) 34%, transparent);
   }
   .pill-accent {
-    background: rgba(101, 163, 13, 0.12);
+    background: var(--pill-accent-fill);
     color: var(--color-accent-ink);
-    border-color: rgba(101, 163, 13, 0.3);
+    border-color: var(--pill-accent-line);
   }
 
   /* A statistic's icon, wearing the card's tone. A tile rather than a bare glyph
@@ -1838,7 +2073,7 @@
      arrival is a scaleY from the baseline it is measured against. */
   .chart-bar {
     transform-origin: bottom;
-    background: linear-gradient(180deg, color-mix(in oklab, var(--tone) 82%, white), var(--tone));
+    background: linear-gradient(180deg, color-mix(in oklab, var(--tone) 82%, var(--chart-sheen)), var(--tone));
   }
 
   .ring {
@@ -1858,7 +2093,7 @@
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
+    background: linear-gradient(90deg, transparent, var(--shimmer), transparent);
     transform: translateX(-100%);
     animation: sheen 1.5s var(--ease-glass) infinite;
   }
@@ -2313,8 +2548,8 @@
      ======================================================================== */
 
   .print-sheet {
-    background: #fff;
-    color: #18181b;
+    background: var(--paper);
+    color: var(--paper-ink);
   }
 
   /* A phone narrower than 375px has no room for a two-column stat grid, so the
@@ -2352,7 +2587,7 @@
 
 @media print {
   body {
-    background: #fff;
+    background: var(--paper);
   }
   .app-frame,
   .shell {
@@ -2369,12 +2604,12 @@
   .shell,
   .card,
   .board {
-    background: #fff;
+    background: var(--paper);
     box-shadow: none;
-    border-color: #d4d4d8;
+    border-color: var(--paper-line);
   }
   .period {
-    color: #18181b;
+    color: var(--paper-ink);
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }

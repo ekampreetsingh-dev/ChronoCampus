@@ -3,11 +3,28 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <!-- A dark app says so to the browser, and the browser answers in kind: dark
-         scrollbars, dark form controls, and a status bar on a phone that matches
-         the canvas instead of flashing white above it. -->
-    <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#08090d" />
+    <!-- Two themes, so the browser is told about both and answers in kind for
+         whichever is live: native controls, scrollbars and a phone status bar
+         that matches the canvas instead of flashing the other one above it. -->
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#08090d" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme: light)" />
+    <!-- Before first paint, from the reader's stored choice or their system:
+         without this the dark canvas would flash on every light-mode load, and
+         a flash of the wrong theme is the one animation nobody wants. -->
+    <script>
+      (function () {
+        var theme = 'dark'
+        try {
+          var pref = localStorage.getItem('chronocampus.theme')
+          var system = window.matchMedia('(prefers-color-scheme: light)').matches
+          theme = pref === 'light' ? 'light' : pref === 'dark' ? 'dark' : system ? 'light' : 'dark'
+        } catch (e) {
+          /* No storage, no matchMedia: the identity the app was drawn in. */
+        }
+        document.documentElement.dataset.theme = theme
+      })()
+    </script>
     <meta
       name="description"
       content="ChronoCampus — academic operations, intelligently organized. Timetables, substitutions and enrollment for schools."
