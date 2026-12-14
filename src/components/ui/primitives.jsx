@@ -15,7 +15,8 @@ import {
 } from 'lucide-react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { subjectShort, subjectTone, roomShort, roomTone } from '../../lib/subjects'
-import { DRAWER_RIGHT, MODAL, POP, PRESS, SCRIM, SPRING_SNAPPY, STAGGER_ITEM, TOAST } from '../../lib/motion'
+import { DRAWER_RIGHT, HOVER_GROW, HOVER_LIFT, MODAL, POP, PRESS, SCRIM, SPRING_SNAPPY, STAGGER_ITEM, TAP, TOAST } from '../../lib/motion'
+import { CountUp } from './motion'
 
 /* Card and Stat are the app's two widgets, and a dashboard is a grid of them, so
    both can take part in a stagger. Only the tags this app actually passes to `as`
@@ -34,8 +35,13 @@ const MotionNavLink = motion(NavLink)
  * never costs a layout. `whileHover` and `whileTap` are Framer's own gesture
  * state — no `mouseenter` listener, no class toggling, no re-render.
  */
-const GESTURE = { whileHover: { y: -1 }, whileTap: PRESS }
-const GESTURE_ICON = { whileHover: { scale: 1.05 }, whileTap: PRESS }
+const GESTURE = { whileHover: HOVER_LIFT, whileTap: PRESS }
+const GESTURE_ICON = { whileHover: HOVER_GROW, whileTap: PRESS }
+/** A tile in a list — a menu item, a segment, a reaction. It does not rise under
+    a pointer, because a list that lifts one row moves the rows around it in the
+    reader's eye; it only answers the press. Exported because the lists that need
+    it live outside this file. */
+export const GESTURE_TILE = { whileTap: TAP }
 /** A disabled control must not answer a pointer at all: it would promise an
     action it cannot take. */
 const gesture = (on, values) => (on ? values : {})
@@ -485,13 +491,14 @@ export function Segmented({ items = [], value, onChange, className, label = 'Vie
         const id = it.id ?? it.value ?? it
         const on = id === value
         return (
-          <button
+          <motion.button
             key={id}
             type="button"
             role={it.role || undefined}
             aria-pressed={on}
             className={cx('seg-item', on && 'is-active')}
             onClick={() => onChange?.(id)}
+            {...GESTURE_TILE}
           >
             {on ? (
               <motion.span layoutId={`seg-pill-${pillId}`} className="seg-pill" transition={SPRING_SNAPPY} aria-hidden />
@@ -500,7 +507,7 @@ export function Segmented({ items = [], value, onChange, className, label = 'Vie
               {it.icon ? <it.icon size={14} aria-hidden /> : null}
               {it.label ?? it}
             </span>
-          </button>
+          </motion.button>
         )
       })}
     </div>
@@ -692,18 +699,19 @@ export function Dropdown({ trigger, children, align = 'end', width = 'w-56', lab
 
 export function MenuItem({ icon: Icon, children, danger, active, onClick, ...rest }) {
   return (
-    <button
+    <motion.button
       type="button"
       role="menuitem"
       data-danger={danger || undefined}
       data-active={active || undefined}
       className={cx('menu-item w-full', active && 'bg-[color:var(--hovered)] t1 font-semibold')}
       onClick={onClick}
+      {...GESTURE_TILE}
       {...rest}
     >
       {Icon ? <Icon size={15} aria-hidden className="shrink-0" /> : null}
       <span className="truncate">{children}</span>
-    </button>
+    </motion.button>
   )
 }
 
@@ -1198,7 +1206,17 @@ export function Stat({ label, value, sub, subTone, hint, title, tone = 'brand', 
       </div>
       <div className="flex items-end justify-between gap-2 min-w-0">
         <p className="num text-2xl font-extrabold t1 leading-none truncate" title={String(value)}>
-          {value}
+          {/* A figure that is a number arrives by counting, because a dashboard
+              whose numbers simply appear gives the eye nothing to hold while it
+              learns which figure is which; a figure that is a sentence — "30 of
+              40 minutes left" — stays a sentence, because counting through prose
+              is noise. `settle()` in the harnesses waits for the text to stop
+              changing, so a count is never read mid-flight. */}
+          {typeof value === 'number' ? (
+            <CountUp value={value} decimals={Number.isInteger(value) ? 0 : 1} />
+          ) : (
+            value
+          )}
         </p>
         {typeof trend === 'number' ? (
           <span

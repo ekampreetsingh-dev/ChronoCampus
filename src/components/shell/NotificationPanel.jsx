@@ -7,6 +7,7 @@ import { pitchStore } from '../../lib/pitchStore'
 import { minutesOfDay, occurrenceOf, slotWindow } from '../../lib/schoolClock'
 import { formatDateTimeInZone, formatKey, formatTimeInZone, zoneLabel } from '../../lib/schoolTime'
 import { Avatar, Button, Chip, EmptyState, IconButton, Skeleton, Tabs } from '../ui/primitives'
+import { Stagger, StaggerItem } from '../ui/motion'
 
 const KIND_TONE = {
   timetable: 'brand',
@@ -216,11 +217,15 @@ export default function NotificationPanel({ role, onClose, onCountChange }) {
             className="py-8"
           />
         ) : (
-          <ul className="space-y-1.5 list-none m-0 p-0">
+          /* The panel drops from a bell, so its rows arrive after it — one after
+             another, on the schedule the rest of the app uses. `as` keeps it a
+             list: a stagger that could only be a div would have traded the
+             semantics for the animation. */
+          <Stagger as="ul" className="space-y-1.5 list-none m-0 p-0">
             {shown.map((n) => {
               const tag = coverTag(n, { now, todayKey })
               return (
-                <li key={n.id}>
+                <StaggerItem as="li" key={n.id}>
                   <div
                     data-tone={KIND_TONE[n.kind] || 'neutral'}
                     className={`group flex gap-3 rounded-sm border p-3 transition-colors ${
@@ -285,10 +290,10 @@ export default function NotificationPanel({ role, onClose, onCountChange }) {
                       />
                     </div>
                   </div>
-                </li>
+                </StaggerItem>
               )
             })}
-          </ul>
+          </Stagger>
         )}
       </div>
 
