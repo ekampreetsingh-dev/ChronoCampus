@@ -735,10 +735,16 @@ export function Tooltip({ content, children, side = 'top', className = '' }) {
   const [show, setShow] = useState(false)
   const [pos, setPos] = useState({ x: 0, y: 0 })
   const anchor = useRef(null)
+  /* Measured in viewport coordinates, because the tip is portalled to the body:
+     a tooltip rendered where it is triggered is a tooltip an ancestor can clip,
+     and the collapsed rail clips everything — its list scrolls, and the glass
+     behind it is a containing block. The one control that needs a tooltip most
+     (a rail with no room for words) was the one control whose tooltips got cut
+     in half by the rail itself. */
   const place = useCallback(() => {
     const r = anchor.current?.getBoundingClientRect()
     if (!r) return
-    const x = r.left + r.width / 2
+    const x = side === 'right' ? r.right : side === 'left' ? r.left : r.left + r.width / 2
     const y = side === 'bottom' ? r.bottom + 8 : side === 'right' ? r.top + r.height / 2 : r.top - 8
     setPos({ x, y })
   }, [side])
@@ -759,20 +765,29 @@ export function Tooltip({ content, children, side = 'top', className = '' }) {
       onBlur={() => setShow(false)}
     >
       {children}
-      {show && content ? (
-        <span
-          role="tooltip"
-          className="tip"
-          style={{
-            left: pos.x,
-            top: pos.y,
-            transform:
-              side === 'bottom' ? 'translate(-50%, 0)' : side === 'right' ? 'translate(12px, -50%)' : 'translate(-50%, -100%)',
-          }}
-        >
-          {content}
-        </span>
-      ) : null}
+      {show && content
+        ? createPortal(
+            <span
+              role="tooltip"
+              className="tip"
+              style={{
+                left: pos.x,
+                top: pos.y,
+                transform:
+                  side === 'bottom'
+                    ? 'translate(-50%, 0)'
+                    : side === 'right'
+                      ? 'translate(10px, -50%)'
+                      : side === 'left'
+                        ? 'translate(calc(-100% - 10px), -50%)'
+                        : 'translate(-50%, -100%)',
+              }}
+            >
+              {content}
+            </span>,
+            document.body,
+          )
+        : null}
     </span>
   )
 }

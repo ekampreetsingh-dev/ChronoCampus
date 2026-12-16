@@ -873,55 +873,6 @@
   /* One nav item, three states. The active one is a lit orange pill with a bloom
      under it — a fill the reader can find without reading a label, and the same
      fill on a phone's bottom bar. */
-  /* The category switcher: the control that decides what the rail is showing. An
-     administrator has eighteen destinations, which is more than one column
-     should hold at a glance, so the rail shows a category at a time and this
-     chooses between them. It is pressed, so it is a pill; it sits in a well
-     rather than on the panel, so it reads as a control and never as a
-     destination — the list beneath it stays the only lit thing in the column. */
-  .cat-switch {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    width: 100%;
-    padding: 8px 11px;
-    min-height: 38px;
-    border-radius: var(--radius-pill);
-    border: 1px solid var(--color-line-soft);
-    background: var(--well);
-    color: var(--text-1);
-    font-family: var(--font-display);
-    font-size: var(--text-xs);
-    font-weight: 600;
-    letter-spacing: -0.005em;
-    cursor: pointer;
-    transition: background 0.18s var(--ease-glass), border-color 0.18s var(--ease-glass),
-      color 0.18s var(--ease-glass);
-  }
-  .cat-switch:hover {
-    background: var(--well-hover);
-    border-color: var(--color-line);
-  }
-  .cat-switch:active {
-    transform: scale(0.99);
-  }
-  /* Open, it wears the same lit pairing as every other pressed control in the
-     chrome, so "which of these is on" has one answer in the whole app. */
-  .cat-switch.is-open {
-    background: var(--selected);
-    border-color: color-mix(in srgb, var(--color-brand) 34%, transparent);
-    color: var(--text-accent);
-  }
-  /* The caret is chrome beside a label, so it is the third ink — and it goes to
-     the accent with the rest of the control when the menu is open, because a
-     colour is how this palette says "changed", never a fade. */
-  .cat-switch .cat-caret {
-    color: var(--text-3);
-  }
-  .cat-switch.is-open .cat-caret {
-    color: var(--text-accent);
-  }
-
   .nav-item {
     display: flex;
     align-items: center;
@@ -987,6 +938,95 @@
   .nav-item > *:not(.nav-active) {
     position: relative;
     z-index: 1;
+  }
+
+  /* The school at the foot of the rail: whose building this timetable belongs
+     to, above the person signed into it. The name is read from the school's own
+     settings record, and it is the one string in the shell that is never
+     shortened — a reader who cannot see the name of their school in the place
+     that says who they are logged in as is being asked to guess. So it wraps and
+     takes the lines it needs, and there is no `text-overflow` anywhere in this
+     card. */
+  .school-card {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    padding: 8px 10px;
+    border: 1px solid var(--color-line-soft);
+    border-radius: var(--radius-md);
+    background: var(--well);
+  }
+  .school-mark {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 28px;
+    height: 28px;
+    border-radius: var(--radius-xs);
+    background: color-mix(in srgb, var(--color-brand) 14%, transparent);
+    color: var(--color-brand);
+  }
+  /* An uploaded crest replaces the mark and keeps its box: `contain` because a
+     school's logo is drawn to be seen whole, and cropping it to fill a square
+     would be the same complaint in a different place. */
+  .school-logo {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    border-radius: inherit;
+  }
+  .school-name {
+    display: block;
+    font-family: var(--font-display);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
+    color: var(--text-1);
+    overflow-wrap: anywhere;
+  }
+  .school-meta {
+    display: block;
+    margin-top: 1px;
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    letter-spacing: 0.04em;
+    line-height: 1.3;
+    color: var(--text-3);
+    overflow-wrap: anywhere;
+  }
+
+  /* The appearance row. It says what it changes before it is changed: three
+     icons in a row ask the reader to already know which is which, and a control
+     you have to guess at is not a choice. */
+  .theme-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+    padding: 2px 2px 2px 10px;
+    border: 1px solid var(--color-line-soft);
+    border-radius: var(--radius-pill);
+    background: var(--glass-1);
+  }
+  .theme-row-label {
+    min-width: 0;
+    font-family: var(--font-display);
+    font-size: var(--text-2xs);
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    line-height: 1.2;
+    color: var(--text-2);
+    overflow-wrap: anywhere;
+  }
+  .theme-row-choices {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex: none;
   }
 
   /* The account block at the foot of the rail. It reads as the identity it is —
@@ -1750,6 +1790,67 @@
     pointer-events: none;
   }
 
+  /* The rail's category tabs are a segmented control that grew a second row.
+     An administrator has eighteen destinations, which is more than one column
+     should hold at a glance, so the rail shows a category at a time and these
+     four choose between them. They are on the panel all at once rather than
+     behind a button you open to read: a switcher that answers "which shelves are
+     there" with another click is a switcher that hides the thing it is for. And
+     the labels are whole — two by two, wrapped where a word runs out of room, so
+     nothing in this control ends in an ellipsis. */
+  .cat-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-auto-rows: 1fr;
+    overflow: visible;
+  }
+  /* Each tab is wrapped so an icon-only rail can hang a tooltip on it; the wrap
+     is the grid cell, and the tab fills it. */
+  .cat-tabs > span {
+    display: flex;
+    min-width: 0;
+  }
+  .cat-tab {
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+    min-height: 34px;
+    padding: 6px 9px;
+    justify-content: flex-start;
+    text-align: left;
+    border-radius: var(--radius-pill);
+  }
+  .cat-tab-face {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+  }
+  .cat-tab-face svg {
+    flex: none;
+    stroke-width: 1.9;
+  }
+  /* A category name is two words long ("Academic Operations") in a track a rail
+     wide, so it wraps. `anywhere` because the alternative to wrapping a long
+     word is cutting it, and cutting it is the thing being fixed. */
+  .cat-tab-label {
+    line-height: 1.18;
+    letter-spacing: -0.01em;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .cat-tab:active {
+    transform: scale(0.98);
+  }
+  /* Icon-only, in the 74px rail: the words move into the tooltip beside the
+     icon, and the tabs stay two by two so all four are still one tap away. */
+  .cat-tabs.is-icon-only .cat-tab {
+    justify-content: center;
+    padding: 6px 0;
+  }
+
   .tabs {
     display: flex;
     gap: 2px;
@@ -1802,7 +1903,7 @@
   /* A thumb on a phone cannot hit 30px, so every control that can be tapped
      grows to 44px on a coarse pointer — the same control, not a second one. */
   @media (pointer: coarse) {
-    .cat-switch {
+    .cat-tab {
       min-height: var(--tap-min);
     }
     .icon-btn {
@@ -2508,8 +2609,11 @@
      end of the palette, with the canvas colour for its ink: the highest-contrast
      pair the app owns, on the smallest text it sets. */
   .tip {
-    position: absolute;
-    z-index: 70;
+    /* Fixed, and portalled to the body in the component: the tip is measured in
+       viewport coordinates and painted above every surface, so no scroller, rail
+       or glass layer between it and the reader can clip it or re-origin it. */
+    position: fixed;
+    z-index: 90;
     padding: 5px 8px;
     border-radius: var(--radius-xs);
     background: var(--text-1);

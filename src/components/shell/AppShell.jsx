@@ -1,9 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   Bell,
+  Building2,
   ChevronLeft,
-  ChevronsUpDown,
   LogOut,
   Monitor,
   Moon,
@@ -180,7 +180,7 @@ function NavList({ items, collapsed, role, onNavigate, badgeFor, scope = 'rail' 
 }
 
 function Sidebar({ role, collapsed, onToggle, onNavigate, mobile }) {
-  const { profile, demoOn, signOut, themePref, chooseTheme } = useApp()
+  const { profile, demoOn, signOut, themePref, theme, chooseTheme, settings } = useApp()
   const go = useNavigate()
   const location = useLocation()
   const isAdmin = role === 'admin'
@@ -195,6 +195,10 @@ function Sidebar({ role, collapsed, onToggle, onNavigate, mobile }) {
       ]
     : all
   const iconOnly = collapsed && !mobile
+  /* The school's name is its own record's business, never this file's. */
+  const schoolName = settings?.school_name || 'School Name'
+  /* One pill shared by the four tabs, so choosing a category slides. */
+  const catPill = useId()
   /* The rail is the only place notifications live now, so it owns the count. */
   const { unread } = useNotifications(role)
   /* The install prompt is held here, in the rail's account menu, because the rail
@@ -249,58 +253,60 @@ function Sidebar({ role, collapsed, onToggle, onNavigate, mobile }) {
       ) : null}
 
       {isAdmin ? (
-        <div className={`shrink-0 px-3 pt-3 ${iconOnly ? 'pb-2' : 'pb-2'}`}>
-          <Dropdown
-            align="start"
-            width="w-64"
-            label="Navigation category"
-            trigger={({ open, toggle }) => {
-              const control = (
+        <div className={`shrink-0 px-3 pt-3 ${iconOnly ? 'pb-2' : 'pb-3'}`}>
+          {/* Four tabs, not a menu behind a button. A switcher you have to open
+              to see what it offers hides the answer to "where can I go from
+              here" behind a click, and an administrator moving between shelves
+              all day pays that click every time. The tabs name all four
+              categories at once — whole words, wrapped rather than cut — and the
+              one being shown slides its pill across instead of being repainted.
+              This is a way of looking at the same destinations: it organises the
+              list, and decides nothing about what anybody may do. */}
+          <div className={`seg cat-tabs${iconOnly ? ' is-icon-only' : ''}`} role="group" aria-label="Navigation category">
+            {ADMIN_CATEGORIES.map((c) => {
+              const on = c.id === category.id
+              const tab = (
                 <button
                   type="button"
-                  className={`cat-switch ${iconOnly ? 'justify-center px-0' : ''} ${open ? 'is-open' : ''}`}
-                  aria-haspopup="menu"
-                  aria-expanded={open}
-                  aria-label={`Navigation category: ${category.label}. Choose another.`}
-                  onClick={toggle}
+                  className={`seg-item cat-tab${on ? ' is-active' : ''}`}
+                  aria-pressed={on}
+                  aria-label={c.label}
+                  title={c.label}
+                  onClick={() => choose(c.id)}
                 >
-                  <category.icon size={16} aria-hidden />
-                  {iconOnly ? null : (
-                    <>
-                      <span className="truncate">{category.label}</span>
-                      <ChevronsUpDown size={14} aria-hidden className="cat-caret ml-auto shrink-0" />
-                    </>
-                  )}
+                  {on ? (
+                    /* In the sheet the pill is a plain element, for the reason the
+                       list below it gives: a phone sheet closes the moment a
+                       destination is chosen, so a slide is never seen, and an
+                       element animating its layout inside a subtree that is
+                       itself animating out is a second animation to wait for and
+                       nothing to look at. The rail, which never leaves, keeps the
+                       shared pill and the slide with it. */
+                    mobile ? (
+                      <span className="seg-pill" aria-hidden />
+                    ) : (
+                      <motion.span layoutId={catPill} className="seg-pill" transition={SPRING_SNAPPY} aria-hidden />
+                    )
+                  ) : null}
+                  <span className="cat-tab-face">
+                    <c.icon size={15} aria-hidden />
+                    {iconOnly ? null : <span className="cat-tab-label">{c.label}</span>}
+                  </span>
                 </button>
               )
+              /* A 74px rail has no room for the words, so the words go into the
+                 tooltip beside the icon — the same treatment the destinations
+                 below it get, and the reason the tip is portalled out of the
+                 rail rather than drawn inside it. */
               return iconOnly ? (
-                <Tooltip content={category.label} side="right" className="flex w-full">
-                  {control}
+                <Tooltip key={c.id} content={c.label} side="right" className="flex min-w-0">
+                  {tab}
                 </Tooltip>
               ) : (
-                control
+                <span key={c.id} className="flex min-w-0">{tab}</span>
               )
-            }}
-          >
-            {({ close }) =>
-              ADMIN_CATEGORIES.map((c) => (
-                <MenuItem
-                  key={c.id}
-                  icon={c.icon}
-                  active={c.id === category.id}
-                  onClick={() => {
-                    /* Choosing a category moves the list, not the reader: it is a
-                       way of looking at the same seventeen destinations, so it
-                       navigates nowhere and closes the sheet on nothing. */
-                    choose(c.id)
-                    close()
-                  }}
-                >
-                  {c.label}
-                </MenuItem>
-              ))
-            }
-          </Dropdown>
+            })}
+          </div>
         </div>
       ) : null}
 
@@ -314,30 +320,66 @@ function Sidebar({ role, collapsed, onToggle, onNavigate, mobile }) {
       />
 
       <div className="shrink-0 border-t border-[color:var(--color-line-soft)] p-3 space-y-2">
+        {/* Whose school this is, at the foot of the navigation: the name comes
+            from the school's own settings record and never from a constant in
+            this file, so the card is right in any school that installs the app.
+            It is the one identity in the shell that must not be shortened — an
+            ellipsis on the name of the place you are logged into is the reader
+            being asked to guess, so the name wraps and takes the lines it needs.
+            Collapsed to 74px there is no room for the words, and the words go
+            into the tooltip next to the mark instead. */}
+        {iconOnly ? (
+          <Tooltip content={schoolName} side="right" className="flex w-full justify-center">
+            <span className="school-mark" aria-hidden>
+              {settings?.logo_url ? <img src={settings.logo_url} alt="" className="school-logo" /> : <Building2 size={15} />}
+            </span>
+          </Tooltip>
+        ) : (
+          <div className="school-card">
+            <span className="school-mark" aria-hidden>
+              {settings?.logo_url ? <img src={settings.logo_url} alt="" className="school-logo" /> : <Building2 size={15} />}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="school-name">{schoolName}</span>
+              {settings?.session_label ? <span className="school-meta">Session {settings.session_label}</span> : null}
+            </span>
+          </div>
+        )}
         {/* The theme is a preference of the reader, not of the page, so it sits
             with the account rather than with the navigation: three controls for
             light, system and dark, the chosen one lit, the choice remembered.
-            This footer is the rail's and the sheet's — one component, so the
-            choice is reachable on a phone exactly where it is on a desk. */}
-        {collapsed && !mobile ? null : (
-          <div className="flex items-center gap-1" role="group" aria-label="Colour theme">
-            {[
-              { id: 'light', icon: Sun, label: 'Light theme' },
-              { id: 'system', icon: Monitor, label: 'Follow the system theme' },
-              { id: 'dark', icon: Moon, label: 'Dark theme' },
-            ].map((opt) => (
-              <IconButton
-                key={opt.id}
-                label={opt.label}
-                icon={opt.icon}
-                size="sm"
-                active={themePref === opt.id}
-                onClick={() => chooseTheme(opt.id)}
-              />
-            ))}
+            The row says what it changes before it is changed — a bare icon you
+            have to guess at is a control that only works if you already knew
+            what it did. This footer is the rail's and the sheet's — one
+            component, so the choice is reachable on a phone exactly where it is
+            on a desk. */}
+        {iconOnly ? null : (
+          <div className="theme-row" role="group" aria-label="Colour theme">
+            <span
+              className="theme-row-label"
+              title={themePref === 'system' ? 'Following the system theme' : `Chosen for this device: ${themePref}`}
+            >
+              {theme === 'light' ? 'Light mode' : 'Dark mode'}
+            </span>
+            <span className="theme-row-choices">
+              {[
+                { id: 'light', icon: Sun, label: 'Light theme' },
+                { id: 'system', icon: Monitor, label: 'Follow the system theme' },
+                { id: 'dark', icon: Moon, label: 'Dark theme' },
+              ].map((opt) => (
+                <IconButton
+                  key={opt.id}
+                  label={opt.label}
+                  icon={opt.icon}
+                  size="sm"
+                  active={themePref === opt.id}
+                  onClick={() => chooseTheme(opt.id)}
+                />
+              ))}
+            </span>
           </div>
         )}
-        {demoOn && !(collapsed && !mobile) ? (
+        {demoOn && !iconOnly ? (
           <span className="demo-flag w-full justify-center" data-tone="warning" title="This build runs on seeded local demo data.">
             <span className="dot" aria-hidden /> Demo data
           </span>

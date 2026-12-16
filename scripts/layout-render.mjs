@@ -319,42 +319,35 @@ const navScroller = () => aside()?.querySelector('nav')
 const destinations = (role) => (NAV[role] || []).flatMap((g) => g.items.map((i) => ({ ...i, group: g.group })))
 const sidebarLinks = () => [...(navScroller()?.querySelectorAll('a') || [])].map((a) => a.getAttribute('href'))
 
-/* An administrator's rail shows one category at a time behind a switcher, so
+/* An administrator's rail shows one category at a time behind four tabs, so
    "can the rail reach this destination" is a question about all four categories
-   and not about the DOM in one moment. These helpers drive the switcher the way
-   a reader does — open it, choose, read the list — which is also the only way to
-   test it: a harness that poked the component's state directly would be testing
-   a door nobody can open. */
-const catSwitch = (scope) => byLabel(scope, 'Navigation category')
-const catLabel = (scope) =>
-  (catSwitch(scope)?.getAttribute('aria-label') || '').replace(/^Navigation category: /, '').replace(/\. Choose another\.$/, '')
-const catMenu = (scope) => scope?.querySelector('[role="menu"]') || null
-const catChoices = (scope) => [...(catMenu(scope)?.querySelectorAll('[role="menuitem"]') || [])]
+   and not about the DOM in one moment. These helpers drive the tabs the way a
+   reader does — read them, press one, read the list — which is also the only way
+   to test them: a harness that poked the component's state directly would be
+   testing a door nobody can open. Every tab carries its whole category name in
+   `aria-label`, expanded or icon-only, so the name is read off the tab and never
+   off its text: a label that only exists when there is room for it is a label a
+   collapsed rail loses. */
+const catTabsBox = (scope) => byLabel(scope, 'Navigation category')
+const catTabs = (scope) => [...(catTabsBox(scope)?.querySelectorAll('button[aria-label]') || [])]
+const catTab = (scope, label) => catTabs(scope).find((b) => b.getAttribute('aria-label') === label) || null
+const catOn = (scope) => catTabs(scope).find((b) => b.getAttribute('aria-pressed') === 'true') || null
+const catLabel = (scope) => catOn(scope)?.getAttribute('aria-label') || ''
 const categoryOf = (to) => (ADMIN_CATEGORIES || []).find((c) => c.items.some((it) => it.to === to)) || null
 
 async function chooseCategory(scope, label) {
-  const sw = catSwitch(scope)
-  if (!sw) return false
-  if (catLabel(scope) === label) return true
-  click(sw)
-  await waitFor(() => catMenu(scope), { timeout: 4000, label: `the menu for ${label}` })
-  const item = catChoices(scope).find((el) => text(el).trim() === label)
-  if (!item) return false
-  click(item)
+  const tab = catTab(scope, label)
+  if (!tab) return false
+  if (tab.getAttribute('aria-pressed') === 'true') return true
+  click(tab)
   await waitFor(() => catLabel(scope) === label, { timeout: 4000, label: `the ${label} category` })
   await sleep(60)
   return true
 }
 
-/** The labels the switcher offers, read off its own menu. */
+/** The categories the rail offers, read off the tabs it is showing. */
 async function categoryLabels(scope) {
-  if (!catSwitch(scope)) return []
-  click(catSwitch(scope))
-  await waitFor(() => catMenu(scope), { timeout: 4000, label: 'the category menu' })
-  const labels = catChoices(scope).map((el) => text(el).trim())
-  click(catSwitch(scope))
-  await sleep(220)
-  return labels
+  return catTabs(scope).map((b) => b.getAttribute('aria-label'))
 }
 
 /** Every href a navigation can show, walked across the categories it has. */
@@ -511,6 +504,27 @@ for (const who of ROLES) {
     check('the account block still carries a way out', Boolean(byLabel(footer, 'Sign out')))
     check('the account block still names who is signed in', has(footer, who.name), text(footer).slice(0, 60))
 
+    /* Above the person, the place: the foot of the rail says whose school this
+       timetable belongs to. Two things are being gated here, and both were
+       defects. The name has to come from the school's own settings record rather
+       than from a constant in a component — so it is compared with what the
+       backend this app talks to actually holds, and not with a string written
+       into this file. And it has to arrive whole: an ellipsis on the name of the
+       place you are logged into asks the reader to guess, so no `…`, no
+       `truncate`, and the CSS that wraps it is gated in `motion-integrity`. */
+    const cardName = () => footer.querySelector('.school-name')
+    const record = await db.getSettings().catch(() => null)
+    check(
+      'the rail names the school, from the school’s own record',
+      Boolean(cardName()) && Boolean(record?.school_name) && text(cardName()).trim() === String(record.school_name).trim(),
+      cardName() ? `“${text(cardName())}” vs the record’s “${record?.school_name}”` : 'no school card in the rail',
+    )
+    check(
+      'and names it whole, with a mark beside it and the session under it',
+      Boolean(cardName()) && !text(cardName()).includes('…') && !tokens(cardName()).includes('truncate') && Boolean(footer.querySelector('.school-mark')) && Boolean(footer.querySelector('.school-meta')),
+      cardName() ? `“${text(cardName())}”${tokens(cardName()).includes('truncate') ? ' — truncated' : ''} · meta ${footer.querySelector('.school-meta') ? 'yes' : 'no'}` : 'no school card',
+    )
+
     /* The theme is a control of the shell, so the shell is where it is tested —
        and tested as behaviour, not as markup. A choice has to land on the root
        element, light the control that was pressed and nothing else, be
@@ -550,9 +564,16 @@ for (const who of ROLES) {
       Boolean(themeGroup()) && ['Light theme', 'Follow the system theme', 'Dark theme'].every((l) => Boolean(themeChoice(l))),
       themeGroup() ? `${themeGroup().querySelectorAll('button').length} choices, ${themeGroup().querySelectorAll('[aria-pressed]').length} of them reporting state` : 'no theme control',
     )
+    /* The row is labelled, because three icons in a row ask the reader to
+       already know which is which. The label names the theme that is *on*, which
+       is not the same as the preference that is stored: "follow the system"
+       stores `system` and wears whatever the system says. */
+    const themeLabel = () => text(foot().querySelector('.theme-row-label') || { textContent: '' }).trim()
+    check('the appearance control says what it changes', /^(Light|Dark) mode$/.test(themeLabel()), `“${themeLabel()}”`)
     click(themeChoice('Light theme'))
     await settleOn(() => rootTheme() === 'light')
     check('choosing light puts the light theme on the root element', rootTheme() === 'light', rootTheme())
+    check('and the row says light is what is on', themeLabel() === 'Light mode', `“${themeLabel()}”`)
     check(
       'and lights the choice that was pressed, and only that one',
       themeChoice('Light theme')?.getAttribute('aria-pressed') === 'true' &&
@@ -564,6 +585,7 @@ for (const who of ROLES) {
     click(themeChoice('Dark theme'))
     await settleOn(() => rootTheme() === 'dark')
     check('choosing dark takes the light theme back off', rootTheme() === 'dark' && window.localStorage.getItem('chronocampus.theme') === 'dark', `${rootTheme()} / ${window.localStorage.getItem('chronocampus.theme')}`)
+    check('and the row follows the theme, not the memory of it', themeLabel() === 'Dark mode', `“${themeLabel()}”`)
     /* jsdom answers every media query with "no", so the system preference is
        stubbed the way the pointer query is stubbed later in this file: the app
        has to be seen asking, and seen following the answer. */
@@ -578,6 +600,11 @@ for (const who of ROLES) {
       'choosing “follow the system” asks the system instead of keeping the last answer',
       rootTheme() === 'light' && window.localStorage.getItem('chronocampus.theme') === 'system',
       `the system says light, and the canvas is ${rootTheme()}`,
+    )
+    check(
+      'and the row names the theme the system chose, not the word “system”',
+      themeLabel() === 'Light mode',
+      `“${themeLabel()}” with the preference stored as ${window.localStorage.getItem('chronocampus.theme')}`,
     )
     window.matchMedia = realMatchMedia
     /* Leave the shell as this role found it: the next render is a fresh mount,
@@ -645,6 +672,10 @@ for (const who of ROLES) {
   section(`2 · ${role}: the rail collapses, and remembers only a real choice`)
   {
     const railWidth = () => (tokens(aside()).includes('w-[74px]') ? 74 : tokens(aside()).includes('w-[254px]') ? 254 : null)
+    /* Read before the rail narrows: collapsed, the card keeps its mark and the
+       name moves into the tooltip beside it. */
+    const schoolEl = () => aside().querySelector('.school-name')
+    const schoolWas = schoolEl() ? text(schoolEl()).trim() : ''
     check('a desktop opens with the rail expanded', railWidth() === 254, `${railWidth()}`)
     const collapse = byLabel(container, 'Collapse sidebar')
     check('the rail can be collapsed', Boolean(collapse))
@@ -659,6 +690,46 @@ for (const who of ROLES) {
        link is wrapped in a tooltip that carries its label. */
     const wrapped = [...navScroller().querySelectorAll('li > span')].filter((s) => s.querySelector('a')).length
     check('a collapsed rail names each destination on hover', wrapped === navScroller().querySelectorAll('a').length && wrapped > 0, `${wrapped} of ${navScroller().querySelectorAll('a').length} links wrapped`)
+    /* And the name has to arrive whole. A tooltip rendered where it is triggered
+       is a tooltip an ancestor can clip, and the collapsed rail clips everything:
+       its list scrolls, and the glass behind it is a containing block. Half a
+       word that the reader trusts is worse than no word, so the tip is portalled
+       to the body — and the only honest place for the harness to find it is
+       there, outside every scroller and every layer of glass. */
+    const firstLink = navScroller().querySelector('a')
+    firstLink?.parentElement?.dispatchEvent(new window.MouseEvent('mouseover', { bubbles: true, cancelable: true }))
+    await sleep(80)
+    const tip = () => doc().querySelector('[role="tooltip"]')
+    check(
+      'the hover tip escapes the rail instead of being cut by it',
+      Boolean(tip()) && tip().parentElement === doc().body && !aside().contains(tip()),
+      tip() ? `lives in ${tip().parentElement?.tagName.toLowerCase()}.${String(tip().parentElement?.className).split(' ')[0]}` : 'no tip at all',
+    )
+    /* The category walk above leaves whichever shelf it ended on open, so the
+       first link is whatever that shelf files first — the expected name is read
+       off the link itself, not off an assumption about order. */
+    const firstTo = firstLink?.getAttribute('href')
+    const firstName = destinations(role).find((d) => d.to === firstTo)?.label || ''
+    check('and it says the whole name, not half of it', Boolean(tip()) && text(tip()) === firstName, `'${tip() ? text(tip()) : ''}' vs '${firstName}'`)
+    firstLink?.parentElement?.dispatchEvent(new window.MouseEvent('mouseout', { bubbles: true, cancelable: true, relatedTarget: doc().body }))
+    await sleep(80)
+    check('and it leaves when the pointer does', tip() === null, tip() ? 'still open' : 'gone')
+    /* The school's name travels with its mark. A 74px rail has no room for the
+       words, so the words go into the tooltip beside the crest — whole, and
+       outside the rail that would otherwise cut them in half. */
+    const markWrap = aside().querySelector('.school-mark')?.parentElement
+    markWrap?.dispatchEvent(new window.MouseEvent('mouseover', { bubbles: true, cancelable: true }))
+    markWrap?.dispatchEvent(new window.MouseEvent('mouseenter', { bubbles: true, cancelable: true }))
+    await sleep(80)
+    const schoolTip = [...doc().querySelectorAll('[role="tooltip"]')].find((t) => text(t) === schoolWas) || null
+    check(
+      'a collapsed rail still names the school, whole, outside the rail',
+      Boolean(schoolWas) && Boolean(schoolTip) && schoolTip.parentElement === doc().body && !aside().contains(schoolTip),
+      schoolTip ? `“${text(schoolTip)}” on the ${schoolTip.parentElement?.tagName.toLowerCase()}` : `no whole tip for “${schoolWas || 'no name'}”`,
+    )
+    markWrap?.dispatchEvent(new window.MouseEvent('mouseout', { bubbles: true, cancelable: true, relatedTarget: doc().body }))
+    markWrap?.dispatchEvent(new window.MouseEvent('mouseleave', { bubbles: true, cancelable: true, relatedTarget: doc().body }))
+    await sleep(80)
     click(byLabel(container, 'Expand sidebar'))
     await sleep(220)
     check('expanding is remembered too', railWidth() === 254 && railPref() === '0', `${railWidth()} / ${railPref()}`)
@@ -751,7 +822,7 @@ for (const who of ROLES) {
     const sheetReach = await reachableFrom(sheetNav, navDialog())
     check('the sheet reaches every destination', destinations(role).every((d) => sheetReach.includes(d.to)), `${sheetReach.length} of ${destinations(role).length}`)
     const sheetLabels = [...navDialog().querySelectorAll('.nav-group-label')].map((el) => text(el))
-    check('the sheet keeps the filing it has on a desk', catSwitch(navDialog()) ? sheetLabels.join(' · ') === 'ChronoConnect' : sheetLabels.length === (NAV[role] || []).length, sheetLabels.join(' · ') || `${sheetLabels.length} labels`)
+    check('the sheet keeps the filing it has on a desk', catTabsBox(navDialog()) ? sheetLabels.join(' · ') === 'ChronoConnect' : sheetLabels.length === (NAV[role] || []).length, sheetLabels.join(' · ') || `${sheetLabels.length} labels`)
     /* The walk above left the last category open; the sheet has to be able to
        offer the page the reader is already on, which is the case the next few
        lines exist for. */
@@ -761,6 +832,17 @@ for (const who of ROLES) {
        reachable on a phone exactly where it is on a desk — which matters more on
        the phone, because that is where the system preference changes. */
     check('and the sheet carries the theme with it', ['Light theme', 'Follow the system theme', 'Dark theme'].every((l) => Boolean(byLabel(dialog, l))), 'all three choices rise with the sheet')
+    /* The sheet *is* the sidebar, so the school rises with it — named the same,
+       and whole, on the smallest screen in the app. Read from the record again
+       rather than carried over from section 1: these are different loops, and a
+       name remembered from another mount is a name this one might not share. */
+    const record = await db.getSettings().catch(() => null)
+    const sheetName = () => navDialog().querySelector('.school-name')
+    check(
+      'and the sheet carries the school with it, named the same and whole',
+      Boolean(sheetName()) && Boolean(record?.school_name) && text(sheetName()).trim() === String(record.school_name).trim() && !text(sheetName()).includes('…'),
+      sheetName() ? `“${text(sheetName())}” vs the record’s “${record?.school_name}”` : 'no school card in the sheet',
+    )
     check('the sheet offers a close control', Boolean(byLabel(dialog, 'Close menu')))
     check('the sheet’s own list can scroll when it runs out of room', hasAll(dialog.querySelector('nav'), 'flex-1', 'min-h-0', 'overflow-y-auto'))
     check('the sheet cannot be taller than the phone', /max-height:\s*var\(--sheet-max\)/.test(cssText.match(/\.nav-sheet\s*{([^}]*)}/)?.[1] || ''))
@@ -1558,7 +1640,7 @@ section('12 · admin: the rail shows one category at a time, the route decides w
   const kids = () => [...aside().children]
   check(
     'the switcher sits below the mark and above the list',
-    kids().length === 4 && kids()[1].contains(catSwitch(aside())) && kids()[2] === nav(),
+    kids().length === 4 && kids()[1].contains(catTabsBox(aside())) && kids()[2] === nav(),
     `${kids().length} children: ${kids().map((k) => (k.className || '').split(' ')[0] || k.tagName).join(' · ')}`,
   )
   check('the rail opens on the category that owns the page it opened', catLabel(aside()) === 'Academic Operations', catLabel(aside()))
@@ -1571,15 +1653,16 @@ section('12 · admin: the rail shows one category at a time, the route decides w
   await chooseCategory(aside(), 'People')
   check('choosing a category changes the list', sidebarLinks().join(' ') === expected(ADMIN_CATEGORIES[1]).join(' '), sidebarLinks().join(' '))
   check('and does not move the reader', mainEl() === pageWas && text(mainEl()).slice(0, 60) === wordsWere && activeLink() === null, `still the same page, active link ${activeLink() || 'none — the reader is on another shelf'}`)
-  check('the switcher names the category being shown', catLabel(aside()) === 'People', catLabel(aside()))
-  click(catSwitch(aside()))
-  await waitFor(() => catMenu(aside()), { timeout: 4000, label: 'the category menu' })
-  const offered = catChoices(aside()).map((el) => text(el).trim())
-  const marked = catChoices(aside()).filter((el) => el.getAttribute('data-active') != null).map((el) => text(el).trim())
-  check('the menu offers all four categories', offered.join(' · ') === ADMIN_CATEGORIES.map((c) => c.label).join(' · '), offered.join(' · '))
+  check('the tabs name the category being shown', catLabel(aside()) === 'People', catLabel(aside()))
+  /* All four are on the panel at once, and pressing one is the whole gesture: a
+     switcher that has to be opened to be read is a switcher that hides what it
+     offers, and no menu should ever appear in the rail while categories change. */
+  const offered = await categoryLabels(aside())
+  const marked = catTabs(aside()).filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.getAttribute('aria-label'))
+  check('the rail shows all four categories at once, in order', offered.join(' · ') === ADMIN_CATEGORIES.map((c) => c.label).join(' · '), offered.join(' · '))
   check('and marks the one being shown, and only that one', marked.join(' · ') === 'People', marked.join(' · ') || 'none marked')
-  click(catSwitch(aside()))
-  await sleep(240)
+  check('choosing a category opens no menu to do it', aside().querySelector('[role="menu"]') === null && offered.length === 4, aside().querySelector('[role="menu"]') ? 'a menu opened' : `${offered.length} tabs`)
+  await chooseCategory(aside(), 'People')
   check('the choice is kept for the next visit', window.localStorage.getItem(CAT_KEY) === 'people', String(window.localStorage.getItem(CAT_KEY)))
 
   /* The route has the first word. A deep link, a search result or a line in a
@@ -1620,10 +1703,36 @@ section('12 · admin: the rail shows one category at a time, the route decides w
   await waitFor(() => aside() && mainEl(), { timeout: 20000, label: 'the tablet rail' })
   await settle({ min: 320 })
   check(
-    'a collapsed rail keeps the switcher, as an icon rather than a word',
-    Boolean(catSwitch(aside())) && text(catSwitch(aside())).trim() === '' && (catSwitch(aside()).getAttribute('aria-label') || '') === 'Navigation category: Academic Operations. Choose another.',
-    `'${text(catSwitch(aside()))}' · ${catSwitch(aside())?.getAttribute('aria-label')}`,
+    'a collapsed rail keeps the tabs, as icons rather than words',
+    catTabs(aside()).length === 4 && catTabs(aside()).every((b) => text(b).trim() === '') && catLabel(aside()) === 'Academic Operations',
+    `${catTabs(aside()).length} tabs · '${catTabs(aside()).map((b) => text(b).trim()).join('|')}' · on ${catLabel(aside()) || 'nothing'}`,
   )
+  /* …and it keeps their names whole. A 74px rail has no room for the words, so
+     the words go into the tooltip beside the icon — the tip is portalled out of
+     the rail, because a tooltip drawn inside a clipping rail arrives in halves,
+     and a half a category name is a guess. */
+  {
+    const tab = catTab(aside(), 'Configuration')
+    /* The tooltip hangs on the wrapper the tab is mounted in, which is the
+       element a pointer actually enters. */
+    const over = tab?.parentElement || tab
+    over?.dispatchEvent(new window.MouseEvent('mouseover', { bubbles: true, cancelable: true }))
+    over?.dispatchEvent(new window.MouseEvent('mouseenter', { bubbles: true, cancelable: true }))
+    await sleep(80)
+    const catTip = [...doc().querySelectorAll('[role="tooltip"]')].find((t) => text(t) === 'Configuration') || null
+    check(
+      'and names a collapsed category whole, outside the rail',
+      Boolean(catTip) && catTip.parentElement === doc().body && !aside().contains(catTip),
+      catTip
+        ? aside().contains(catTip)
+          ? 'the tip is inside the rail, which clips it'
+          : `“${text(catTip)}”, whole, on the ${catTip.parentElement?.tagName.toLowerCase()}`
+        : `no tip for the collapsed tab (${catTabs(aside()).length} tabs, on ${catLabel(aside()) || 'nothing'})`,
+    )
+    over?.dispatchEvent(new window.MouseEvent('mouseout', { bubbles: true, cancelable: true, relatedTarget: doc().body }))
+    over?.dispatchEvent(new window.MouseEvent('mouseleave', { bubbles: true, cancelable: true, relatedTarget: doc().body }))
+    await sleep(80)
+  }
   const tablet = await reachableFrom(nav, aside())
   check('and a collapsed rail still reaches every destination behind it', destinations('admin').every((d) => tablet.includes(d.to)), `${tablet.length} of ${destinations('admin').length}`)
   await setWidth(1440)

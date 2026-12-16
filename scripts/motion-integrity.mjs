@@ -251,6 +251,20 @@ check('the shared indicator is one element per list, not one per item', (shell.m
 check('the drawer’s indicator does not animate its layout inside a subtree that is leaving', /scope === 'drawer' \? \(\s*<span className="nav-active"/.test(shell))
 check('the tab rule slides without stretching between tabs of different widths', /layoutId=\{`tab-line-\$\{lineId\}`\} layout="position"/.test(primitives))
 check('the segmented pill is shared too', /layoutId=\{`seg-pill-\$\{pillId\}`\}/.test(primitives))
+/* The rail's category tabs are the same control one level up, and they get the
+   same treatment: four tabs, one pill between them, so choosing a shelf is a
+   movement the eye can follow instead of a repaint it has to notice. */
+check(
+  'the category tabs slide one shared pill between them',
+  /layoutId=\{catPill\} className="seg-pill"/.test(shell) && (shell.match(/layoutId=\{catPill\}/g) || []).length === 1,
+  `${(shell.match(/className="seg-pill"/g) || []).length} pills in the shell, ${(shell.match(/layoutId=\{catPill\}/g) || []).length} of them shared`,
+)
+/* …and the sheet's copy of them does not. A phone sheet closes the moment a
+   destination is chosen, so the slide is never seen, and an element animating
+   its layout inside a subtree that is itself animating out leaves the reader
+   waiting on an animation with nothing in it to look at — the same reason the
+   list below it paints its indicator plain in the drawer. */
+check('the sheet’s category pill does not animate its layout inside a subtree that is leaving', /mobile \? \(\s*<span className="seg-pill"/.test(shell))
 
 /* ---------------------------------------------------- 8. listeners are returned */
 
@@ -603,6 +617,10 @@ section('11 · two palettes, and both are measured rather than eyeballed')
      app owns, on the smallest text it sets. */
   const tipBlock = css.slice(css.indexOf('  .tip {'), css.indexOf('  .toast {'))
   check('the tooltip is the pale end of the palette on the darkest colour in it', /background:\s*var\(--text-1\)/.test(tipBlock) && /color:\s*var\(--bg-base\)/.test(tipBlock) && ratio(token('--text-1'), token('--bg-base')) >= 7, `${ratio(token('--text-1'), token('--bg-base')).toFixed(2)}:1`)
+  /* Absolute would put the tip back inside whatever positioned ancestor triggers
+     it — and the collapsed rail, whose list scrolls and whose glass is a
+     containing block, is exactly the ancestor that then cuts it in half. */
+  check('and the tooltip is fixed, so no ancestor can clip or re-origin it', /position:\s*fixed/.test(tipBlock) && /createPortal/.test(file('src/components/ui/primitives.jsx').text), tipBlock.match(/position:\s*([a-z]+)/)?.[1] || 'unset')
 
   check('both faces are bundled locally, so no reader waits on a network font', /@fontsource-variable\/inter/.test(entry) && /@fontsource\/jetbrains-mono/.test(entry) && !/fonts\.googleapis\.com/.test(html))
   check('prose is set in the reading face and figures in the counting one', /--font-sans: 'Inter Variable'/.test(css) && /--font-mono: 'JetBrains Mono'/.test(css))
@@ -730,7 +748,7 @@ section('11 · two palettes, and both are measured rather than eyeballed')
      radius declared on an element wins over one declared here — which is how
      `.day-pill` came to be an 8px rectangle: it was named a pill in the
      stylesheet and rounded by a utility in the JSX. */
-  const PRESSED = ['.btn', '.btn-sm', '.btn-lg', '.chip', '.chip-lg', '.icon-btn', '.icon-btn-sm', '.cat-switch', '.nav-item', '.nav-active', '.seg', '.seg-pill', '.select', '.switch', '.pill', '.react', '.day-pill', '.bottombar-item', '.sheet-grab::after']  /* the handle is a hit area; its visible bar is the pill */
+  const PRESSED = ['.btn', '.btn-sm', '.btn-lg', '.chip', '.chip-lg', '.icon-btn', '.icon-btn-sm', '.cat-tab', '.nav-item', '.nav-active', '.seg', '.seg-pill', '.select', '.switch', '.pill', '.react', '.day-pill', '.bottombar-item', '.sheet-grab::after']  /* the handle is a hit area; its visible bar is the pill */
   /* Parsed rather than matched: a grouped selector (`.btn, .btn-sm { … }`) is
      invisible to a per-selector regex, and a check that cannot see a rule is a
      check that passes on its absence. */
@@ -742,6 +760,26 @@ section('11 · two palettes, and both are measured rather than eyeballed')
   }
   const notPill = PRESSED.filter((s) => radii.get(s) !== 'var(--radius-pill)')
   check('everything that gets pressed is a pill', notPill.length === 0, notPill.map((s) => `${s}=${radii.get(s) || 'unset'}`).join(', ') || `all ${PRESSED.length}`)
+  /* A name the shell is responsible for is a name the shell has to show whole.
+     Truncation is a lie of omission in the two places it was found: the school
+     the reader is logged into, cut to "ChronoCampus Public Scho…" in the foot of
+     their own rail, and a category behind a switcher, cut to whatever the track
+     had room for. Both are fixed the same way — the text wraps and takes the
+     lines it needs — and both are gated here, because `text-overflow: ellipsis`
+     is one declaration away from coming back. */
+  const whole = ['.school-name', '.school-meta', '.cat-tab-label', '.theme-row-label']
+  const cut = whole.filter((sel) => {
+    const body = glassCss.match(new RegExp(`\\${sel} \\{([^}]*)\\}`))?.[1] || ''
+    return !body || /text-overflow/.test(body) || /white-space:\s*nowrap/.test(body) || !/overflow-wrap:\s*anywhere/.test(body)
+  })
+  check('a name in the rail wraps instead of being cut short', cut.length === 0, cut.map((c) => `${c}: ${glassCss.match(new RegExp(`\\${c} \\{([^}]*)\\}`))?.[1]?.trim().replace(/\s+/g, ' ') || 'no rule'}`).join(' · ') || `all ${whole.length} wrap`)
+  check(
+    'and the shell renders those names whole, in an element that does not truncate',
+    /<span className="school-name">\{schoolName\}<\/span>/.test(shell) &&
+      /<span className="cat-tab-label">\{c\.label\}<\/span>/.test(shell) &&
+      !/className="[^"]*truncate[^"]*"[^>]*>\s*\{schoolName\}/.test(shell),
+    'the school name and each category name are the text of an element with no `truncate` on it',
+  )
   check('a period’s second line is neutral ink, not the subject’s ink faded down', /\.period-time \{[^}]*color: var\(--text-2\)[^}]*\}/.test(css) && !/\.period-time \{[^}]*opacity/.test(css))
   check('the bell’s start time in the gutter is the third ink at full strength', /\.time-rail \.time-start \{[^}]*color: var\(--text-3\)[^}]*opacity: 1/.test(css))
   check('and a count badge is never faded on an inactive tab', !/cx\('badge', active \? '' : 'opacity-70'\)/.test(primitives) && /className="badge" data-tone=\{it\.tone \|\| 'brand'\}/.test(primitives))

@@ -143,7 +143,20 @@ section("2 · Today's coverage (only the day the school is on)")
   check('classes running counts sections, not grades', day.classesRunning === new Set(day.rows.map((r) => r.class_section)).size && day.classesRunning > day.gradesRunning, `${day.classesRunning} sections vs ${day.gradesRunning} grades`)
   check('coverage percentage is against the scheduled denominator', day.coveragePct === pct(day.covered, day.scheduled))
   check('the covered substitute period is not also counted uncovered', day.coveredBySubstitute >= 1 && !day.uncoveredRows.some((r) => r.is_substitution))
-  check('daily and weekly measures are kept apart', day.completionPct !== weekly.pct || day.scheduled === weekly.assigned, `today ${day.completionPct}% vs week ${weekly.pct}%`)
+  /* Two measures, two denominators — and they are allowed to land on the same
+     number. At some hours of the school day today's completion and the week's
+     genuinely are both 95%, and this check used to demand that they differ, so
+     it was asserting a coincidence about the seed rather than a property of the
+     measures: it went red on an untouched tree in the afternoon and green on the
+     same tree in the morning. What has to hold is that each percentage is
+     against its own denominator, and that a day is smaller than a week. */
+  check(
+    'daily and weekly measures are kept apart',
+    day.completionPct === pct(day.scheduled, day.expectedToday) &&
+      weekly.pct === pct(weekly.assigned, weekly.expected) &&
+      day.expectedToday < weekly.expected,
+    `today ${day.scheduled}/${day.expectedToday} = ${day.completionPct}% · week ${weekly.assigned}/${weekly.expected} = ${weekly.pct}%`,
+  )
   console.log(`       → ${day.scheduled} scheduled on ${demoToday.day}: ${day.covered} covered (${day.coveragePct}%), ${day.coveredBySubstitute} by a substitute, ${day.needsCover} needing cover, ${day.classesRunning} classes running`)
 
   /* A period held by a teacher with no record either way is covered — the school
